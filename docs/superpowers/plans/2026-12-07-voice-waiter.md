@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Turn the guest menu assistant into the venue's waiter. Guests talk to it in the page language. It answers from server-built facts (serving sizes, best sellers, real prices in the venue's currency) and offers "See {dish}" buttons. It never touches the cart.
+**Goal:** Turn the guest menu assistant into the venue's waiter. Guests talk to it in the page language. It answers from server-built facts (serving sizes, best sellers, real prices in the venue's currency) and shows a dish card per dish it names (price, serving size, "Top pick"), with "See {dish}" and "Add {dish}" buttons that reuse the menu's own sheet and "+" behaviour. The waiter itself never changes the cart; only the guest's tap does.
 
 **Architecture:**
 - Serving sizes are new nullable columns on dishes and sizes. They are seeded for all four venues and edited through the existing owner dish PATCH.
@@ -42,7 +42,7 @@
 1. **Limits still stop the model; the guest still gets an answer.** Over the per-session limit or past the daily cap, the model is not called. The guest gets the code-built answer with HTTP 200, not 429/503. A missing model client also gives the code-built answer: the route uses `get_optional_inference_client`.
 2. **Allergy questions never reach the model.** When the keyword list matches, the route returns the fixed safety text and makes no model call. A model reply with `topic == "allergy_safety"` is also replaced by the safety text.
 3. **Which dish the safety text names.** It names the first dish whose name appears in the guest's message. If none does, it names the first valid dish id from the model. If there is neither, the text names no dish.
-4. **Response shape.** `{"reply": str, "dishes": [{"id", "name"}], "source": "model" | "code"}`. Each button reads "See {dish}", so screen readers can tell several buttons apart.
+4. **Response shape.** `{"reply": str, "dishes": [{"id", "name", "price", "serves", "signature"}], "source": "model" | "code"}`. Card fields come from the facts, never from the model's text. The buttons read "See {dish}" and "Add {dish}" (the menu's existing `ui.addDish` string), so screen readers can tell several cards apart.
 5. **Dish ids stay out of the number check.** The number check (`numbers_grounded`) gets the facts without `id`, because UUIDs contain digits.
 6. **Guests see serving sizes too.** The guest dish sheet shows "Serves 2" or "Serves 3–4", per size or for the dish when it has no sizes.
 7. **Sized dishes carry the figure on their sizes.** The dish-level figure stays null; unsized dishes carry it on the dish.
@@ -75,7 +75,7 @@
 - `apps/guest-web/src/i18n/{types,en,ur,ar}.ts`: new keys.
 - `apps/guest-web/src/components/DishSheet.tsx`: the serves line.
 - `apps/guest-web/src/components/chat-panel.tsx`: the voice waiter UI.
-- `apps/guest-web/src/app/[lang]/menu/page.tsx`: `onSeeDish` and the serves fields on its types.
+- `apps/guest-web/src/app/[lang]/menu/page.tsx`: `onSeeDish`, `onAddDish` and the serves fields on its types.
 - `README.md`: a voice waiter section with the speech limits.
 
 **Delete:**
@@ -1659,7 +1659,15 @@ async def test_grounded_model_reply_is_kept_with_its_dish(client, db_session, mo
     d = _signature(fake.calls[0])
     assert out == {
         "reply": f"Our {d['name']} is {d['price']}.",
-        "dishes": [{"id": d["id"], "name": d["name"]}],
+        "dishes": [
+            {
+                "id": d["id"],
+                "name": d["name"],
+                "price": d["price"],  # the card's price is the server's figure
+                "serves": d["serves"] or next((s["serves"] for s in d["sizes"] if s["serves"]), None),
+                "signature": True,
+            }
+        ],
         "source": "model",
     }
     assert d["price"].startswith("£")
@@ -1793,8 +1801,13 @@ class ChatMessageRequest(BaseModel):
 
 
 class WaiterDish(BaseModel):
+    """A dish card under the reply. Every field comes from the server's facts, never the model."""
+
     id: uuid.UUID
     name: str
+    price: str  # already formatted in the venue's currency, e.g. "Rs 2,100"
+    serves: str | None = None  # "2" or "3–4"
+    signature: bool = False  # shown as "Top pick"
 
 
 class ChatMessageResponse(BaseModel):
@@ -1834,7 +1847,7 @@ LANGUAGE_NAMES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}
 @dataclass
 class WaiterAnswer:
     reply: str
-    dishes: list[dict]  # [{"id": str, "name": str}]
+    dishes: list[dict]  # [{"id", "name", "price", "serves", "signature"}]
     source: str  # "model" | "code"
 
 
@@ -1853,8 +1866,23 @@ def _system_prompt(venue: str, language: str, facts: list[dict]) -> str:
     )
 
 
+def _dish_serves(f: dict) -> str | None:
+    """The dish's own figure, else its first size's."""
+    return f["serves"] or next((s["serves"] for s in f["sizes"] if s["serves"]), None)
+
+
+def _card(f: dict) -> dict:
+    return {
+        "id": f["id"],
+        "name": f["name"],
+        "price": f["price"],
+        "serves": _dish_serves(f),
+        "signature": f["signature"],
+    }
+
+
 def _entry(f: dict, language: str) -> str:
-    serves = f["serves"] or next((s["serves"] for s in f["sizes"] if s["serves"]), None)
+    serves = _dish_serves(f)
     extra = f", {say(language, 'serves', n=serves)}" if serves else ""
     return f"{f['name']} ({f['price']}{extra})"
 
@@ -1923,10 +1951,10 @@ async def handle_guest_chat(
         currency=restaurant.currency,
         most_ordered=set(await most_ordered_ids(db, restaurant.id, datetime.now(UTC))),
     )
-    names = {f["id"]: f["name"] for f in facts}
+    cards = {f["id"]: _card(f) for f in facts}
 
     def answer(reply: str, ids: list[str], source: str) -> WaiterAnswer:
-        return WaiterAnswer(reply, [{"id": i, "name": names[i]} for i in ids], source)
+        return WaiterAnswer(reply, [cards[i] for i in ids], source)
 
     # Allergy questions never reach the model.
     if is_allergy_question(message):
@@ -1954,7 +1982,7 @@ async def handle_guest_chat(
 
     if out is None:
         return answer(*code_answer(message, facts, language), "code")
-    ids = list(dict.fromkeys(i for i in out.dish_ids if i in names))[:3]
+    ids = list(dict.fromkeys(i for i in out.dish_ids if i in cards))[:3]
     if out.topic == "allergy_safety":
         return answer(*safety_answer(message, facts, ids, language), "code")
     # Dish ids are UUIDs: their digits are not facts the reply may repeat.
@@ -1993,7 +2021,7 @@ async def guest_chat(
     )
     return ChatMessageResponse(
         reply=result.reply,
-        dishes=[WaiterDish(id=d["id"], name=d["name"]) for d in result.dishes],
+        dishes=[WaiterDish(**d) for d in result.dishes],
         source=result.source,
     )
 ```
@@ -2448,6 +2476,7 @@ git commit -m "feat(guest): speech helpers — page language, voice choice, safe
     waiterSpeakOn: string;
     waiterStopSpeaking: string;
     waiterSeeDish: string;
+    waiterTopPick: string;
 ```
 
 `en.ts`:
@@ -2463,6 +2492,7 @@ git commit -m "feat(guest): speech helpers — page language, voice choice, safe
     waiterSpeakOn: "Read replies aloud",
     waiterStopSpeaking: "Stop speaking",
     waiterSeeDish: "See {dish}",
+    waiterTopPick: "Top pick",
 ```
 
 `ur.ts` (draft translation):
@@ -2478,6 +2508,7 @@ git commit -m "feat(guest): speech helpers — page language, voice choice, safe
     waiterSpeakOn: "جواب بول کر سنائیں",
     waiterStopSpeaking: "بولنا بند کریں",
     waiterSeeDish: "{dish} دیکھیں",
+    waiterTopPick: "خاص انتخاب",
 ```
 
 `ar.ts` (draft translation):
@@ -2493,6 +2524,7 @@ git commit -m "feat(guest): speech helpers — page language, voice choice, safe
     waiterSpeakOn: "قراءة الردود بصوت عالٍ",
     waiterStopSpeaking: "إيقاف الكلام",
     waiterSeeDish: "عرض {dish}",
+    waiterTopPick: "اختيارنا المميز",
 ```
 
 - [ ] **Step 2: Write the failing panel test**
@@ -2532,7 +2564,7 @@ class FakeRecognition {
 
 const reply = {
   reply: "Our Lamb Chops is the kitchen's signature.",
-  dishes: [{ id: "d1", name: "Lamb Chops" }],
+  dishes: [{ id: "d1", name: "Lamb Chops", price: "£14.50", serves: "1", signature: true }],
   source: "model",
 };
 const w = window as unknown as Record<string, unknown>;
@@ -2577,6 +2609,30 @@ describe("ChatPanel waiter", () => {
     expect(onSeeDish).toHaveBeenCalledWith("d1");
   });
 
+  it("shows a dish card with the server's price, serves and top pick, and adds on tap", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
+    const onAddDish = vi.fn();
+    render(<ChatPanel locale="en" onSeeDish={() => {}} onAddDish={onAddDish} />);
+    open();
+    type("best?");
+    const card = await screen.findByRole("group", { name: "Lamb Chops" });
+    expect(card.textContent).toContain("£14.50");
+    expect(card.textContent).toContain("Serves 1");
+    expect(card.textContent).toContain("Top pick");
+    fireEvent.click(screen.getByRole("button", { name: "Add Lamb Chops" }));
+    expect(onAddDish).toHaveBeenCalledWith("d1");
+  });
+
+  it("shows the card without buttons where there is no menu", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
+    render(<ChatPanel locale="en" />);
+    open();
+    type("best?");
+    await screen.findByRole("group", { name: "Lamb Chops" });
+    expect(screen.queryByRole("button", { name: "Add Lamb Chops" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "See Lamb Chops" })).toBeNull();
+  });
+
   it("says so when the microphone is refused", async () => {
     w.SpeechRecognition = FakeRecognition;
     vi.stubGlobal("fetch", vi.fn());
@@ -2606,7 +2662,7 @@ describe("ChatPanel waiter", () => {
 - [ ] **Step 3: Run it to verify it fails**
 
 Run: `pnpm --filter guest-web exec vitest run src/components/chat-panel.test.tsx`
-Expected: FAIL. The panel has no mic button and no "See" button yet.
+Expected: FAIL. The panel has no mic button and no dish cards yet.
 
 - [ ] **Step 4: Rewrite the panel**
 
@@ -2632,13 +2688,18 @@ export interface ChatPanelProps {
   locale?: string;
   /** Placed by the parent (e.g. in the menu's bottom stack) instead of floating over the page. */
   docked?: boolean;
-  /** Opens a dish's normal sheet. Without it the waiter's answers carry no dish buttons. */
+  /** Opens a dish's normal sheet. Without it the dish cards carry no "See" button. */
   onSeeDish?: (id: string) => void;
+  /** Does what the menu's "+" does for the dish. Without it the dish cards carry no "Add" button. */
+  onAddDish?: (id: string) => void;
 }
 
 interface WaiterDish {
   id: string;
   name: string;
+  price: string;
+  serves?: string | null;
+  signature?: boolean;
 }
 
 interface ChatMessage {
@@ -2648,7 +2709,7 @@ interface ChatMessage {
   noVoice?: boolean;
 }
 
-export function ChatPanel({ locale = "en", docked = false, onSeeDish }: ChatPanelProps) {
+export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish }: ChatPanelProps) {
   const dict = getDictionary(locale);
   const { name } = useVenue();
   const title = withVenue(dict.ui.chatTitle, name);
@@ -2852,17 +2913,51 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish }: ChatPane
                     }`}
                   >
                     <p>{m.text}</p>
-                    {onSeeDish && m.dishes && m.dishes.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {m.dishes && m.dishes.length > 0 && (
+                      <div className="mt-2 space-y-1.5">
                         {m.dishes.map((d) => (
-                          <button
+                          // Every figure on the card is the server's, never the model's text.
+                          <div
                             key={d.id}
-                            type="button"
-                            onClick={() => onSeeDish(d.id)}
-                            className="min-h-8 rounded-full border border-terracotta px-2.5 py-1 text-[11px] font-medium text-terracotta hover:bg-terracotta hover:text-cream"
+                            role="group"
+                            aria-label={d.name}
+                            className="rounded-lg border border-line bg-card px-2.5 py-2"
                           >
-                            {dict.ui.waiterSeeDish.replace("{dish}", d.name)}
-                          </button>
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="font-semibold text-ink">{d.name}</span>
+                              <span className="shrink-0 text-ink">{d.price}</span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
+                              {d.signature && (
+                                <span className="rounded-full border border-terracotta px-1.5 text-terracotta">
+                                  {dict.ui.waiterTopPick}
+                                </span>
+                              )}
+                              {d.serves && <span>{dict.dish.serves.replace("{n}", () => d.serves!)}</span>}
+                            </div>
+                            {(onSeeDish || onAddDish) && (
+                              <div className="mt-1.5 flex gap-1.5">
+                                {onSeeDish && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSeeDish(d.id)}
+                                    className="min-h-9 flex-1 rounded-full border border-terracotta px-2.5 py-1 text-[11px] font-medium text-terracotta hover:bg-terracotta hover:text-cream"
+                                  >
+                                    {dict.ui.waiterSeeDish.replace("{dish}", () => d.name)}
+                                  </button>
+                                )}
+                                {onAddDish && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onAddDish(d.id)}
+                                    className="min-h-9 flex-1 rounded-full bg-terracotta px-2.5 py-1 text-[11px] font-medium text-cream hover:bg-terracotta-strong"
+                                  >
+                                    {dict.ui.addDish.replace("{name}", () => d.name)}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         ))}
                       </div>
                     )}
@@ -2930,9 +3025,9 @@ Changes from the old panel worth knowing:
 - The panel's max height moved from `calc(100dvh-18rem)` to `calc(100dvh-14rem)` to make room for the mic.
 - Task 13 re-runs `self-service.spec.ts` and `urdu.spec.ts`, which assert that the chat fits the screen. If they fail, restore `18rem` and change the mic block's `pt-3` to `pt-2`.
 
-- [ ] **Step 5: Give the menu's panel the dish sheet**
+- [ ] **Step 5: Give the menu's panel the dish sheet and the "+" behaviour**
 
-In `apps/guest-web/src/app/[lang]/menu/page.tsx`, replace `<ChatPanel locale={lang} docked />` with:
+In `apps/guest-web/src/app/[lang]/menu/page.tsx`, replace `<ChatPanel locale={lang} docked />` with the code below. "Add" reuses the menu row's own rule (around line 575): `needsPage(item) ? setDishOpen(item) : handleAddToCart(item)`. A dish with a size or a required choice opens its sheet, so sizes, choices and the allergen acknowledgement work exactly as from the menu. A dish no longer on the menu, or unavailable, does nothing; the server only sends available dishes, so this case means the menu changed since the reply.
 
 ```tsx
             <ChatPanel
@@ -2942,10 +3037,17 @@ In `apps/guest-web/src/app/[lang]/menu/page.tsx`, replace `<ChatPanel locale={la
                 const dish = menu?.items.find((i) => i.id === id);
                 if (dish) setDishOpen(dish);
               }}
+              onAddDish={(id) => {
+                // Same availability test as the menu row (`item.available !== false`).
+                const dish = menu?.items.find((i) => i.id === id && i.available !== false);
+                if (!dish) return;
+                if (needsPage(dish)) setDishOpen(dish);
+                else handleAddToCart(dish);
+              }}
             />
 ```
 
-The orders page keeps `<ChatPanel locale={lang} />`, which shows no dish buttons.
+The orders page keeps `<ChatPanel locale={lang} />`, which shows the cards without buttons.
 
 - [ ] **Step 6: Run the guest tests**
 
@@ -2959,7 +3061,7 @@ Expected: PASS. This run includes:
 
 ```bash
 git add apps/guest-web/src/i18n apps/guest-web/src/components/chat-panel.tsx apps/guest-web/src/components/chat-panel.test.tsx "apps/guest-web/src/app/[lang]/menu/page.tsx"
-git commit -m "feat(guest): talk to the waiter — mic in the page language, spoken replies, See dish"
+git commit -m "feat(guest): talk to the waiter — mic in the page language, spoken replies, dish cards"
 ```
 
 ---
@@ -3047,8 +3149,24 @@ test("Tikka Town: ask by voice, hear the answer, open the dish", async ({ page }
   expect(await read(page, "__lang")).toBe("en-GB");
   await expect.poll(() => read(page, "__spoken")).toEqual(["Our Lamb Chops is the kitchen's signature."]);
 
+  const card = page.getByRole("group", { name: "Lamb Chops" });
+  await expect(card).toContainText("£15.95"); // the seed price, from the server, not the model
+  await expect(card).toContainText("Top pick");
+
   await page.getByRole("button", { name: "See Lamb Chops" }).click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Lamb Chops" })).toBeVisible();
+});
+
+test("Add on a dish card behaves like the menu's +", async ({ page }) => {
+  await fakeSpeech(page, false);
+  await seatAndOpen(page, TIKKA);
+  await page.getByRole("button", { name: "Ask Tikka Town" }).click();
+  await page.getByPlaceholder(/Ask about dishes/).fill("what's your best dish");
+  await page.getByRole("button", { name: "Send" }).click();
+  // Lamb Chops has a required spice choice with no default, so Add opens its sheet (needsPage).
+  await page.getByRole("button", { name: "Add Lamb Chops" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Lamb Chops" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^View order/ })).toHaveCount(0); // nothing added yet
 });
 
 test("Noor & Za'atar: Arabic, right to left, by voice", async ({ page }) => {
@@ -3094,7 +3212,7 @@ LLM_PROVIDER=mock DEMO_MODE=true docker compose up -d --build
 pnpm exec playwright test e2e/voice-waiter.spec.ts
 ```
 
-Expected: 4 passed.
+Expected: 5 passed.
 
 - [ ] **Step 4: Run the specs the panel change can affect**
 
@@ -3127,7 +3245,9 @@ Find the README text about the guest assistant with `grep -n -i "assistant\|chat
 ```markdown
 **Voice waiter.** On the menu, "Ask {venue}" opens the venue's waiter. Guests tap the mic and
 ask in the page language (English, Urdu or Arabic), or type. The answer is read aloud with a
-"See {dish}" button that opens the normal dish sheet; the waiter never changes the cart.
+dish card for each dish it names: price and serving size from the menu data, "Top pick" on the
+kitchen's signature dishes, a "See" button for the dish sheet and an "Add" button that works like
+the menu's "+". The waiter itself never changes the cart; only the guest's tap does.
 
 The server builds every fact the model sees:
 - dish names, and prices in the venue's currency;
@@ -3186,7 +3306,7 @@ git commit -m "docs: voice waiter — what it knows, what code checks, browser s
 
 | Spec item | Where it is done |
 |---|---|
-| Answer and suggest, never order | Tasks 7 and 12. "See dish" opens the existing `DishSheet` via `setDishOpen`; nothing touches the cart. |
+| Answer and suggest; the guest adds by tapping | Task 7 (card fields from facts), Task 12 (dish card: See opens `DishSheet` via `setDishOpen`; Add reuses `needsPage` / `handleAddToCart`), Task 13 (browser check) |
 | The venue's languages | Tasks 7 (prompt language and names), 11 (speech language) and 12 (strings) |
 | Tap per question | Task 12: `continuous = false`; a second tap stops |
 | Browser speech, free | Tasks 11 and 12; the README states the limits in Task 14 |

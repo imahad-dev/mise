@@ -12,14 +12,18 @@ what sells, and tells the model every price is in euros.
 
 Success test: at each of the four venues, a guest taps the mic, asks "what's your best dish and
 is it enough for three of us?" in the page language, hears a short answer naming real dishes
-with their real price and serving size, and taps through to the dish sheet to order. No number
+with their real price and serving size, and adds one from its dish card (or opens its sheet). No number
 in the answer is one the server did not supply.
 
 ## Decisions
 
-1. **Answer and suggest, never order.** The waiter talks about dishes and offers a "See dish"
-   button per dish it names. The button opens the normal dish sheet; sizes, choices, the allergen
-   acknowledgement and staff approval stay exactly as they are. The waiter never changes the cart.
+1. **Answer and suggest; the guest adds by tapping.** The waiter talks about dishes and shows a
+   dish card per dish it names (name, price, serving size, a "Top pick" tag on signature dishes),
+   as in the AI-menu reel the user shared. The card has "See {dish}", which opens the normal dish
+   sheet, and "Add", which does exactly what the menu's "+" does for that dish: a one-tap add when
+   no size or required choice is needed, otherwise the dish sheet. Sizes, choices, the allergen
+   acknowledgement and staff approval stay exactly as they are. The waiter itself never changes
+   the cart, and nothing is added by voice.
 2. **The venue's languages.** It listens and replies in the page language: English everywhere,
    Urdu at Angeethi House and Kehwa & Crumb, Arabic at Noor & Za'atar. This replaces the phase 1b
    rule that the assistant answers in English only.
@@ -106,7 +110,10 @@ floating "Ask {venue}" button:
 - The reply shows as text and is read aloud with the best available voice for that language. A
   speaker toggle (spoken / silent, kept in `localStorage` per phone, read safely when storage is
   unavailable) and a stop button that cuts speech mid-sentence.
-- Under the reply, one "See dish" button per dish id, opening the normal dish sheet.
+- Under the reply, one dish card per dish id: name, price and serving size (from the server's
+  facts, never the model's text), a "Top pick" tag for signature dishes, and two buttons: "See
+  {dish}" (the dish sheet) and "Add {dish}" (the menu's "+" behaviour). Without a menu on the page
+  (the order page) the card shows no buttons.
 - Fallbacks: no `SpeechRecognition` → mic hidden, typing works; microphone refused → "Allow the
   microphone to talk to your waiter, or type your question."; nothing heard or a recognition
   error → "I didn't catch that — tap the mic and try again."; no voice for the language → the
@@ -130,7 +137,7 @@ floating "Ask {venue}" button:
   voice choice falls back to text-only; speaker toggle survives missing storage; dictionary
   completeness for the new keys.
 - **Browser (Playwright):** speech stubbed with a fake recogniser and synthesiser — at Tikka Town
-  "what's your best dish" gets a mock answer with a "See dish" button that opens the right dish
-  sheet; the same at Noor & Za'atar in Arabic, right-to-left; without speech support the panel
+  "what's your best dish" gets a mock answer with a dish card whose "See" button opens the right
+  dish sheet and whose "Add" button puts it in the cart; the same at Noor & Za'atar in Arabic, right-to-left; without speech support the panel
   types; the one-venue walk still holds with the panel open.
 - `make ci` and `make verify-f` pass on a fresh stack.
