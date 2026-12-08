@@ -1,0 +1,98 @@
+"""Fixed waiter texts, allergen names and the question keyword checks (voice waiter spec)."""
+
+import re
+
+import pytest
+
+from src.services.waiter_text import (
+    ALLERGEN_NAMES,
+    TEXT,
+    allergen_list,
+    is_allergy_question,
+    is_best_question,
+)
+
+EU14 = {
+    "gluten",
+    "milk",
+    "eggs",
+    "fish",
+    "crustaceans",
+    "molluscs",
+    "tree_nuts",
+    "peanuts",
+    "soy",
+    "celery",
+    "mustard",
+    "sesame",
+    "sulphites",
+    "lupin",
+}
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Is the karahi safe for a nut allergy?",
+        "does it have gluten",
+        "I'm allergic to sesame",
+        "کیا اس میں مونگ پھلی ہے؟",
+        "مجھے الرجی ہے",
+        "هل يحتوي على مكسرات؟",
+        "عندي حساسية",
+    ],
+)
+def test_allergy_questions(q):
+    assert is_allergy_question(q)
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "What's your best dish?",
+        "how many people does the karahi feed",
+        "ready in a minute?",
+        "کتنے لوگوں کے لیے کافی ہے؟",
+        "ما هو أفضل طبق؟",
+    ],
+)
+def test_not_allergy_questions(q):
+    assert not is_allergy_question(q)
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "What's your best dish?",
+        "what do you recommend",
+        "most popular?",
+        "سب سے بہترین ڈش کون سی ہے؟",
+        "ما هو أفضل طبق؟",
+        "بماذا تنصح؟",
+    ],
+)
+def test_best_questions(q):
+    assert is_best_question(q)
+
+
+def test_every_language_has_every_text_and_placeholder():
+    assert set(TEXT) == {"en", "ur", "ar"}
+    for lang, texts in TEXT.items():
+        assert set(texts) == set(TEXT["en"]), lang
+        for key, value in TEXT["en"].items():
+            for hole in re.findall(r"\{\w+\}", value):
+                assert hole in texts[key], (lang, key, hole)
+
+
+def test_arabic_never_says_invoice():
+    assert all("فاتورة" not in v for v in TEXT["ar"].values())
+
+
+def test_allergen_names_cover_the_eu14():
+    for lang in ("en", "ur", "ar"):
+        assert set(ALLERGEN_NAMES[lang]) == EU14
+
+
+def test_allergen_list_is_in_the_language():
+    assert allergen_list(["gluten", "milk"], "en") == "Gluten, Milk"
+    assert allergen_list(["gluten", "milk"], "ar") == "الغلوتين، الحليب"
