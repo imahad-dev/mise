@@ -605,10 +605,10 @@ export default function GuestMenuPage({
                 if (dish) setDishOpen(dish);
               }}
               onAddDish={(id) => {
-                // Same availability test as the menu row (`item.available !== false`).
-                const dish = menu?.items.find((i) => i.id === id && i.available !== false);
+                const dish = menu?.items.find((i) => i.id === id);
                 if (!dish) return;
-                if (needsPage(dish)) setDishOpen(dish);
+                // An unavailable dish opens its page so the guest sees why it can't be added.
+                if (dish.available === false || needsPage(dish)) setDishOpen(dish);
                 else handleAddToCart(dish);
               }}
             />
