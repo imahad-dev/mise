@@ -102,6 +102,32 @@ class PatchChoice(BaseModel):
     sort_order: int | None = None
 
 
+def _check_serves(lo: int | None, hi: int | None) -> None:
+    if hi is not None and (lo is None or hi < lo):
+        raise ValueError("serves_max needs serves_min and must not be below it")
+
+
+class OwnerSize(BaseModel):
+    id: uuid.UUID
+    label: str
+    price: Decimal
+    serves_min: int | None = None
+    serves_max: int | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SizeServes(BaseModel):
+    id: uuid.UUID
+    serves_min: int | None = Field(default=None, ge=1, le=50)
+    serves_max: int | None = Field(default=None, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def _serves_ok(self) -> "SizeServes":
+        _check_serves(self.serves_min, self.serves_max)
+        return self
+
+
 class OwnerMenuItemResponse(BaseModel):
     id: uuid.UUID
     restaurant_id: uuid.UUID
@@ -120,6 +146,9 @@ class OwnerMenuItemResponse(BaseModel):
     is_pay_forward: bool = False
     sort_order: int
     image_url: str | None = None
+    serves_min: int | None = None
+    serves_max: int | None = None
+    sizes: list[OwnerSize] = []
     translations: list[OwnerMenuTranslation]
     choice_groups: list[OwnerChoiceGroup] = []
     deleted_at: datetime | None = None
@@ -140,6 +169,16 @@ class PatchMenuItemRequest(BaseModel):
     is_gluten_free: bool | None = None
     # The venue's pay-it-forward chai (at most one live item per venue).
     is_pay_forward: bool | None = None
+    # Serving size: sent fields are saved as given (null clears); absent fields are kept.
+    serves_min: int | None = Field(default=None, ge=1, le=50)
+    serves_max: int | None = Field(default=None, ge=1, le=50)
+    sizes: list[SizeServes] | None = None
+
+    @model_validator(mode="after")
+    def _serves_ok(self) -> "PatchMenuItemRequest":
+        if {"serves_min", "serves_max"} & self.model_fields_set:
+            _check_serves(self.serves_min, self.serves_max)
+        return self
 
 
 class OwnerTableResponse(BaseModel):
