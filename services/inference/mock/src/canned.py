@@ -1,5 +1,8 @@
 """Canned responses for the mock inference server."""
 
+import json
+import re
+
 MENU_ANALYSIS = {
     "dish": "Margherita Pizza",
     "category": "primi",
@@ -62,6 +65,34 @@ SIMULATE = {
 }
 
 
+_WAITER_SAYS = {
+    "en": ("Our {name} is the kitchen's signature.", "The {name} serves {serves}."),
+    "ur": ("ہماری خاص ڈش {name} ہے۔", "{name} {serves} افراد کے لیے کافی ہے۔"),
+    "ar": ("طبقنا المميز هو {name}.", "{name} يكفي {serves}."),
+}
+_SERVES_Q = re.compile(r"how many|serves|people|feed|کتنے|افراد|أشخاص|يكفي", re.IGNORECASE)
+
+
+def waiter_reply(messages: list) -> dict:
+    """Canned waiter answers built from the facts the API sent, so every number is grounded."""
+    system = next(m["content"] for m in messages if m.get("role") == "system")
+    question = next((m["content"] for m in reversed(messages) if m.get("role") == "user"), "")
+    facts = json.loads(system.split("Menu facts (JSON):", 1)[1])
+    lang = "ar" if " in Arabic" in system else "ur" if " in Urdu" in system else "en"
+    if "invent a number" in question.lower():  # hook for a reply the API must replace
+        return {"reply": "Our dishes feed 99 people.", "dish_ids": [], "topic": "menu"}
+    dish = next((f for f in facts if f["signature"]), facts[0] if facts else None)
+    if dish is None:
+        return {"reply": "Please ask a member of staff.", "dish_ids": [], "topic": "other"}
+    serves = dish["serves"] or next((s["serves"] for s in dish["sizes"] if s["serves"]), None)
+    best, size = _WAITER_SAYS[lang]
+    if _SERVES_Q.search(question) and serves:
+        reply = size.format(name=dish["name"], serves=serves)
+    else:
+        reply = best.format(name=dish["name"])
+    return {"reply": reply, "dish_ids": [dish["id"]], "topic": "menu"}
+
+
 def get_canned_response(model: str, messages: list | None = None) -> dict:
     """Return a canned response based on model name and message content.
 
@@ -69,6 +100,9 @@ def get_canned_response(model: str, messages: list | None = None) -> dict:
     """
     # Check message content for more specific routing
     if messages:
+        system = next((m.get("content", "") for m in messages if m.get("role") == "system"), "")
+        if isinstance(system, str) and "Menu facts (JSON):" in system:
+            return waiter_reply(messages)
         all_text = " ".join(
             m.get("content", "") if isinstance(m.get("content"), str) else "" for m in messages
         ).lower()
