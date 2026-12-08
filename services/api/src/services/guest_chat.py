@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+import httpx
+from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
@@ -244,10 +246,11 @@ async def handle_guest_chat(
         return answer(*safety_answer(message, facts, [], language), "code")
 
     out: WaiterModelResult | None = None
+    metrics: dict | None = None
     try:
         await check_guest_chat_limit(str(session.id))  # still counted; over it, code answers
         if inference is None:
-            raise RuntimeError("no model client")
+            raise ValueError("no model client")
         result, metrics = await inference.chat(
             [
                 {"role": "system", "content": _system_prompt(restaurant.name, language, facts)},
@@ -256,12 +259,17 @@ async def handle_guest_chat(
             schema=WaiterModelResult,
             response_format={"type": "json_object"},
         )
-        await record_metrics(db, metrics)
         out = WaiterModelResult.model_validate(
             result.model_dump() if hasattr(result, "model_dump") else result
         )
-    except Exception as exc:  # limit, cap, network or bad JSON: the code answers instead
+    except (HTTPException, httpx.HTTPError, ValueError) as exc:  # limit, cap, network, bad JSON
         logger.info("waiter fallback: %s", type(exc).__name__)
+    except Exception:  # a bug, not an expected failure: still answer, but say why
+        logger.warning("waiter fallback after unexpected error", exc_info=True)
+
+    # Outside the try: a database error here must not pass as a model failure.
+    if metrics is not None:
+        await record_metrics(db, metrics)
 
     if out is None:
         return answer(*code_answer(message, facts, language), "code")
