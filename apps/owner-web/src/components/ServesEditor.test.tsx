@@ -51,8 +51,10 @@ describe("ServesEditor", () => {
 
   it("explains a refused figure", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 422 })));
-    render(<ServesEditor slug="v" itemId="d1" servesMin={4} servesMax={3} sizes={[]} onSaved={() => {}} />);
+    const onSaved = vi.fn();
+    render(<ServesEditor slug="v" itemId="d1" servesMin={4} servesMax={3} sizes={[]} onSaved={onSaved} />);
     fireEvent.click(screen.getByRole("button", { name: "Save serves" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/at least the first/));
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });

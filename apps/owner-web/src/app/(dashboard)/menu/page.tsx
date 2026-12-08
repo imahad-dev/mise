@@ -230,6 +230,7 @@ export default function MenuManagementPage() {
               <details className="px-5 pb-2">
                 <summary className="cursor-pointer text-sm font-semibold text-ink">Serves</summary>
                 <ServesEditor
+                  key={`${item.serves_min}-${item.serves_max}-${item.sizes.map((z) => `${z.id}:${z.serves_min}:${z.serves_max}`).join(",")}`}
                   slug={slug}
                   itemId={item.id}
                   servesMin={item.serves_min}
