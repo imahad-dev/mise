@@ -7,15 +7,18 @@ validates structured response, records metrics.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
 from src.inference.metrics import record_metrics
 from src.inference.rate_limit import check_guest_chat_limit
 from src.models.menu import MenuChoiceGroup, MenuItem
 from src.schemas.guest import AIChatResult
+from src.services.analytics import _SCOPE  # the paid-order scope analytics uses
+from src.services.brief import fmt_money
 from src.services.choices import can_be_ordered
 
 if TYPE_CHECKING:
@@ -28,34 +31,85 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _build_menu_context(items: list[MenuItem], language: str) -> str:
-    """Build a concise menu summary for the system prompt."""
-    lines: list[str] = []
+def serves_text(lo: int | None, hi: int | None) -> str | None:
+    """'2', '3-4' (en dash), or None when unknown."""
+    if lo is None:
+        return None
+    return f"{lo}–{hi}" if hi is not None and hi != lo else str(lo)  # noqa: RUF001
+
+
+def waiter_facts(
+    items: list[MenuItem],
+    *,
+    language: str,
+    default_language: str,
+    currency: str,
+    most_ordered: set[uuid.UUID],
+) -> list[dict]:
+    """Menu data only — never the guest's profile, session or table."""
+    facts: list[dict] = []
     for item in items:
         if not item.available or not can_be_ordered(item):
             continue
-        trans = next((t for t in item.translations if t.language == language), None)
-        if not trans and item.translations:
-            trans = item.translations[0]
-        name = trans.name if trans else "?"
-        allergen_str = ", ".join(item.allergens) if item.allergens else "none"
-        # Menu data only: what the dish's available choices could add on top of its own allergens.
-        added = dict.fromkeys(
-            a
-            for g in item.choice_groups
-            for c in g.choices
-            if c.available
-            for a in c.allergens
-            if a not in item.allergens
+        by_lang = {t.language: t for t in item.translations}
+        t = (
+            by_lang.get(language)
+            or by_lang.get(default_language)
+            or next(iter(by_lang.values()), None)
         )
-        if added:
-            allergen_str += f", choices may add: {', '.join(added)}"
-        lines.append(
-            f"- {name} (€{item.price}, allergens: {allergen_str}, "
-            f"{'V' if item.is_vegetarian else ''}{'VG' if item.is_vegan else ''}"
-            f"{'GF' if item.is_gluten_free else ''})"
+        dish_serves = serves_text(item.serves_min, item.serves_max)
+        facts.append(
+            {
+                "id": str(item.id),
+                "name": t.name if t else "?",
+                "description": t.description if t else None,
+                "category": item.category,
+                "price": fmt_money(currency, item.price),
+                "serves": dish_serves,
+                "sizes": [
+                    {
+                        "label": (o.translations or {}).get(language) or o.label,
+                        "price": fmt_money(currency, o.price),
+                        "serves": serves_text(o.serves_min, o.serves_max) or dish_serves,
+                    }
+                    for o in item.options
+                ],
+                "vegetarian": item.is_vegetarian,
+                "vegan": item.is_vegan,
+                "gluten_free": item.is_gluten_free,
+                "dietary_verified": item.dietary_verified,
+                "allergens": list(item.allergens),
+                # What the dish's available choices could add on top of its own allergens.
+                "choices_may_add": list(
+                    dict.fromkeys(
+                        a
+                        for g in item.choice_groups
+                        for c in g.choices
+                        if c.available
+                        for a in c.allergens
+                        if a not in item.allergens
+                    )
+                ),
+                "signature": item.featured,
+                "most_ordered": item.id in most_ordered,
+            }
         )
-    return "\n".join(lines) if lines else "No menu items available."
+    return facts
+
+
+async def most_ordered_ids(
+    db: AsyncSession, restaurant_id: uuid.UUID, now: datetime, limit: int = 3
+) -> list[uuid.UUID]:
+    """Top dishes by quantity in paid orders of the last 30 days; counts never leave here."""
+    rows = await db.execute(
+        text(
+            "SELECT oi.menu_item_id FROM orders o JOIN order_item oi ON oi.order_id = o.id "
+            f"WHERE {_SCOPE} GROUP BY oi.menu_item_id "
+            "ORDER BY sum(oi.quantity) DESC, oi.menu_item_id LIMIT :n"
+        ),
+        {"rid": restaurant_id, "start": now - timedelta(days=30), "end": now, "n": limit},
+    )
+    return [r[0] for r in rows.all()]
 
 
 async def handle_guest_chat(
