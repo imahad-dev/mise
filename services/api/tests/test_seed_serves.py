@@ -69,3 +69,25 @@ async def test_seed_clears_a_dropped_figure(db_session):
         )
     ).scalar_one()
     assert got is None
+
+
+async def test_guest_menu_shows_serves(client, db_session):
+    from datetime import UTC, datetime, timedelta
+
+    from src.auth import GUEST_COOKIE_NAME, sign_value
+    from src.models.session import GuestSession
+
+    items = await _items(db_session, "angeethi-house")
+    s = GuestSession(
+        restaurant_id=items[0].restaurant_id,
+        language="en",
+        expires_at=datetime.now(UTC) + timedelta(hours=2),
+    )
+    db_session.add(s)
+    await db_session.flush()
+    client.cookies.set(GUEST_COOKIE_NAME, sign_value(str(s.id)))
+    menu = (await client.get("/api/guest/menu")).json()
+    karahi = next(i for i in menu["items"] if i["name"] == "Chicken Karahi")
+    assert [(o["serves_min"], o["serves_max"]) for o in karahi["options"]] == [(2, None), (3, 4)]
+    raita = next(i for i in menu["items"] if i["name"] == "Raita")
+    assert (raita["serves_min"], raita["serves_max"]) == (2, None)

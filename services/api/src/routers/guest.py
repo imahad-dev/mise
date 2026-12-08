@@ -387,10 +387,18 @@ async def get_guest_menu(
                 featured=item.featured,
                 sort_order=item.sort_order,
                 image_url=item.image_url,
+                serves_min=item.serves_min,
+                serves_max=item.serves_max,
                 allergen_status=status_val,
                 matched_allergens=matched_allergens,
                 options=[
-                    GuestMenuOption(id=o.id, label=_label(o, session.language), price=o.price)
+                    GuestMenuOption(
+                        id=o.id,
+                        label=_label(o, session.language),
+                        price=o.price,
+                        serves_min=o.serves_min,
+                        serves_max=o.serves_max,
+                    )
                     for o in item.options
                 ],
                 choice_groups=[

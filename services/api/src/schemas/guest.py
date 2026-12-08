@@ -75,6 +75,8 @@ class GuestMenuOption(BaseModel):
     id: uuid.UUID
     label: str
     price: Decimal
+    serves_min: int | None = None
+    serves_max: int | None = None
 
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
@@ -122,6 +124,8 @@ class GuestMenuItemResponse(BaseModel):
     featured: bool
     sort_order: int
     image_url: str | None = None
+    serves_min: int | None = None
+    serves_max: int | None = None
     allergen_status: str
     matched_allergens: list[str]
     options: list[GuestMenuOption] = []
