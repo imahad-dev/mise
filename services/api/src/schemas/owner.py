@@ -170,7 +170,7 @@ class PatchMenuItemRequest(BaseModel):
     # The venue's pay-it-forward chai (at most one live item per venue).
     is_pay_forward: bool | None = None
     # Serving size is set as a pair: if either serves_min or serves_max is sent, both are saved
-    # as sent (a missing one becomes null); if neither is sent, both are kept. sizes: per-size figures.
+    # as sent (a missing one becomes null); if neither is sent, both are kept.
     serves_min: int | None = Field(default=None, ge=1, le=50)
     serves_max: int | None = Field(default=None, ge=1, le=50)
     sizes: list[SizeServes] | None = None
