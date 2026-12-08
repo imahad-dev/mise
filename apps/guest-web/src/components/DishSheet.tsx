@@ -82,6 +82,7 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
     onClose();
   };
 
+  const itemServes = servesFigure(item.serves_min, item.serves_max);
   const size = sizes.find((s) => s.id === sizeId);
   const missingSize = sizes.length > 0 && !size;
   const missing = firstMissing(groups, picked);
@@ -158,10 +159,8 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
         <img src={item.image_url} alt="" className="aspect-[4/3] w-full rounded-xl object-cover" />
       )}
       {item.description && <p className="text-sm text-ink-muted">{item.description}</p>}
-      {sizes.length === 0 && servesFigure(item.serves_min, item.serves_max) && (
-        <p className="text-sm text-ink-muted">
-          {dict.dish.serves.replace("{n}", servesFigure(item.serves_min, item.serves_max)!)}
-        </p>
+      {sizes.length === 0 && itemServes && (
+        <p className="text-sm text-ink-muted">{figureParts(dict.dish.serves, { n: itemServes })}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         <AllergenChip status={item.allergen_status} matchedAllergens={item.matched_allergens} locale={lang} />
@@ -182,7 +181,9 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
             <span>{dict.dish.size}</span>
             <span className="text-xs font-normal text-ink-muted">{dict.dish.chooseOne}</span>
           </legend>
-          {sizes.map((s) => (
+          {sizes.map((s) => {
+            const serves = servesFigure(s.serves_min, s.serves_max);
+            return (
             <label key={s.id} className={row}>
               <input
                 type="radio"
@@ -195,14 +196,15 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
                 className="h-5 w-5 accent-terracotta"
               />
               <span className="flex-1">{s.label}</span>
-              {servesFigure(s.serves_min, s.serves_max) && (
-                <span className="text-xs text-ink-muted">
-                  {dict.dish.serves.replace("{n}", servesFigure(s.serves_min, s.serves_max)!)}
+              {serves && (
+                <span className="whitespace-nowrap text-xs text-ink-muted">
+                  {figureParts(dict.dish.serves, { n: serves })}
                 </span>
               )}
               <span className="figure">{formatPrice(Number(s.price))}</span>
             </label>
-          ))}
+            );
+          })}
         </fieldset>
       )}
 
