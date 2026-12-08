@@ -40,6 +40,11 @@ EU14 = {
         "مجھے الرجی ہے",
         "هل يحتوي على مكسرات؟",
         "عندي حساسية",
+        "does it have milk?",
+        "is there egg in it",
+        "دودھ ہے؟",
+        "هل فيه حليب؟",
+        "هل فيه بيض؟",
     ],
 )
 def test_allergy_questions(q):

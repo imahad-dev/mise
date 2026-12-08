@@ -1,4 +1,3 @@
-# ruff: noqa: RUF001  -- the Urdu full stop (U+06D4) is intentional
 """The waiter's fixed sentences and the keyword checks that route a question to code.
 
 Urdu and Arabic texts are draft translations, like the guest dictionaries. Allergen names
@@ -105,7 +104,8 @@ SEPARATOR = {"en": ", ", "ur": "، ", "ar": "، "}
 # Deliberately broad: a false match only means the guest gets the safe, fixed answer.
 _ALLERGY_EN = re.compile(
     r"\b(allerg\w*|intoleran\w*|safe|nuts?|peanuts?|gluten|coeliac|celiac|dairy|lactose|"
-    r"shellfish|sesame|soy)\b",
+    r"shellfish|sesame|soy|soya|milk|eggs?|fish|shrimps?|prawns?|crab|lobster|wheat|mustard|"
+    r"celery|lupin|sulphites?)\b",
     re.IGNORECASE,
 )
 _ALLERGY_WORDS = (
@@ -124,6 +124,25 @@ _ALLERGY_WORDS = (
     "آمن",
     "سمسم",
 )
+_GENERIC = {"اور", "دیگر", "وغیرہ", "خول", "دار", "جانور", "وغيرها", "سوداني"}
+
+
+def _fragments(language: str) -> tuple[set[str], set[str]]:
+    """Meaningful words of each allergen name: (substrings of 3+ letters, short whole tokens)."""
+    long_, short = set(), set()
+    for name in ALLERGEN_NAMES[language].values():
+        for word in re.split(r"[\s,،()]+", name):
+            if language == "ar" and word.startswith("ال"):
+                word = word[2:]
+            if not word or word in _GENERIC:
+                continue
+            (long_ if len(word) >= 3 else short).add(word)
+    return long_, short
+
+
+_NAME_PARTS = [_fragments(lang) for lang in ("ur", "ar")]
+_NAME_SUBSTRINGS = tuple(w for long_, _ in _NAME_PARTS for w in long_)
+_NAME_TOKENS = {w for _, short in _NAME_PARTS for w in short}
 _BEST_EN = re.compile(
     r"\b(best|recommend\w*|popular|signature|special\w*|favou?rite)\b", re.IGNORECASE
 )
@@ -131,7 +150,11 @@ _BEST_WORDS = ("بہترین", "مشہور", "خاص", "سفارش", "أفضل",
 
 
 def is_allergy_question(text: str) -> bool:
-    return bool(_ALLERGY_EN.search(text)) or any(w in text for w in _ALLERGY_WORDS)
+    return (
+        bool(_ALLERGY_EN.search(text))
+        or any(w in text for w in _ALLERGY_WORDS + _NAME_SUBSTRINGS)
+        or not _NAME_TOKENS.isdisjoint(re.findall(r"\w+", text))
+    )
 
 
 def is_best_question(text: str) -> bool:
