@@ -91,6 +91,8 @@ export interface TranslationDict {
     favourites: string;
   };
   dish: {
+    /** Contains {n}. */
+    serves: string;
     /** Contains {total}. */
     addToOrder: string;
     /** Contains {group}. */

@@ -73,6 +73,8 @@ interface MenuItem {
   featured?: boolean;
   options?: MenuOption[];
   image_url?: string | null;
+  serves_min?: number | null;
+  serves_max?: number | null;
   choice_groups?: ChoiceGroup[];
 }
 
@@ -80,6 +82,8 @@ interface MenuOption {
   id: string;
   label: string;
   price: string;
+  serves_min?: number | null;
+  serves_max?: number | null;
 }
 
 interface MenuResponse {

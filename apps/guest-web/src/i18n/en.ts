@@ -93,6 +93,7 @@ export const en: TranslationDict = {
     favourites: "House favourites",
   },
   dish: {
+    serves: "Serves {n}",
     addToOrder: "Add to order · {total}",
     chooseGroup: "Choose {group}",
     chooseOne: "Choose 1",

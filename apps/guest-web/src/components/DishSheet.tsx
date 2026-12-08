@@ -5,6 +5,7 @@ import { Badge, Button, Sheet } from "ui";
 import { AllergenChip } from "./allergen-chip";
 import type { TranslationDict } from "../i18n/types";
 import { figureParts } from "../lib/figure";
+import { servesFigure } from "../lib/serves";
 import { mainIngredients } from "../lib/ingredients";
 import {
   defaultPicks, firstMissing, isRadio, matchedAllergens, pickedChoices, requirement, toggle, unitPrice, worstStatus,
@@ -17,13 +18,15 @@ export interface DishSheetItem {
   description?: string | null;
   price: string | number;
   image_url?: string | null;
+  serves_min?: number | null;
+  serves_max?: number | null;
   allergen_status: AllergenStatus;
   matched_allergens?: string[];
   ingredients?: string[];
   is_vegetarian?: boolean;
   is_vegan?: boolean;
   is_gluten_free?: boolean;
-  options?: { id: string; label: string; price: string }[];
+  options?: { id: string; label: string; price: string; serves_min?: number | null; serves_max?: number | null }[];
   choice_groups?: ChoiceGroup[];
 }
 
@@ -155,6 +158,11 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
         <img src={item.image_url} alt="" className="aspect-[4/3] w-full rounded-xl object-cover" />
       )}
       {item.description && <p className="text-sm text-ink-muted">{item.description}</p>}
+      {sizes.length === 0 && servesFigure(item.serves_min, item.serves_max) && (
+        <p className="text-sm text-ink-muted">
+          {dict.dish.serves.replace("{n}", servesFigure(item.serves_min, item.serves_max)!)}
+        </p>
+      )}
       <div className="flex flex-wrap gap-1.5">
         <AllergenChip status={item.allergen_status} matchedAllergens={item.matched_allergens} locale={lang} />
         {item.is_vegetarian && <Badge>{dict.dietary.vegetarian}</Badge>}
@@ -187,6 +195,11 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
                 className="h-5 w-5 accent-terracotta"
               />
               <span className="flex-1">{s.label}</span>
+              {servesFigure(s.serves_min, s.serves_max) && (
+                <span className="text-xs text-ink-muted">
+                  {dict.dish.serves.replace("{n}", servesFigure(s.serves_min, s.serves_max)!)}
+                </span>
+              )}
               <span className="figure">{formatPrice(Number(s.price))}</span>
             </label>
           ))}

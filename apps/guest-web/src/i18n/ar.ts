@@ -96,6 +96,7 @@ export const ar: TranslationDict = {
     favourites: "أطباقنا المميزة",
   },
   dish: {
+    serves: "يكفي {n}",
     addToOrder: "إضافة إلى الطلب · {total}",
     chooseGroup: "اختر {group}",
     chooseOne: "اختر 1",
