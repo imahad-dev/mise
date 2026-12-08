@@ -28,6 +28,14 @@ class FakeRecognition {
   }
 }
 
+class FakeUtterance {
+  lang = "";
+  voice: unknown = null;
+  onend: (() => void) | null = null;
+  onerror: ((e: { error: string }) => void) | null = null;
+  constructor(public text: string) {}
+}
+
 const reply = {
   reply: "Our Lamb Chops is the kitchen's signature.",
   dishes: [{ id: "d1", name: "Lamb Chops", price: "£14.50", serves: "1", signature: true }],
@@ -115,11 +123,85 @@ describe("ChatPanel waiter", () => {
   });
 
   it("shows the reply as text when the phone has no voice for the language", async () => {
-    vi.stubGlobal("speechSynthesis", { getVoices: () => [], speak: vi.fn(), cancel: vi.fn() });
+    vi.stubGlobal("speechSynthesis", { getVoices: () => [{ lang: "fr-FR" }], speak: vi.fn(), cancel: vi.fn() });
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
     render(<ChatPanel locale="en" />);
     open();
     type("best?");
     await waitFor(() => expect(screen.getByText("Voice not available on this phone")).toBeTruthy());
+  });
+
+  it("never adds by voice", async () => {
+    w.SpeechRecognition = FakeRecognition;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
+    const onAddDish = vi.fn();
+    render(<ChatPanel locale="en" onSeeDish={() => {}} onAddDish={onAddDish} />);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Talk to your waiter" }));
+    act(() => FakeRecognition.last!.hear("add the lamb chops"));
+    await screen.findByRole("group", { name: "Lamb Chops" });
+    expect(onAddDish).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing after unmount and stops the phone's speech", async () => {
+    w.SpeechRecognition = FakeRecognition;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const synth = { getVoices: () => [], speak: vi.fn(), cancel: vi.fn() };
+    vi.stubGlobal("speechSynthesis", synth);
+    const { unmount } = render(<ChatPanel locale="en" />);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Talk to your waiter" }));
+    const rec = FakeRecognition.last!;
+    const abort = vi.spyOn(rec, "abort").mockImplementation(() => rec.onend?.());
+    act(() => rec.onresult?.({ results: [Object.assign([{ transcript: "hello" }], { isFinal: true })] }));
+    unmount();
+    expect(abort).toHaveBeenCalled();
+    expect(synth.cancel).toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("speaks with the language alone when voices have not loaded yet", async () => {
+    const synth = { getVoices: () => [], speak: vi.fn(), cancel: vi.fn() };
+    vi.stubGlobal("speechSynthesis", synth);
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
+    render(<ChatPanel locale="en" />);
+    open();
+    type("best?");
+    await screen.findByRole("group", { name: "Lamb Chops" });
+    const spoken = synth.speak.mock.calls.map((c) => c[0] as FakeUtterance).find((u) => u.text === reply.reply)!;
+    expect(spoken.lang).toBe("en-GB");
+    expect(screen.queryByText("Voice not available on this phone")).toBeNull();
+  });
+
+  it("says the assistant is unavailable when the request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("down"))));
+    render(<ChatPanel locale="en" />);
+    open();
+    type("best?");
+    await waitFor(() => expect(screen.getByText("Unable to connect to assistant.")).toBeTruthy());
+  });
+
+  it("does not speak when read-aloud is off", async () => {
+    const synth = { getVoices: () => [{ lang: "en-GB" }], speak: vi.fn(), cancel: vi.fn() };
+    vi.stubGlobal("speechSynthesis", synth);
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
+    render(<ChatPanel locale="en" />);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Read replies aloud" }));
+    type("best?");
+    await screen.findByRole("group", { name: "Lamb Chops" });
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it("shows a code-built reply like any other", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...reply, source: "code" }))));
+    render(<ChatPanel locale="en" />);
+    open();
+    type("best?");
+    await waitFor(() => expect(screen.getByText(reply.reply)).toBeTruthy());
   });
 });

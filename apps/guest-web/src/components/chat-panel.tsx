@@ -56,12 +56,27 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   const [speakOn, setSpeakOn] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const recRef = useRef<RecognitionLike | null>(null);
+  const uttRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakOnRef = useRef(true);
+  const busyRef = useRef(false);
+
+  /** Stops listening without letting the recogniser's late events send anything. */
+  const stopListening = () => {
+    const r = recRef.current;
+    if (!r) return;
+    r.onend = r.onerror = r.onresult = null;
+    recRef.current = null;
+    r.abort();
+  };
 
   useEffect(() => {
     setCanListen(recognitionCtor() !== null);
-    setSpeakOn(readSpeakOn());
+    const on = readSpeakOn();
+    setSpeakOn(on);
+    speakOnRef.current = on;
+    window.speechSynthesis?.getVoices(); // starts the voice list loading
     return () => {
-      recRef.current?.abort();
+      stopListening();
       window.speechSynthesis?.cancel();
     };
   }, []);
@@ -70,17 +85,42 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
     return null;
   }
 
-  /** Reads the reply aloud; false when this phone has no voice for the page language. */
+  /** iOS only speaks after a tap: a silent utterance inside the gesture unlocks the later reply. */
+  const unlockSpeech = () => {
+    const synth = window.speechSynthesis;
+    if (speakOnRef.current && synth && typeof SpeechSynthesisUtterance !== "undefined") {
+      synth.speak(new SpeechSynthesisUtterance(""));
+    }
+  };
+
+  /** Reads the reply aloud; false when this phone has voices but none for the page language. */
   const speak = (text: string): boolean => {
     const synth = window.speechSynthesis;
-    // shortcut: voices that load late (Chrome's first getVoices() can be empty) count as missing for that reply.
-    const voice = synth ? pickVoice(synth.getVoices(), speechLang(locale)) : null;
-    if (!synth || !voice) return false;
+    if (!synth || typeof SpeechSynthesisUtterance === "undefined") return false;
+    const tag = speechLang(locale);
+    const voices = synth.getVoices();
+    const voice = voices.length ? pickVoice(voices, tag) : null;
+    if (voices.length && !voice) return false;
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang ?? tag;
+    const done = () => {
+      if (uttRef.current === utterance) {
+        uttRef.current = null;
+        setSpeaking(false);
+      }
+    };
+    utterance.onend = done;
+    utterance.onerror = (e) => {
+      done();
+      if (e.error === "language-unavailable" || e.error === "voice-unavailable") {
+        setMessages((prev) => {
+          const k = prev.length - 1;
+          return k >= 0 && prev[k].sender === "assistant" ? prev.map((m, n) => (n === k ? { ...m, noVoice: true } : m)) : prev;
+        });
+      }
+    };
+    uttRef.current = utterance;
     synth.cancel();
     synth.speak(utterance);
     setSpeaking(true);
@@ -88,12 +128,22 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   };
 
   const stopSpeaking = () => {
+    uttRef.current = null;
     window.speechSynthesis?.cancel();
     setSpeaking(false);
   };
 
+  const closePanel = () => {
+    stopListening();
+    setListening(false);
+    setHeard("");
+    stopSpeaking();
+    setIsOpen(false);
+  };
+
   const send = async (query: string) => {
-    if (!query || isLoading) return;
+    if (!query || busyRef.current) return;
+    busyRef.current = true;
     setMessages((prev) => [...prev, { sender: "user", text: query }]);
     setInput("");
     setIsLoading(true);
@@ -109,7 +159,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
       }
       if (res.ok) {
         const data: { reply: string; dishes?: WaiterDish[] } = await res.json();
-        const noVoice = speakOn && !speak(data.reply);
+        const noVoice = speakOnRef.current && !speak(data.reply);
         setMessages((prev) => [...prev, { sender: "assistant", text: data.reply, dishes: data.dishes ?? [], noVoice }]);
       } else {
         setMessages((prev) => [...prev, { sender: "assistant", text: dict.ui.chatUnavailable }]);
@@ -117,12 +167,14 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
     } catch {
       setMessages((prev) => [...prev, { sender: "assistant", text: dict.ui.chatOffline }]);
     } finally {
+      busyRef.current = false;
       setIsLoading(false);
     }
   };
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
+    unlockSpeech();
     void send(input.trim());
   };
 
@@ -132,6 +184,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
       recRef.current.stop();
       return;
     }
+    unlockSpeech();
     const Recognition = recognitionCtor();
     if (!Recognition) return;
     stopSpeaking();
@@ -172,6 +225,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   const toggleSpeak = () => {
     const next = !speakOn;
     setSpeakOn(next);
+    speakOnRef.current = next;
     writeSpeakOn(next);
     if (!next) stopSpeaking();
   };
@@ -216,7 +270,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                 </svg>
               </button>
               <button
-                onClick={() => setIsOpen(false)}
+                onClick={closePanel}
                 className="text-ink-muted hover:text-ink text-xs px-2 py-1 rounded"
                 aria-label={dict.ui.chatClose}
               >
@@ -229,7 +283,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
             ⚠️ {dict.ui.chatNotice}
           </div>
 
-          <div className="p-3 flex-1 overflow-y-auto space-y-2 min-h-24 max-h-[300px] text-xs">
+          <div role="log" aria-live="polite" className="p-3 flex-1 overflow-y-auto space-y-2 min-h-24 max-h-[300px] text-xs">
             {messages.length === 0 ? (
               <p className="text-ink-muted text-center py-6 italic">{dict.ui.chatEmpty}</p>
             ) : (
@@ -310,7 +364,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                 onClick={toggleMic}
                 disabled={isLoading && !listening}
                 aria-pressed={listening}
-                aria-label={listening ? dict.ui.waiterStopListening : dict.ui.waiterMic}
+                aria-label={dict.ui.waiterMic}
                 className={`flex h-14 w-14 items-center justify-center rounded-full bg-terracotta text-cream shadow-lg disabled:opacity-50 ${
                   listening ? "ring-4 ring-terracotta/40 animate-pulse motion-reduce:animate-none" : "hover:bg-terracotta-strong"
                 }`}
@@ -331,6 +385,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              aria-label={dict.ui.chatPlaceholder}
               placeholder={dict.ui.chatPlaceholder}
               maxLength={500}
               className="flex-1 bg-paper border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-terracotta placeholder:text-ink-muted"
