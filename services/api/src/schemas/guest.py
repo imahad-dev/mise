@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 EU14Allergen = Literal[
     "gluten",
@@ -154,21 +154,29 @@ class GuestMenuResponse(BaseModel):
 
 
 class ChatMessageRequest(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=500)
 
 
-class ChatSuggestedItem(BaseModel):
+class WaiterDish(BaseModel):
+    """A dish card under the reply. Every field comes from the server's facts, never the model."""
+
+    id: uuid.UUID
     name: str
-    reason: str = ""
+    price: str  # already formatted in the venue's currency, e.g. "Rs 2,100"
+    serves: str | None = None  # "2" or "3–4"  # noqa: RUF003
+    signature: bool = False  # shown as "Top pick"
 
 
 class ChatMessageResponse(BaseModel):
     reply: str
-    suggested_items: list[ChatSuggestedItem] = []
+    dishes: list[WaiterDish] = []
+    # "code" when the server's own text replaced or stood in for the model.
+    source: Literal["model", "code"]
 
 
-class AIChatResult(BaseModel):
-    """Pydantic schema for validating LLM chat output."""
+class WaiterModelResult(BaseModel):
+    """What the model must return; anything else counts as a model failure."""
 
-    reply: str
-    suggested_items: list[ChatSuggestedItem] = []
+    reply: str = Field(min_length=1, max_length=600)
+    dish_ids: list[str] = []
+    topic: Literal["menu", "allergy_safety", "other"] = "menu"

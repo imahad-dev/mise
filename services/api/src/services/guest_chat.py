@@ -1,13 +1,11 @@
-"""Guest chat service — LLM-powered menu assistant.
-
-Builds context from the restaurant menu (never the guest's allergen profile), calls LLM,
-validates structured response, records metrics.
-"""
+"""The venue's waiter: answers menu questions from server-built facts; code checks every reply."""
 
 from __future__ import annotations
 
+import json
 import logging
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select, text
@@ -16,10 +14,19 @@ from sqlalchemy.orm import selectinload
 from src.inference.metrics import record_metrics
 from src.inference.rate_limit import check_guest_chat_limit
 from src.models.menu import MenuChoiceGroup, MenuItem
-from src.schemas.guest import AIChatResult
+from src.models.restaurant import Restaurant
+from src.schemas.guest import WaiterModelResult
 from src.services.analytics import _SCOPE  # the paid-order scope analytics uses
 from src.services.brief import fmt_money
 from src.services.choices import can_be_ordered
+from src.services.narrative import numbers_grounded
+from src.services.waiter_text import (
+    allergen_list,
+    is_allergy_question,
+    is_best_question,
+    say,
+    separator,
+)
 
 if TYPE_CHECKING:
     import uuid
@@ -27,6 +34,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from src.inference.client import InferenceClient
+    from src.models.session import GuestSession
 
 logger = logging.getLogger(__name__)
 
@@ -112,71 +120,156 @@ async def most_ordered_ids(
     return [r[0] for r in rows.all()]
 
 
+LANGUAGE_NAMES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}
+
+
+@dataclass
+class WaiterAnswer:
+    reply: str
+    dishes: list[dict]  # [{"id", "name", "price", "serves", "signature"}]
+    source: str  # "model" | "code"
+
+
+def _system_prompt(venue: str, language: str, facts: list[dict]) -> str:
+    # Fixed on the server; the guest's words are only ever the user message.
+    return (
+        f"You are the waiter at {venue}. Answer the guest's question about the menu in "
+        f"{LANGUAGE_NAMES.get(language, 'English')}, warmly, in at most 3 short sentences "
+        "meant to be spoken aloud. Use only the menu facts below. Never invent or compute a "
+        "price, size, serving size or any other number: repeat numbers exactly as written in "
+        "the facts, in Latin digits. Never say a dish is safe for an allergy. Never mention "
+        "any other restaurant or the software you run on. Return JSON: "
+        '{"reply": "<text>", "dish_ids": ["<id from the facts>"], '
+        '"topic": "menu" | "allergy_safety" | "other"} with at most 3 dish_ids.\n'
+        f"Menu facts (JSON):\n{json.dumps(facts, ensure_ascii=False)}"
+    )
+
+
+def _dish_serves(f: dict) -> str | None:
+    """The dish's own figure, else its first size's."""
+    return f["serves"] or next((s["serves"] for s in f["sizes"] if s["serves"]), None)
+
+
+def _card(f: dict) -> dict:
+    return {
+        "id": f["id"],
+        "name": f["name"],
+        "price": f["price"],
+        "serves": _dish_serves(f),
+        "signature": f["signature"],
+    }
+
+
+def _entry(f: dict, language: str) -> str:
+    serves = _dish_serves(f)
+    extra = f", {say(language, 'serves', n=serves)}" if serves else ""
+    return f"{f['name']} ({f['price']}{extra})"
+
+
+def code_answer(message: str, facts: list[dict], language: str) -> tuple[str, list[str]]:
+    """When the model can't be used: the best dishes for a 'best' question, else ask staff."""
+    signature = [f for f in facts if f["signature"]][:3]
+    most = [f for f in facts if f["most_ordered"] and not f["signature"]][:3]
+    if not is_best_question(message) or not (signature or most):
+        return say(language, "unavailable"), []
+    sep = separator(language)
+    parts = []
+    if signature:
+        parts.append(
+            say(language, "signature", dishes=sep.join(_entry(f, language) for f in signature))
+        )
+    if most:
+        parts.append(
+            say(language, "most_ordered", dishes=sep.join(_entry(f, language) for f in most))
+        )
+    return " ".join(parts), [f["id"] for f in (signature + most)[:3]]
+
+
+def safety_answer(
+    message: str, facts: list[dict], model_ids: list[str], language: str
+) -> tuple[str, list[str]]:
+    """Fixed text; the dish and its allergens come from data, never from the model."""
+    lowered = message.casefold()
+    dish = next((f for f in facts if f["name"].casefold() in lowered), None)
+    if dish is None and model_ids:
+        dish = next(f for f in facts if f["id"] == model_ids[0])
+    if dish is None:
+        return say(language, "allergy_plain"), []
+    codes = list(dict.fromkeys(dish["allergens"] + dish["choices_may_add"]))
+    if not codes:
+        return say(language, "allergy_none_listed", dish=dish["name"]), [dish["id"]]
+    reply = say(
+        language, "allergy_named", dish=dish["name"], allergens=allergen_list(codes, language)
+    )
+    return reply, [dish["id"]]
+
+
 async def handle_guest_chat(
     *,
-    inference: InferenceClient,
+    inference: InferenceClient | None,
     db: AsyncSession,
-    restaurant_id: uuid.UUID,
-    session_id: uuid.UUID,
+    session: GuestSession,
     message: str,
-) -> dict:
-    """Process a guest chat message and return AI response.
+) -> WaiterAnswer:
+    restaurant = await db.get(Restaurant, session.restaurant_id)
+    items = list(
+        (
+            await db.execute(
+                select(MenuItem)
+                .options(
+                    selectinload(MenuItem.translations),
+                    selectinload(MenuItem.options),
+                    selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
+                )
+                .where(MenuItem.restaurant_id == restaurant.id, MenuItem.deleted_at.is_(None))
+                .order_by(MenuItem.sort_order)
+            )
+        ).scalars()
+    )
+    language = session.language
+    facts = waiter_facts(
+        items,
+        language=language,
+        default_language=restaurant.default_language,
+        currency=restaurant.currency,
+        most_ordered=set(await most_ordered_ids(db, restaurant.id, datetime.now(UTC))),
+    )
+    cards = {f["id"]: _card(f) for f in facts}
 
-    Privacy: the guest's allergen and dietary profile is never sent to the model. Allergen
-    safety is shown by the deterministic allergen filter, not by the chat.
+    def answer(reply: str, ids: list[str], source: str) -> WaiterAnswer:
+        return WaiterAnswer(reply, [cards[i] for i in ids], source)
 
-    Returns dict with 'reply' and 'suggested_items'.
-    """
-    # Enforce per-session rate limit
-    await check_guest_chat_limit(str(session_id))
+    # Allergy questions never reach the model.
+    if is_allergy_question(message):
+        return answer(*safety_answer(message, facts, [], language), "code")
 
-    # Fetch menu for context
-    stmt = (
-        select(MenuItem)
-        .options(
-            selectinload(MenuItem.translations),
-            selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
+    out: WaiterModelResult | None = None
+    try:
+        await check_guest_chat_limit(str(session.id))  # still counted; over it, code answers
+        if inference is None:
+            raise RuntimeError("no model client")
+        result, metrics = await inference.chat(
+            [
+                {"role": "system", "content": _system_prompt(restaurant.name, language, facts)},
+                {"role": "user", "content": message},
+            ],
+            schema=WaiterModelResult,
+            response_format={"type": "json_object"},
         )
-        .where(
-            MenuItem.restaurant_id == restaurant_id,
-            MenuItem.deleted_at.is_(None),
+        await record_metrics(db, metrics)
+        out = WaiterModelResult.model_validate(
+            result.model_dump() if hasattr(result, "model_dump") else result
         )
-        .order_by(MenuItem.sort_order)
-    )
-    res = await db.execute(stmt)
-    items = list(res.scalars().all())
+    except Exception as exc:  # limit, cap, network or bad JSON: the code answers instead
+        logger.info("waiter fallback: %s", type(exc).__name__)
 
-    # phase 1b: the assistant answers in English; only its labels are translated
-    menu_context = _build_menu_context(items, "en")
-
-    system_prompt = (
-        f"You are a friendly restaurant menu assistant. "
-        "Respond in English. "
-        "Never claim a dish is safe for an allergy; tell the guest to use the menu's "
-        "allergen filter and to confirm with staff.\n\n"
-        f"Current menu:\n{menu_context}\n\n"
-        f"Return a JSON object with 'reply' (string) and "
-        f"'suggested_items' (array of objects with 'name' and 'reason')."
-    )
-
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": message},
-    ]
-
-    result, metrics = await inference.chat(
-        messages,
-        schema=AIChatResult,
-        response_format={"type": "json_object"},
-    )
-
-    # Record metrics
-    await record_metrics(db, metrics)
-
-    # Normalize result
-    if isinstance(result, dict):
-        return {
-            "reply": result.get("reply", ""),
-            "suggested_items": result.get("suggested_items", []),
-        }
-    return result.model_dump()
+    if out is None:
+        return answer(*code_answer(message, facts, language), "code")
+    ids = list(dict.fromkeys(i for i in out.dish_ids if i in cards))[:3]
+    if out.topic == "allergy_safety":
+        return answer(*safety_answer(message, facts, ids, language), "code")
+    # Dish ids are UUIDs: their digits are not facts the reply may repeat.
+    grounding = [{k: v for k, v in f.items() if k != "id"} for f in facts]
+    if not numbers_grounded(out.reply, grounding):
+        return answer(*code_answer(message, facts, language), "code")
+    return answer(out.reply, ids, "model")

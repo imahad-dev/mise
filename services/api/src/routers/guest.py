@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload
 
 from src.auth import get_current_guest_session, set_guest_cookie
 from src.database import get_db
-from src.inference.client import InferenceClient, get_inference_client
+from src.inference.client import InferenceClient, get_optional_inference_client
 from src.models.audit import AuditLog
 from src.models.bill import Bill
 from src.models.dining_table import DiningTable
@@ -48,6 +48,7 @@ from src.schemas.guest import (
     GuestSessionStatusResponse,
     GuestVenue,
     PatchGuestSessionRequest,
+    WaiterDish,
 )
 from src.schemas.payments import (
     GuestBillDetail,
@@ -448,33 +449,26 @@ async def get_guest_menu(
     "/chat",
     response_model=ChatMessageResponse,
     status_code=status.HTTP_200_OK,
-    responses={
-        401: {"description": "Unauthenticated or expired session"},
-        429: {"description": "Chat message limit reached"},
-    },
+    responses={401: {"description": "Unauthenticated or expired session"}},
 )
 async def guest_chat(
     payload: ChatMessageRequest,
     session: GuestSession = Depends(get_current_guest_session),
     db: AsyncSession = Depends(get_db),
-    inference: InferenceClient = Depends(get_inference_client),
+    inference: InferenceClient | None = Depends(get_optional_inference_client),
 ) -> ChatMessageResponse:
-    """Send a chat message to the AI menu assistant.
+    """Ask the venue's waiter. Typed and spoken questions take this same path.
 
-    Rate limited to GUEST_CHAT_LIMIT messages per session.
-    The server builds the menu context — client only displays the response.
+    The server builds the facts. Over the session limit, past the daily cap or without a
+    model, the guest still gets the code-built answer.
     """
     result = await handle_guest_chat(
-        inference=inference,
-        db=db,
-        restaurant_id=session.restaurant_id,
-        session_id=session.id,
-        message=payload.message,
+        inference=inference, db=db, session=session, message=payload.message
     )
-
     return ChatMessageResponse(
-        reply=result.get("reply", ""),
-        suggested_items=result.get("suggested_items", []),
+        reply=result.reply,
+        dishes=[WaiterDish(**d) for d in result.dishes],
+        source=result.source,
     )
 
 
