@@ -22,6 +22,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.database import Base
 
+# Both null = unknown; a max needs a min and is never below it (migration 0023).
+SERVES_RULE = (
+    "(serves_min IS NULL AND serves_max IS NULL) OR "
+    "(serves_min IS NOT NULL AND serves_min >= 1 AND "
+    "(serves_max IS NULL OR serves_max >= serves_min))"
+)
+
 
 class MenuItem(Base):
     __tablename__ = "menu_item"
@@ -53,6 +60,7 @@ class MenuItem(Base):
             "price >= 0 AND unit_cost >= 0",
             name="chk_menu_item_price_positive",
         ),
+        CheckConstraint(SERVES_RULE, name="chk_menu_item_serves"),
         Index("idx_menu_item_restaurant_id", "restaurant_id"),
         Index(
             "idx_menu_item_active",
@@ -113,6 +121,9 @@ class MenuItem(Base):
     )
     available: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     featured: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    # How many people the dish feeds; a size's own figure overrides it.
+    serves_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    serves_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Bought for someone else: settling writes a pay_forward 'bought' row per line.
     is_pay_forward: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
@@ -163,6 +174,7 @@ class MenuItemOption(Base):
     __table_args__ = (
         CheckConstraint("price >= 0", name="chk_menu_item_options_price"),
         CheckConstraint("unit_cost >= 0", name="chk_menu_item_options_cost"),
+        CheckConstraint(SERVES_RULE, name="chk_menu_item_option_serves"),
         UniqueConstraint("menu_item_id", "label", name="uq_menu_item_options_label"),
         Index("idx_menu_item_options_item", "menu_item_id"),
     )
@@ -184,6 +196,8 @@ class MenuItemOption(Base):
     )
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    serves_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    serves_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
