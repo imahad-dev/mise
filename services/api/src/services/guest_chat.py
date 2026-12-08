@@ -267,9 +267,13 @@ async def handle_guest_chat(
     except Exception:  # a bug, not an expected failure: still answer, but say why
         logger.warning("waiter fallback after unexpected error", exc_info=True)
 
-    # Outside the try: a database error here must not pass as a model failure.
+    # Outside the model try. Metrics are telemetry: the answer is in hand, so never fail the guest.
     if metrics is not None:
-        await record_metrics(db, metrics)
+        try:
+            await record_metrics(db, metrics)
+        except Exception:
+            logger.warning("waiter metrics not recorded", exc_info=True)
+            await db.rollback()
 
     if out is None:
         return answer(*code_answer(message, facts, language), "code")
