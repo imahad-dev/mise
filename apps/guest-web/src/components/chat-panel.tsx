@@ -1,21 +1,45 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getDictionary, withVenue } from "../i18n";
 import { useVenue } from "./BrandShell";
+import { figureParts } from "../lib/figure";
+import {
+  pickVoice,
+  readSpeakOn,
+  recognitionCtor,
+  speechLang,
+  transcriptOf,
+  writeSpeakOn,
+  type RecognitionLike,
+} from "../lib/speech";
 
 export interface ChatPanelProps {
   locale?: string;
   /** Placed by the parent (e.g. in the menu's bottom stack) instead of floating over the page. */
   docked?: boolean;
+  /** Opens a dish's normal sheet. Without it the dish cards carry no "See" button. */
+  onSeeDish?: (id: string) => void;
+  /** Does what the menu's "+" does for the dish. Without it the dish cards carry no "Add" button. */
+  onAddDish?: (id: string) => void;
+}
+
+interface WaiterDish {
+  id: string;
+  name: string;
+  price: string;
+  serves?: string | null;
+  signature?: boolean;
 }
 
 interface ChatMessage {
   sender: "user" | "assistant";
   text: string;
+  dishes?: WaiterDish[];
+  noVoice?: boolean;
 }
 
-export function ChatPanel({ locale = "en", docked = false }: ChatPanelProps) {
+export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish }: ChatPanelProps) {
   const dict = getDictionary(locale);
   const { name } = useVenue();
   const title = withVenue(dict.ui.chatTitle, name);
@@ -24,52 +48,132 @@ export function ChatPanel({ locale = "en", docked = false }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  // Decided after mount so the server render and the first client render agree.
+  const [canListen, setCanListen] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [speechNote, setSpeechNote] = useState<string | null>(null);
+  const [speakOn, setSpeakOn] = useState(true);
+  const [speaking, setSpeaking] = useState(false);
+  const recRef = useRef<RecognitionLike | null>(null);
+
+  useEffect(() => {
+    setCanListen(recognitionCtor() !== null);
+    setSpeakOn(readSpeakOn());
+    return () => {
+      recRef.current?.abort();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
 
   if (hidden) {
     return null;
   }
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const query = input.trim();
-    if (!query || isLoading) return;
+  /** Reads the reply aloud; false when this phone has no voice for the page language. */
+  const speak = (text: string): boolean => {
+    const synth = window.speechSynthesis;
+    // shortcut: voices that load late (Chrome's first getVoices() can be empty) count as missing for that reply.
+    const voice = synth ? pickVoice(synth.getVoices(), speechLang(locale)) : null;
+    if (!synth || !voice) return false;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    synth.cancel();
+    synth.speak(utterance);
+    setSpeaking(true);
+    return true;
+  };
 
+  const stopSpeaking = () => {
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  };
+
+  const send = async (query: string) => {
+    if (!query || isLoading) return;
     setMessages((prev) => [...prev, { sender: "user", text: query }]);
     setInput("");
     setIsLoading(true);
-
     try {
       const res = await fetch("/api/guest/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: query }),
       });
-
       if (res.status === 404 || res.status === 503) {
-        // Requirement: "it must hide itself if the endpoint returns 404 or 503"
         setHidden(true);
         return;
       }
-
       if (res.ok) {
-        const data = await res.json();
-        const reply = data.reply || data.response || data.message || "Thank you for asking.";
-        setMessages((prev) => [...prev, { sender: "assistant", text: reply }]);
+        const data: { reply: string; dishes?: WaiterDish[] } = await res.json();
+        const noVoice = speakOn && !speak(data.reply);
+        setMessages((prev) => [...prev, { sender: "assistant", text: data.reply, dishes: data.dishes ?? [], noVoice }]);
       } else {
-        setMessages((prev) => [
-          ...prev,
-          { sender: "assistant", text: dict.ui.chatUnavailable },
-        ]);
+        setMessages((prev) => [...prev, { sender: "assistant", text: dict.ui.chatUnavailable }]);
       }
     } catch {
-      // Network or unexpected failure
-      setMessages((prev) => [
-        ...prev,
-        { sender: "assistant", text: dict.ui.chatOffline },
-      ]);
+      setMessages((prev) => [...prev, { sender: "assistant", text: dict.ui.chatOffline }]);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    void send(input.trim());
+  };
+
+  /** One tap, one question: listens until a pause (or a second tap), then sends. */
+  const toggleMic = () => {
+    if (recRef.current) {
+      recRef.current.stop();
+      return;
+    }
+    const Recognition = recognitionCtor();
+    if (!Recognition) return;
+    stopSpeaking();
+    const rec = new Recognition();
+    rec.lang = speechLang(locale);
+    rec.interimResults = true;
+    rec.continuous = false;
+    let text = "";
+    let failed = false;
+    rec.onresult = (e) => {
+      text = transcriptOf(e.results);
+      setHeard(text);
+    };
+    rec.onerror = (e) => {
+      failed = true;
+      const refused = e.error === "not-allowed" || e.error === "service-not-allowed";
+      setSpeechNote(refused ? dict.ui.waiterMicBlocked : dict.ui.waiterNotHeard);
+    };
+    rec.onend = () => {
+      recRef.current = null;
+      setListening(false);
+      setHeard("");
+      if (text.trim()) void send(text.trim());
+      else if (!failed) setSpeechNote(dict.ui.waiterNotHeard);
+    };
+    recRef.current = rec;
+    setSpeechNote(null);
+    setListening(true);
+    try {
+      rec.start();
+    } catch {
+      recRef.current = null;
+      setListening(false);
+      setSpeechNote(dict.ui.waiterNotHeard);
+    }
+  };
+
+  const toggleSpeak = () => {
+    const next = !speakOn;
+    setSpeakOn(next);
+    writeSpeakOn(next);
+    if (!next) stopSpeaking();
   };
 
   return (
@@ -80,74 +184,155 @@ export function ChatPanel({ locale = "en", docked = false }: ChatPanelProps) {
           className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-terracotta hover:bg-terracotta-strong text-cream font-medium shadow-lg shadow-ink/10 transition-all text-sm active:scale-95"
           aria-label={title}
         >
-          <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
+          <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H6.414l-2.707 2.707A1 1 0 012 17V5z" />
           </svg>
           {title}
         </button>
       ) : (
         // Fits a 320 px phone: never wider than the screen minus its gutters, never taller than the space above the order bar.
-        <div className="w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(500px,calc(100dvh-18rem))] overflow-hidden">
-          {/* Header */}
-          <div className="px-4 py-3 bg-paper-2 border-b border-line flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-olive" />
-              <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        <div className="w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(560px,calc(100dvh-14rem))] overflow-hidden">
+          <div className="px-4 py-3 bg-paper-2 border-b border-line flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-olive shrink-0" />
+              <h3 className="text-sm font-semibold text-ink truncate">{title}</h3>
             </div>
-            <button
-              onClick={() => setIsOpen(false)}
-              className="text-ink-muted hover:text-ink text-xs px-2 py-1 rounded"
-              aria-label={dict.ui.chatClose}
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-1">
+              {speaking && (
+                <button type="button" onClick={stopSpeaking} className="text-xs px-2 py-1 rounded border border-line text-ink">
+                  {dict.ui.waiterStopSpeaking}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleSpeak}
+                aria-pressed={speakOn}
+                aria-label={dict.ui.waiterSpeakOn}
+                title={dict.ui.waiterSpeakOn}
+                className={`px-2 py-1 rounded ${speakOn ? "text-ink" : "text-ink-muted opacity-50"}`}
+              >
+                <svg aria-hidden="true" className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+                  <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z" />
+                </svg>
+              </button>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-ink-muted hover:text-ink text-xs px-2 py-1 rounded"
+                aria-label={dict.ui.chatClose}
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
-          {/* Privacy Notice Banner */}
           <div className="px-3 py-2 bg-warn-bg border-b border-warn-fg/30 text-[11px] text-warn-fg/90 leading-tight">
             ⚠️ {dict.ui.chatNotice}
           </div>
 
-          {/* Messages */}
           <div className="p-3 flex-1 overflow-y-auto space-y-2 min-h-24 max-h-[300px] text-xs">
             {messages.length === 0 ? (
-              <p className="text-ink-muted text-center py-6 italic">
-                {dict.ui.chatEmpty}
-              </p>
+              <p className="text-ink-muted text-center py-6 italic">{dict.ui.chatEmpty}</p>
             ) : (
               messages.map((m, idx) => (
-                <div
-                  key={idx}
-                  className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}
-                >
+                <div key={idx} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
                   <div
                     className={`max-w-[85%] rounded-xl px-3 py-2 ${
                       m.sender === "user"
-                        ? "bg-terracotta text-cream rounded-br-none"
-                        : "bg-paper-2 text-ink rounded-bl-none border border-line"
+                        ? "bg-terracotta text-cream rounded-ee-none"
+                        : "bg-paper-2 text-ink rounded-es-none border border-line"
                     }`}
                   >
-                    {m.text}
+                    <p>{m.text}</p>
+                    {m.dishes && m.dishes.length > 0 && (
+                      <div className="mt-2 space-y-1.5">
+                        {m.dishes.map((d) => (
+                          // Every figure on the card is the server's, never the model's text.
+                          <div
+                            key={d.id}
+                            role="group"
+                            aria-label={d.name}
+                            className="rounded-lg border border-line bg-card px-2.5 py-2"
+                          >
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="font-semibold text-ink">{d.name}</span>
+                              <span className="figure shrink-0 text-ink">{d.price}</span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
+                              {d.signature && (
+                                <span className="rounded-full border border-terracotta px-1.5 text-terracotta">
+                                  {dict.ui.waiterTopPick}
+                                </span>
+                              )}
+                              {d.serves && <span>{figureParts(dict.dish.serves, { n: d.serves })}</span>}
+                            </div>
+                            {(onSeeDish || onAddDish) && (
+                              <div className="mt-1.5 flex gap-1.5">
+                                {onSeeDish && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSeeDish(d.id)}
+                                    className="min-h-9 flex-1 rounded-full border border-terracotta px-2.5 py-1 text-[11px] font-medium text-terracotta hover:bg-terracotta hover:text-cream"
+                                  >
+                                    {dict.ui.waiterSeeDish.replace("{dish}", () => d.name)}
+                                  </button>
+                                )}
+                                {onAddDish && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onAddDish(d.id)}
+                                    className="min-h-9 flex-1 rounded-full bg-terracotta px-2.5 py-1 text-[11px] font-medium text-cream hover:bg-terracotta-strong"
+                                  >
+                                    {dict.ui.addDish.replace("{name}", () => d.name)}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {m.noVoice && <p className="mt-1 text-[10px] text-ink-muted">{dict.ui.waiterNoVoice}</p>}
                   </div>
                 </div>
               ))
             )}
             {isLoading && (
               <div className="flex justify-start">
-                <div className="bg-paper-2 text-ink-muted rounded-xl px-3 py-2 text-xs">
-                  {dict.ui.chatThinking}
-                </div>
+                <div className="bg-paper-2 text-ink-muted rounded-xl px-3 py-2 text-xs">{dict.ui.chatThinking}</div>
               </div>
             )}
           </div>
 
-          {/* Input form */}
+          {canListen && (
+            <div className="border-t border-line bg-card px-3 pt-3 pb-1 flex flex-col items-center gap-1.5 text-center">
+              <button
+                type="button"
+                onClick={toggleMic}
+                disabled={isLoading && !listening}
+                aria-pressed={listening}
+                aria-label={listening ? dict.ui.waiterStopListening : dict.ui.waiterMic}
+                className={`flex h-14 w-14 items-center justify-center rounded-full bg-terracotta text-cream shadow-lg disabled:opacity-50 ${
+                  listening ? "ring-4 ring-terracotta/40 animate-pulse motion-reduce:animate-none" : "hover:bg-terracotta-strong"
+                }`}
+              >
+                <svg aria-hidden="true" className="h-6 w-6 fill-current" viewBox="0 0 24 24">
+                  <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
+                </svg>
+              </button>
+              <p aria-live="polite" className="min-h-4 text-xs text-ink">
+                {listening ? heard || dict.ui.waiterListening : speechNote ?? ""}
+              </p>
+              <p className="text-[10px] leading-tight text-ink-muted">{dict.ui.waiterSpeechNote}</p>
+            </div>
+          )}
+
           <form onSubmit={handleSend} className="p-2 border-t border-line flex gap-1.5 bg-card">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={dict.ui.chatPlaceholder}
+              maxLength={500}
               className="flex-1 bg-paper border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-terracotta placeholder:text-ink-muted"
             />
             <button

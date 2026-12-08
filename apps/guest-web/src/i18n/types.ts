@@ -74,6 +74,17 @@ export interface TranslationDict {
     chatThinking: string;
     chatUnavailable: string;
     chatOffline: string;
+    waiterMic: string;
+    waiterStopListening: string;
+    waiterListening: string;
+    waiterSpeechNote: string;
+    waiterMicBlocked: string;
+    waiterNotHeard: string;
+    waiterNoVoice: string;
+    waiterSpeakOn: string;
+    waiterStopSpeaking: string;
+    waiterSeeDish: string;
+    waiterTopPick: string;
     loadingMenu: string;
     menuError: string;
     retry: string;

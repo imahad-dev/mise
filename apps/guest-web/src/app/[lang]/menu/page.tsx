@@ -597,7 +597,21 @@ export default function GuestMenuPage({
       <div className="pointer-events-none fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md space-y-2">
         <div className="flex justify-end">
           <div className="pointer-events-auto">
-            <ChatPanel locale={lang} docked />
+            <ChatPanel
+              locale={lang}
+              docked
+              onSeeDish={(id) => {
+                const dish = menu?.items.find((i) => i.id === id);
+                if (dish) setDishOpen(dish);
+              }}
+              onAddDish={(id) => {
+                // Same availability test as the menu row (`item.available !== false`).
+                const dish = menu?.items.find((i) => i.id === id && i.available !== false);
+                if (!dish) return;
+                if (needsPage(dish)) setDishOpen(dish);
+                else handleAddToCart(dish);
+              }}
+            />
           </div>
         </div>
         {barText && (
