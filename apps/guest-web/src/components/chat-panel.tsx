@@ -245,7 +245,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
         </button>
       ) : (
         // Fits a 320 px phone: never wider than the screen minus its gutters, never taller than the space above the order bar.
-        <div className="w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(560px,calc(100dvh-14rem))] overflow-hidden">
+        <div className="w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(560px,calc(100dvh-18rem))] overflow-hidden">
           <div className="px-4 py-3 bg-paper-2 border-b border-line flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-olive shrink-0" />
@@ -358,7 +358,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
           </div>
 
           {canListen && (
-            <div className="border-t border-line bg-card px-3 pt-3 pb-1 flex flex-col items-center gap-1.5 text-center">
+            <div className="border-t border-line bg-card px-3 pt-2 pb-1 flex flex-col items-center gap-1.5 text-center">
               <button
                 type="button"
                 onClick={toggleMic}
