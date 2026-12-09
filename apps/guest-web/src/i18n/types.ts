@@ -75,7 +75,6 @@ export interface TranslationDict {
     chatUnavailable: string;
     chatOffline: string;
     waiterMic: string;
-    waiterStopListening: string;
     waiterListening: string;
     waiterSpeechNote: string;
     waiterMicBlocked: string;

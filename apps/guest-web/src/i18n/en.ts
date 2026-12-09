@@ -78,7 +78,6 @@ export const en: TranslationDict = {
     chatUnavailable: "Assistant currently unavailable.",
     chatOffline: "Unable to connect to assistant.",
     waiterMic: "Talk to your waiter",
-    waiterStopListening: "Stop listening",
     waiterListening: "Listening…",
     waiterSpeechNote: "Your phone's speech service turns your voice into text.",
     waiterMicBlocked: "Allow the microphone to talk to your waiter, or type your question.",

@@ -81,7 +81,6 @@ export const ur: TranslationDict = {
     chatUnavailable: "اسسٹنٹ اس وقت دستیاب نہیں۔",
     chatOffline: "اسسٹنٹ سے رابطہ نہیں ہو سکا۔",
     waiterMic: "ویٹر سے بات کریں",
-    waiterStopListening: "سننا بند کریں",
     waiterListening: "سن رہے ہیں…",
     waiterSpeechNote: "آپ کے فون کی اسپیچ سروس آپ کی آواز کو متن میں بدلتی ہے۔",
     waiterMicBlocked: "ویٹر سے بات کرنے کے لیے مائیکروفون کی اجازت دیں، یا اپنا سوال لکھیں۔",

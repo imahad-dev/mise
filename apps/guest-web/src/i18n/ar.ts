@@ -81,7 +81,6 @@ export const ar: TranslationDict = {
     chatUnavailable: "المساعد غير متاح حاليًا.",
     chatOffline: "تعذّر الاتصال بالمساعد.",
     waiterMic: "تحدّث مع النادل",
-    waiterStopListening: "إيقاف الاستماع",
     waiterListening: "جارٍ الاستماع…",
     waiterSpeechNote: "خدمة الكلام في هاتفك تحوّل صوتك إلى نص.",
     waiterMicBlocked: "اسمح باستخدام الميكروفون للتحدث مع النادل، أو اكتب سؤالك.",
