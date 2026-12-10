@@ -34,16 +34,28 @@ export function transcriptOf(results: Results): string {
   return Array.from(results, (r) => r[0]?.transcript ?? "").join("");
 }
 
-/** Exact language-region first (some phones write en_GB), then the same language, else none. */
-export function pickVoice<V extends { lang: string }>(voices: readonly V[], tag: string): V | null {
+/** Names browsers give their human-sounding voices: Edge "Online (Natural)", Chrome "Google …", Apple "Enhanced"/"Premium". */
+const NATURAL = /natural|neural|online|premium|enhanced|google/i;
+
+/**
+ * Same language only, else none. Within it a natural voice beats a robotic one, even from
+ * another region, then the exact region wins (some phones write en_GB).
+ */
+export function pickVoice<V extends { lang: string; name?: string; localService?: boolean }>(
+  voices: readonly V[],
+  tag: string,
+): V | null {
   const norm = (l: string) => l.toLowerCase().replace("_", "-");
   const want = norm(tag);
   const base = want.split("-")[0];
-  return (
-    voices.find((v) => norm(v.lang) === want) ??
-    voices.find((v) => norm(v.lang).split("-")[0] === base) ??
-    null
-  );
+  const score = (v: V) =>
+    (NATURAL.test(v.name ?? "") || v.localService === false ? 2 : 0) + (norm(v.lang) === want ? 1 : 0);
+  let best: V | null = null;
+  for (const v of voices) {
+    if (norm(v.lang).split("-")[0] !== base) continue;
+    if (!best || score(v) > score(best)) best = v;
+  }
+  return best;
 }
 
 const KEY = "waiter-voice";

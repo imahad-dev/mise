@@ -39,6 +39,32 @@ describe("speech", () => {
     expect(pickVoice([], "en-GB")).toBeNull();
   });
 
+  it("prefers a natural-sounding voice, even from another region of the language", () => {
+    const voices = [
+      { lang: "ur-PK", name: "Microsoft Urdu Desktop" },
+      { lang: "ur-PK", name: "Microsoft Uzma Online (Natural) - Urdu (Pakistan)" },
+      { lang: "ar-AE", name: "Microsoft Hoda" },
+      { lang: "ar-SA", name: "Microsoft Hamed Online (Natural) - Arabic (Saudi Arabia)" },
+      { lang: "en-GB", name: "Daniel" },
+      { lang: "en-GB", name: "Daniel (Enhanced)" },
+      { lang: "en-US", name: "Google US English" },
+      { lang: "fr-FR", name: "Amélie (Premium)" },
+    ];
+    expect(pickVoice(voices, "ur-PK")?.name).toContain("Uzma");
+    expect(pickVoice(voices, "ar-AE")?.name).toContain("Hamed");
+    expect(pickVoice(voices, "en-GB")?.name).toBe("Daniel (Enhanced)");
+    // a natural voice in another language never wins
+    expect(pickVoice([{ lang: "fr-FR", name: "Amélie (Premium)" }], "en-GB")).toBeNull();
+  });
+
+  it("counts a network voice as natural", () => {
+    const voices = [
+      { lang: "en-GB", name: "Local", localService: true },
+      { lang: "en-GB", name: "Network", localService: false },
+    ];
+    expect(pickVoice(voices, "en-GB")?.name).toBe("Network");
+  });
+
   it("joins the recognised words", () => {
     const results = [
       Object.assign([{ transcript: "what's your " }], { isFinal: true }),
