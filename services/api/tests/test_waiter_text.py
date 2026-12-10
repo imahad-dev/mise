@@ -10,6 +10,7 @@ from src.services.waiter_text import (
     allergen_list,
     is_allergy_question,
     has_allergen_claim,
+    has_spelled_number,
     is_best_question,
 )
 
@@ -131,3 +132,26 @@ def test_allergen_claims(reply):
 )
 def test_no_allergen_claim(reply):
     assert not has_allergen_claim(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "It serves four.",
+        "Feeds a couple of people.",
+        "Half a dozen.",
+        "یہ چار افراد کے لیے ہے",
+        "يكفي ثلاثة أشخاص",
+        "serves ٤",
+        "serves ۴",
+    ],
+)
+def test_spelled_or_non_latin_numbers(reply):
+    assert has_spelled_number(reply)
+
+
+@pytest.mark.parametrize(
+    "reply", ["Ask someone, or phone us.", "Our Lamb Chops are £8.", "ہماری خاص ڈش", "طبقنا المميز"]
+)
+def test_no_spelled_number(reply):
+    assert not has_spelled_number(reply)

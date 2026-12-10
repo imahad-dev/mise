@@ -177,6 +177,22 @@ def has_allergen_claim(text: str) -> bool:
     )
 
 
+# Replies are spoken, so "serves four" must not slip past the digit check. Whole tokens only:
+# "one" must not match inside "someone".
+_NUMBER_WORDS = frozenset(
+    "one two three four five six seven eight nine ten eleven twelve half dozen couple".split()
+    + "ایک دو تین چار پانچ چھ سات آٹھ نو دس گیارہ بارہ آدھا درجن".split()
+    + "واحد اثنان اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة نصف دزينة".split()
+)
+
+
+def has_spelled_number(text: str) -> bool:
+    """A number word, or a non-ASCII digit (Arabic-Indic, Extended) the number check can't read."""
+    return any(c.isdigit() and not c.isascii() for c in text) or not _NUMBER_WORDS.isdisjoint(
+        w.casefold() for w in re.findall(r"\w+", text)
+    )
+
+
 def is_best_question(text: str) -> bool:
     return bool(_BEST_EN.search(text)) or any(w in text for w in _BEST_WORDS)
 

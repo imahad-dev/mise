@@ -280,3 +280,28 @@ async def test_model_reply_claiming_an_allergen_status_is_replaced(client, db_se
     model(FakeModel({"reply": "The Lamb Chops are nut-free.", "dish_ids": [], "topic": "menu"}))
     out = await _ask(client, "anything good with lamb?")
     assert out["source"] == "code" and out["reply"].startswith("I can't confirm")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "It serves four.",
+        "یہ چار افراد کے لیے ہے۔",
+        "يكفي ثلاثة أشخاص.",
+        "It serves ٢.",
+    ],
+)
+async def test_spelled_out_or_non_latin_numbers_get_the_code_answer(
+    client, db_session, model, reply
+):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": reply, "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "what's your best dish")
+    assert out["source"] == "code" and out["reply"].startswith("The kitchen's signature:")
+
+
+async def test_someone_and_phone_are_not_numbers(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": "Ask someone or phone us.", "dish_ids": [], "topic": "other"}))
+    out = await _ask(client, "how do I book")
+    assert out["source"] == "model"

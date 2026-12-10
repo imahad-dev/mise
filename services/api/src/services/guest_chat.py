@@ -26,6 +26,7 @@ from src.services.narrative import numbers_grounded
 from src.services.waiter_text import (
     allergen_list,
     has_allergen_claim,
+    has_spelled_number,
     is_allergy_question,
     is_best_question,
     say,
@@ -303,6 +304,6 @@ async def handle_guest_chat(
         return answer(*safety_answer(message, facts, ids, language), "code")
     # Dish ids are UUIDs: their digits are not facts the reply may repeat.
     grounding = [{k: v for k, v in f.items() if k != "id"} for f in facts]
-    if not numbers_grounded(out.reply, grounding):
+    if has_spelled_number(out.reply) or not numbers_grounded(out.reply, grounding):
         return answer(*code_answer(message, facts, language), "code")
     return answer(out.reply, ids, "model")
