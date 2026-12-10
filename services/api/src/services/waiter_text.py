@@ -179,11 +179,12 @@ def has_allergen_claim(text: str) -> bool:
 
 # Replies are spoken, so "serves four" must not slip past the digit check. Whole tokens only:
 # "one" must not match inside "someone".
-_NUMBER_WORDS = frozenset(
-    "one two three four five six seven eight nine ten eleven twelve half dozen couple".split()
-    + "ایک دو تین چار پانچ چھ سات آٹھ نو دس گیارہ بارہ آدھا درجن".split()
-    + "واحد اثنان اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة نصف دزينة".split()
+_WORDS = (
+    "one two three four five six seven eight nine ten eleven twelve half dozen couple "
+    "ایک دو تین چار پانچ چھ سات آٹھ نو دس گیارہ بارہ آدھا درجن "
+    "واحد اثنان اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة نصف دزينة"
 )
+_NUMBER_WORDS = frozenset(_WORDS.split())
 
 
 def has_spelled_number(text: str) -> bool:

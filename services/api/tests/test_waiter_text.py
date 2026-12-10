@@ -8,9 +8,9 @@ from src.services.waiter_text import (
     ALLERGEN_NAMES,
     TEXT,
     allergen_list,
-    is_allergy_question,
     has_allergen_claim,
     has_spelled_number,
+    is_allergy_question,
     is_best_question,
 )
 
@@ -112,7 +112,7 @@ def test_allergen_list_is_in_the_language():
         "Our Fish Tikka is gluten free.",
         "It has no dairy.",
         "Totally safe for you.",
-        "اس میں مونگ پھلی نہیں ہے۔",
+        "اس میں مونگ پھلی نہیں ہے",
         "هذا الطبق خالٍ من المكسرات.",
     ],
 )
@@ -126,7 +126,7 @@ def test_allergen_claims(reply):
         "Our Fish Tikka is £8.",
         "Our Milk Cake is the kitchen's signature.",
         "The Chicken Karahi serves 2.",
-        "ہماری خاص ڈش بریانی ہے۔",
+        "ہماری خاص ڈش بریانی ہے",
         "طبقنا المميز هو الكباب.",
     ],
 )

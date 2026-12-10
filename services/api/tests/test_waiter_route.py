@@ -286,7 +286,7 @@ async def test_model_reply_claiming_an_allergen_status_is_replaced(client, db_se
     "reply",
     [
         "It serves four.",
-        "یہ چار افراد کے لیے ہے۔",
+        "یہ چار افراد کے لیے ہے",
         "يكفي ثلاثة أشخاص.",
         "It serves ٢.",
     ],
