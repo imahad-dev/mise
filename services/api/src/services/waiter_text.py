@@ -163,6 +163,20 @@ def is_allergy_question(text: str) -> bool:
     )
 
 
+# A reply that talks about an allergen AND says free / no / safe is a status claim; only data
+# may make one. Dish names alone ("Fish Tikka") are not claims.
+_CLAIM_EN = re.compile(
+    r"\b(allerg\w*|intoleran\w*|safe|free|without|no|contains?|containing)\b", re.IGNORECASE
+)
+_CLAIM_WORDS = ("الرجی", "محفوظ", "نہیں", "پاک", "بغیر", "حساسية", "آمن", "خال", "بدون", "يحتوي")
+
+
+def has_allergen_claim(text: str) -> bool:
+    return is_allergy_question(text) and (
+        bool(_CLAIM_EN.search(text)) or any(w in text for w in _CLAIM_WORDS)
+    )
+
+
 def is_best_question(text: str) -> bool:
     return bool(_BEST_EN.search(text)) or any(w in text for w in _BEST_WORDS)
 

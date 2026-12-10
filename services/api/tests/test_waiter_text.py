@@ -9,6 +9,7 @@ from src.services.waiter_text import (
     TEXT,
     allergen_list,
     is_allergy_question,
+    has_allergen_claim,
     is_best_question,
 )
 
@@ -101,3 +102,32 @@ def test_allergen_names_cover_the_eu14():
 def test_allergen_list_is_in_the_language():
     assert allergen_list(["gluten", "milk"], "en") == "Gluten, Milk"
     assert allergen_list(["gluten", "milk"], "ar") == "الغلوتين، الحليب"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "The Lamb Chops are nut-free.",
+        "Our Fish Tikka is gluten free.",
+        "It has no dairy.",
+        "Totally safe for you.",
+        "اس میں مونگ پھلی نہیں ہے۔",
+        "هذا الطبق خالٍ من المكسرات.",
+    ],
+)
+def test_allergen_claims(reply):
+    assert has_allergen_claim(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Our Fish Tikka is £8.",
+        "Our Milk Cake is the kitchen's signature.",
+        "The Chicken Karahi serves 2.",
+        "ہماری خاص ڈش بریانی ہے۔",
+        "طبقنا المميز هو الكباب.",
+    ],
+)
+def test_no_allergen_claim(reply):
+    assert not has_allergen_claim(reply)

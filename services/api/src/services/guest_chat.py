@@ -25,6 +25,7 @@ from src.services.choices import can_be_ordered
 from src.services.narrative import numbers_grounded
 from src.services.waiter_text import (
     allergen_list,
+    has_allergen_claim,
     is_allergy_question,
     is_best_question,
     say,
@@ -297,6 +298,8 @@ async def handle_guest_chat(
         return answer(*code_answer(message, facts, language), "code")
     ids = list(dict.fromkeys(i for i in out.dish_ids if i in cards))[:3]
     if out.topic == "allergy_safety":
+        return answer(*safety_answer(message, facts, ids, language), "code")
+    if has_allergen_claim(out.reply):  # only data may say what a dish contains or lacks
         return answer(*safety_answer(message, facts, ids, language), "code")
     # Dish ids are UUIDs: their digits are not facts the reply may repeat.
     grounding = [{k: v for k, v in f.items() if k != "id"} for f in facts]

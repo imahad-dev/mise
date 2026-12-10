@@ -273,3 +273,10 @@ async def test_no_model_client_still_answers(client, db_session):
     await _guest(client, db_session, *TIKKA)
     out = await _ask(client, "best dish?")
     assert out["source"] == "code" and out["dishes"]
+
+
+async def test_model_reply_claiming_an_allergen_status_is_replaced(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": "The Lamb Chops are nut-free.", "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "anything good with lamb?")
+    assert out["source"] == "code" and out["reply"].startswith("I can't confirm")
