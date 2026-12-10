@@ -162,7 +162,7 @@ async def test_foreign_and_unknown_dish_ids_are_dropped(client, db_session, mode
 @pytest.mark.parametrize(
     ("seed", "lang", "question", "start"),
     [
-        (ANGEETHI, "en", "Is the Chicken Karahi safe for a nut allergy?", "Chicken Karahi's"),
+        (ANGEETHI, "en", "Is the Chicken Karahi safe for a nut allergy?", "I can't confirm"),
         (ANGEETHI, "ur", "کیا اس میں مونگ پھلی ہے؟", "میں کسی ڈش"),
         (NOOR, "ar", "هل يحتوي على مكسرات؟", "لا أستطيع"),
     ],
@@ -206,6 +206,7 @@ async def test_unverified_dish_is_not_said_to_list_nothing(client, db_session, m
     model(FakeModel(None))
     out = await _ask(client, "Is the Chicken Karahi safe for a nut allergy?")
     assert out["reply"] == (
+        "I can't confirm a dish is safe for an allergy. "
         "Chicken Karahi's allergens haven't been confirmed by the venue. Please check with staff."
     )
 

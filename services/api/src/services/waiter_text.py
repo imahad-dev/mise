@@ -15,7 +15,8 @@ TEXT: dict[str, dict[str, str]] = {
         "allergy_none_listed": "I can't confirm a dish is safe for an allergy. {dish} lists no "
         "allergens, but please check with staff.",
         "allergy_plain": "I can't confirm a dish is safe for an allergy. Please check with staff.",
-        "allergy_unverified": "{dish}'s allergens haven't been confirmed by the venue. "
+        "allergy_unverified": "I can't confirm a dish is safe for an allergy. "
+        "{dish}'s allergens haven't been confirmed by the venue. "
         "Please check with staff.",
         "unavailable": "Your waiter can't answer that right now — please ask a member of staff.",
         "signature": "The kitchen's signature: {dishes}.",
@@ -30,7 +31,8 @@ TEXT: dict[str, dict[str, str]] = {
         "{dish} میں کوئی الرجن درج نہیں، پھر بھی براہِ کرم عملے سے تصدیق کریں۔",
         "allergy_plain": "میں کسی ڈش کے الرجی کے لیے محفوظ ہونے کی تصدیق نہیں کر سکتا۔ "
         "براہِ کرم عملے سے تصدیق کریں۔",
-        "allergy_unverified": "{dish} کے الرجن کی ریستوران نے ابھی تصدیق نہیں کی۔ "
+        "allergy_unverified": "میں کسی ڈش کے الرجی کے لیے محفوظ ہونے کی تصدیق نہیں کر سکتا۔ "
+        "{dish} کے الرجن کی ریستوران نے ابھی تصدیق نہیں کی۔ "
         "براہِ کرم عملے سے پوچھ لیں۔",
         "unavailable": "آپ کا ویٹر ابھی اس کا جواب نہیں دے سکتا — براہِ کرم عملے کے کسی رکن "
         "سے پوچھیں۔",
@@ -45,7 +47,8 @@ TEXT: dict[str, dict[str, str]] = {
         "allergy_none_listed": "لا أستطيع تأكيد أن طبقًا آمن لمن لديه حساسية. لا توجد مسببات "
         "حساسية مُدرجة لـ{dish}، لكن يُرجى التأكد من الموظفين.",
         "allergy_plain": "لا أستطيع تأكيد أن طبقًا آمن لمن لديه حساسية. يُرجى التأكد من الموظفين.",
-        "allergy_unverified": "لم يتم تأكيد مسببات الحساسية في {dish} من قِبل المطعم. "
+        "allergy_unverified": "لا أستطيع تأكيد أن طبقًا آمن لمن لديه حساسية. "
+        "لم يتم تأكيد مسببات الحساسية في {dish} من قِبل المطعم. "
         "يُرجى التأكد من الموظفين.",
         "unavailable": "لا يستطيع النادل الإجابة عن ذلك الآن — يُرجى سؤال أحد الموظفين.",
         "signature": "أطباق المطبخ المميزة: {dishes}.",
@@ -181,7 +184,7 @@ def has_allergen_claim(text: str) -> bool:
 # "one" must not match inside "someone".
 _WORDS = (
     "one two three four five six seven eight nine ten eleven twelve half dozen couple "
-    "ایک دو تین چار پانچ چھ سات آٹھ نو دس گیارہ بارہ آدھا درجن "
+    "دو تین چار پانچ چھ سات آٹھ نو دس گیارہ بارہ آدھا درجن "
     "واحد اثنان اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة نصف دزينة"
 )
 _NUMBER_WORDS = frozenset(_WORDS.split())

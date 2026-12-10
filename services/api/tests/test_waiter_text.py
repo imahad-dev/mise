@@ -151,7 +151,14 @@ def test_spelled_or_non_latin_numbers(reply):
 
 
 @pytest.mark.parametrize(
-    "reply", ["Ask someone, or phone us.", "Our Lamb Chops are £8.", "ہماری خاص ڈش", "طبقنا المميز"]
+    "reply",
+    [
+        "Ask someone, or phone us.",
+        "Our Lamb Chops are £8.",
+        "ہماری خاص ڈش",
+        "یہ ایک مزیدار ڈش ہے",  # ایک is also the article "a"
+        "طبقنا المميز",
+    ],
 )
 def test_no_spelled_number(reply):
     assert not has_spelled_number(reply)
