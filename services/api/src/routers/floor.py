@@ -43,6 +43,7 @@ from src.services.sitting import (
     close_sitting_for_table,
     decline_pending,
     get_open_sitting,
+    idle_since,
     open_sitting_for_table,
 )
 
@@ -139,6 +140,9 @@ async def get_floor(
             )
         ).all()
     }
+    # get_open_sitting's idle rule, read-only: an idle sitting shows closed (and staff can't be
+    # shown an open table that a close would find already idle-closed).
+    sittings = {tid: s for tid, s in sittings.items() if await idle_since(db, s, now) is None}
     # Every waiting order of each open sitting, oldest first: the waiter approves them together.
     pending: dict[uuid.UUID, list[Order]] = {}
     for o in (
@@ -163,7 +167,7 @@ async def get_floor(
         call = calls.get(t.id)
         total = (bill.total or Decimal("0")).quantize(CENTS) if bill else None
         sitting = sittings.get(t.id)
-        pend = pending.get(t.id, [])
+        pend = pending.get(t.id, []) if sitting else []
         tile = table_state(
             TableFacts(
                 table_id=str(t.id),
@@ -395,11 +399,25 @@ async def close_table(
     # close has either opened its bill (refused here) or waits until the sitting is closed.
     if await lock_open_bill(db, rid, table.id) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Settle the bill first")
+    open_sitting = (
+        await db.execute(
+            select(TableSitting)
+            .where(TableSitting.table_id == table.id, TableSitting.closed_at.is_(None))
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if open_sitting is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This table is not open")
     cancelled: list[uuid.UUID] = []
     if await get_open_sitting(db, table.id, cancelled) is None:
-        await db.commit()  # keep an idle close get_open_sitting may have just made
+        # It went idle before staff got to it: get_open_sitting just idle-closed it. The table
+        # is closed as staff asked, so answer success with the idle close's time.
+        await db.commit()
+        await publish_event(
+            f"kitchen:{rid}", json.dumps({"event": "table_closed", "table_id": str(table.id)})
+        )
         await publish_declined(rid, cancelled)
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This table is not open")
+        return CloseSittingResponse(table_id=table.id, closed_at=open_sitting.closed_at)
     now = await db.scalar(select(func.clock_timestamp()))
     # Waiting orders (no bill) are allowed: closing the table cancels them.
     cancelled = await close_sitting_for_table(db, table.id, "staff_closed", now, access.user.id)

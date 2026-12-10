@@ -63,23 +63,32 @@ async def get_open_sitting(
     ).scalar_one_or_none()
     if sitting is None:
         return None
-    # Spec §1: an open unpaid bill is never idle-closed.
-    open_bill = await db.scalar(
-        select(Bill.id).where(Bill.table_id == table_id, Bill.status == "open").limit(1)
-    )
-    if open_bill is not None:
-        return sitting
     now = await db.scalar(select(func.clock_timestamp()))
-    last_activity = await _last_activity(db, sitting)
-    if is_idle(opened_at=sitting.opened_at, last_activity_at=last_activity, now=now):
+    idle_at = await idle_since(db, sitting, now)
+    if idle_at is not None:
         # Stamped when the table went idle, not when someone noticed: the service report
         # times the visit from closed_at.
-        since = max(sitting.opened_at, last_activity) if last_activity else sitting.opened_at
-        ids = await _close(db, sitting, "idle_timeout", min(now, since + IDLE_TIMEOUT), None)
+        ids = await _close(db, sitting, "idle_timeout", min(now, idle_at), None)
         if cancelled is not None:
             cancelled.extend(ids)
         return None
     return sitting
+
+
+async def idle_since(db: AsyncSession, sitting: TableSitting, now: datetime) -> datetime | None:
+    """When an open sitting went idle, or None if it is still live. Read-only: the Floor uses it
+    so a tile never shows open a sitting that get_open_sitting would idle-close."""
+    # Spec §1: an open unpaid bill is never idle-closed.
+    open_bill = await db.scalar(
+        select(Bill.id).where(Bill.table_id == sitting.table_id, Bill.status == "open").limit(1)
+    )
+    if open_bill is not None:
+        return None
+    last_activity = await _last_activity(db, sitting)
+    if not is_idle(opened_at=sitting.opened_at, last_activity_at=last_activity, now=now):
+        return None
+    since = max(sitting.opened_at, last_activity) if last_activity else sitting.opened_at
+    return since + IDLE_TIMEOUT
 
 
 async def _last_activity(db: AsyncSession, sitting: TableSitting) -> datetime | None:

@@ -461,7 +461,7 @@ async def test_an_idle_close_ends_the_visit_but_not_a_phone_that_scanned_after_i
     new = await seat(db_session, fv, fv.t1, minutes_ago=10)
     await as_member(client, db_session, fv.r.id, "staff")
     resp = await client.delete(sitting_url(fv, fv.t1))  # finds it idle and closes it
-    assert (resp.status_code, resp.json()["detail"]) == (409, "This table is not open")
+    assert resp.status_code == 200, resp.text
 
     t1 = tile(await floor(client, fv), "T1")
     assert (t1["state"], t1["sitting_open"], t1["waiting_for_open"]) == ("seated", False, True)
@@ -474,6 +474,39 @@ async def test_an_idle_close_ends_the_visit_but_not_a_phone_that_scanned_after_i
     t1 = tile(await floor(client, fv), "T1")
     assert (t1["state"], t1["waiting_for_open"]) == ("free", False)
     assert await guest_table_state(client, new) == "ended"
+
+
+async def test_an_idle_sitting_shows_closed_and_closing_it_succeeds(client, db_session, fv):
+    """A sitting past IDLE_TIMEOUT is closed on the Floor (the same rule get_open_sitting uses),
+    and a close that finds it idle answers success with the idle close's time, not a 409."""
+    await as_member(client, db_session, fv.r.id, "staff")
+    assert (await client.post(sitting_url(fv, fv.t1))).status_code == 201
+    sitting = (
+        await db_session.execute(
+            select(TableSitting).where(
+                TableSitting.table_id == fv.t1.id, TableSitting.closed_at.is_(None)
+            )
+        )
+    ).scalar_one()
+    assert tile(await floor(client, fv), "T1")["sitting_open"] is True
+
+    # Time-travel: the table was opened 2h ago and nothing has happened since.
+    opened = datetime.now(UTC) - timedelta(hours=2)
+    sitting.opened_at = opened
+    await db_session.flush()
+    t1 = tile(await floor(client, fv), "T1")
+    assert (t1["sitting_open"], t1["state"]) == (False, "free")
+
+    resp = await client.delete(sitting_url(fv, fv.t1))
+    assert resp.status_code == 200, resp.text
+    row = await db_session.get(TableSitting, sitting.id, populate_existing=True)
+    assert row.close_reason == "idle_timeout"
+    closed_at = datetime.fromisoformat(resp.json()["closed_at"])
+    assert closed_at == row.closed_at == opened + timedelta(minutes=90)
+
+    # Nothing left open: a second close is a plain 409.
+    resp = await client.delete(sitting_url(fv, fv.t1))
+    assert (resp.status_code, resp.json()["detail"]) == (409, "This table is not open")
 
 
 async def test_an_open_table_nobody_has_scanned_is_seated_and_can_be_closed(client, db_session, fv):
