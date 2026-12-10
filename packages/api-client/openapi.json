@@ -449,7 +449,7 @@
           "guest"
         ],
         "summary": "Guest Chat",
-        "description": "Send a chat message to the AI menu assistant.\n\nRate limited to GUEST_CHAT_LIMIT messages per session.\nThe server builds the menu context \u2014 client only displays the response.",
+        "description": "Ask the venue's waiter. Typed and spoken questions take this same path.\n\nThe server builds the facts. Over the session limit, past the daily cap or without a\nmodel, the guest still gets the code-built answer.",
         "operationId": "guest_chat_api_guest_chat_post",
         "requestBody": {
           "content": {
@@ -474,9 +474,6 @@
           },
           "401": {
             "description": "Unauthenticated or expired session"
-          },
-          "429": {
-            "description": "Chat message limit reached"
           },
           "422": {
             "description": "Validation Error",
@@ -4133,6 +4130,8 @@
         "properties": {
           "message": {
             "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
             "title": "Message"
           }
         },
@@ -4148,38 +4147,29 @@
             "type": "string",
             "title": "Reply"
           },
-          "suggested_items": {
+          "dishes": {
             "items": {
-              "$ref": "#/components/schemas/ChatSuggestedItem"
+              "$ref": "#/components/schemas/WaiterDish"
             },
             "type": "array",
-            "title": "Suggested Items",
+            "title": "Dishes",
             "default": []
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "model",
+              "code"
+            ],
+            "title": "Source"
           }
         },
         "type": "object",
         "required": [
-          "reply"
+          "reply",
+          "source"
         ],
         "title": "ChatMessageResponse"
-      },
-      "ChatSuggestedItem": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "reason": {
-            "type": "string",
-            "title": "Reason",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "ChatSuggestedItem"
       },
       "ClearTableRequest": {
         "properties": {
@@ -5557,6 +5547,28 @@
             ],
             "title": "Image Url"
           },
+          "serves_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Min"
+          },
+          "serves_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Max"
+          },
           "allergen_status": {
             "type": "string",
             "title": "Allergen Status"
@@ -5621,6 +5633,28 @@
           "price": {
             "type": "string",
             "title": "Price"
+          },
+          "serves_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Min"
+          },
+          "serves_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Max"
           }
         },
         "additionalProperties": false,
@@ -7196,6 +7230,36 @@
             ],
             "title": "Image Url"
           },
+          "serves_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Min"
+          },
+          "serves_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Max"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerSize"
+            },
+            "type": "array",
+            "title": "Sizes",
+            "default": []
+          },
           "translations": {
             "items": {
               "$ref": "#/components/schemas/OwnerMenuTranslation"
@@ -7273,6 +7337,52 @@
           "name"
         ],
         "title": "OwnerMenuTranslation"
+      },
+      "OwnerSize": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "serves_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Min"
+          },
+          "serves_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "price"
+        ],
+        "title": "OwnerSize"
       },
       "OwnerTableResponse": {
         "properties": {
@@ -7765,6 +7875,46 @@
               }
             ],
             "title": "Is Pay Forward"
+          },
+          "serves_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Min"
+          },
+          "serves_max": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Max"
+          },
+          "sizes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SizeServes"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sizes"
           }
         },
         "type": "object",
@@ -8427,6 +8577,46 @@
         ],
         "title": "SimulateOrdersResponse"
       },
+      "SizeServes": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "serves_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Min"
+          },
+          "serves_max": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "SizeServes"
+      },
       "SlowestHour": {
         "properties": {
           "hour": {
@@ -8748,6 +8938,47 @@
           "quantity"
         ],
         "title": "VoidedLine"
+      },
+      "WaiterDish": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "serves": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves"
+          },
+          "signature": {
+            "type": "boolean",
+            "title": "Signature",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price"
+        ],
+        "title": "WaiterDish",
+        "description": "A dish card under the reply. Every field comes from the server's facts, never the model."
       },
       "WhatIfRequest": {
         "properties": {

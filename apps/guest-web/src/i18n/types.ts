@@ -74,6 +74,16 @@ export interface TranslationDict {
     chatThinking: string;
     chatUnavailable: string;
     chatOffline: string;
+    waiterMic: string;
+    waiterListening: string;
+    waiterSpeechNote: string;
+    waiterMicBlocked: string;
+    waiterNotHeard: string;
+    waiterNoVoice: string;
+    waiterSpeakOn: string;
+    waiterStopSpeaking: string;
+    waiterSeeDish: string;
+    waiterTopPick: string;
     loadingMenu: string;
     menuError: string;
     retry: string;
@@ -91,6 +101,8 @@ export interface TranslationDict {
     favourites: string;
   };
   dish: {
+    /** Contains {n}. */
+    serves: string;
     /** Contains {total}. */
     addToOrder: string;
     /** Contains {group}. */

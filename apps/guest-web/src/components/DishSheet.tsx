@@ -5,6 +5,7 @@ import { Badge, Button, Sheet } from "ui";
 import { AllergenChip } from "./allergen-chip";
 import type { TranslationDict } from "../i18n/types";
 import { figureParts } from "../lib/figure";
+import { servesFigure } from "../lib/serves";
 import { mainIngredients } from "../lib/ingredients";
 import {
   defaultPicks, firstMissing, isRadio, matchedAllergens, pickedChoices, requirement, toggle, unitPrice, worstStatus,
@@ -17,13 +18,15 @@ export interface DishSheetItem {
   description?: string | null;
   price: string | number;
   image_url?: string | null;
+  serves_min?: number | null;
+  serves_max?: number | null;
   allergen_status: AllergenStatus;
   matched_allergens?: string[];
   ingredients?: string[];
   is_vegetarian?: boolean;
   is_vegan?: boolean;
   is_gluten_free?: boolean;
-  options?: { id: string; label: string; price: string }[];
+  options?: { id: string; label: string; price: string; serves_min?: number | null; serves_max?: number | null }[];
   choice_groups?: ChoiceGroup[];
 }
 
@@ -79,6 +82,7 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
     onClose();
   };
 
+  const itemServes = servesFigure(item.serves_min, item.serves_max);
   const size = sizes.find((s) => s.id === sizeId);
   const missingSize = sizes.length > 0 && !size;
   const missing = firstMissing(groups, picked);
@@ -155,6 +159,9 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
         <img src={item.image_url} alt="" className="aspect-[4/3] w-full rounded-xl object-cover" />
       )}
       {item.description && <p className="text-sm text-ink-muted">{item.description}</p>}
+      {sizes.length === 0 && itemServes && (
+        <p className="text-sm text-ink-muted">{figureParts(dict.dish.serves, { n: itemServes })}</p>
+      )}
       <div className="flex flex-wrap gap-1.5">
         <AllergenChip status={item.allergen_status} matchedAllergens={item.matched_allergens} locale={lang} />
         {item.is_vegetarian && <Badge>{dict.dietary.vegetarian}</Badge>}
@@ -174,7 +181,14 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
             <span>{dict.dish.size}</span>
             <span className="text-xs font-normal text-ink-muted">{dict.dish.chooseOne}</span>
           </legend>
-          {sizes.map((s) => (
+          {sizes.map((s) => {
+            // a size with no figure of its own shows the dish's, as the menu card does
+            const own = s.serves_min != null;
+            const serves = servesFigure(
+              own ? s.serves_min : item.serves_min,
+              own ? s.serves_max : item.serves_max,
+            );
+            return (
             <label key={s.id} className={row}>
               <input
                 type="radio"
@@ -187,9 +201,15 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
                 className="h-5 w-5 accent-terracotta"
               />
               <span className="flex-1">{s.label}</span>
+              {serves && (
+                <span className="whitespace-nowrap text-xs text-ink-muted">
+                  {figureParts(dict.dish.serves, { n: serves })}
+                </span>
+              )}
               <span className="figure">{formatPrice(Number(s.price))}</span>
             </label>
-          ))}
+            );
+          })}
         </fieldset>
       )}
 

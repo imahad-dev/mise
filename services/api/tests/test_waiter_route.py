@@ -1,0 +1,308 @@
+"""The waiter route: facts in, checked answer out; the model never has the last word (spec)."""
+
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi import HTTPException
+from scripts.seed import load_seed_data, seed_data
+from sqlalchemy import select
+
+from src.auth import GUEST_COOKIE_NAME, sign_value
+from src.main import app
+from src.models.dining_table import DiningTable
+from src.models.menu import MenuItem, MenuTranslation
+from src.models.restaurant import Restaurant
+from src.models.session import GuestSession
+from src.services import guest_chat
+
+TIKKA = ("data/seed/tikka_town.json", "tikka-town")
+NOOR = ("data/seed/noor_and_zaatar.json", "noor-and-zaatar")
+ANGEETHI = ("data/seed/angeethi_house.json", "angeethi-house")
+METRICS = {"model": "fake", "tokens_in": 0, "tokens_out": 0, "latency_ms": 0}
+
+
+class FakeModel:
+    """Stands in for InferenceClient.chat and records what was sent."""
+
+    def __init__(self, reply=None, error=None):
+        self.reply, self.error, self.calls = reply, error, []
+
+    async def chat(self, messages, **kwargs):
+        self.calls.append(messages)
+        if self.error:
+            raise self.error
+        reply = self.reply(messages) if callable(self.reply) else self.reply
+        return reply, METRICS
+
+
+@pytest.fixture(autouse=True)
+def quiet(monkeypatch):
+    """No Redis limit and no metrics rows in these tests (each is tested on its own)."""
+
+    async def ok(*_):
+        return None
+
+    monkeypatch.setattr(guest_chat, "check_guest_chat_limit", ok)
+    monkeypatch.setattr(guest_chat, "record_metrics", ok)
+
+
+@pytest.fixture
+def model():
+    def use(fake):
+        app.state.inference_client = fake
+        return fake
+
+    yield use
+    if hasattr(app.state, "inference_client"):
+        del app.state.inference_client
+
+
+async def _guest(client, db_session, seed, slug, language="en", avoid=()):
+    await seed_data(load_seed_data(seed), db_session, rotate_qr=False)
+    r = (await db_session.execute(select(Restaurant).where(Restaurant.slug == slug))).scalar_one()
+    table = (
+        (await db_session.execute(select(DiningTable).where(DiningTable.restaurant_id == r.id)))
+        .scalars()
+        .first()
+    )
+    s = GuestSession(
+        restaurant_id=r.id,
+        table_id=table.id,
+        language=language,
+        allergens_to_avoid=list(avoid),
+        dietary_preferences=["vegetarian"],
+        expires_at=datetime.now(UTC) + timedelta(hours=2),
+    )
+    db_session.add(s)
+    await db_session.flush()
+    client.cookies.set(GUEST_COOKIE_NAME, sign_value(str(s.id)))
+    return r, s, table
+
+
+def _facts(messages) -> list[dict]:
+    return json.loads(messages[0]["content"].split("Menu facts (JSON):", 1)[1])
+
+
+def _signature(messages) -> dict:
+    return next(f for f in _facts(messages) if f["signature"])
+
+
+async def _ask(client, text):
+    resp = await client.post("/api/guest/chat", json={"message": text})
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+async def test_grounded_model_reply_is_kept_with_its_dish(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+
+    def reply(messages):
+        d = _signature(messages)
+        return {
+            "reply": f"Our {d['name']} is {d['price']}.",
+            "dish_ids": [d["id"]],
+            "topic": "menu",
+        }
+
+    fake = model(FakeModel(reply))
+    out = await _ask(client, "what's your best dish")
+    d = _signature(fake.calls[0])
+    assert out == {
+        "reply": f"Our {d['name']} is {d['price']}.",
+        "dishes": [
+            {
+                "id": d["id"],
+                "name": d["name"],
+                "price": d["price"],  # the card's price is the server's figure
+                "serves": d["serves"]
+                or next((s["serves"] for s in d["sizes"] if s["serves"]), None),
+                "signature": True,
+            }
+        ],
+        "source": "model",
+    }
+    assert d["price"].startswith("£")
+
+
+async def test_invented_number_gets_the_code_answer(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    model(
+        FakeModel(
+            {"reply": "Our lamb chops feed 4321 people for £3.", "dish_ids": [], "topic": "menu"}
+        )
+    )
+    out = await _ask(client, "what's your best dish")
+    assert out["source"] == "code"
+    assert "4321 people" not in out["reply"]
+    assert out["reply"].startswith("The kitchen's signature:")
+    assert out["dishes"]  # signature dishes, so the guest can still tap through
+
+
+async def test_other_question_with_a_bad_number_gets_ask_staff(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": "We close at 11.", "dish_ids": [], "topic": "other"}))
+    out = await _ask(client, "when do you close")
+    assert out == {
+        "reply": "Your waiter can't answer that right now — please ask a member of staff.",
+        "dishes": [],
+        "source": "code",
+    }
+
+
+async def test_foreign_and_unknown_dish_ids_are_dropped(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    ids = [str(uuid.uuid4()), "not-an-id"]
+    model(FakeModel({"reply": "Try these.", "dish_ids": ids, "topic": "menu"}))
+    out = await _ask(client, "anything light?")
+    assert out["dishes"] == [] and out["source"] == "model"
+
+
+@pytest.mark.parametrize(
+    ("seed", "lang", "question", "start"),
+    [
+        (ANGEETHI, "en", "Is the Chicken Karahi safe for a nut allergy?", "I can't confirm"),
+        (ANGEETHI, "ur", "کیا اس میں مونگ پھلی ہے؟", "میں کسی ڈش"),
+        (NOOR, "ar", "هل يحتوي على مكسرات؟", "لا أستطيع"),
+    ],
+)
+async def test_allergy_questions_get_fixed_text_without_a_model_call(
+    client, db_session, model, seed, lang, question, start
+):
+    await _guest(client, db_session, *seed, language=lang)
+    fake = model(FakeModel({"reply": "Totally safe!", "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, question)
+    assert out["source"] == "code" and out["reply"].startswith(start)
+    assert fake.calls == []
+
+
+async def _karahi(db_session, verified):
+    item = (
+        await db_session.execute(
+            select(MenuItem)
+            .join(MenuTranslation)
+            .where(MenuTranslation.name == "Chicken Karahi", MenuTranslation.language == "en")
+        )
+    ).scalar_one()
+    item.allergen_verified = verified
+    await db_session.flush()
+
+
+async def test_allergy_text_names_the_dish_and_its_data_allergens(client, db_session, model):
+    await _guest(client, db_session, *ANGEETHI)
+    await _karahi(db_session, True)
+    model(FakeModel(None))
+    out = await _ask(client, "Is the Chicken Karahi safe for a nut allergy?")
+    assert out["reply"].startswith(
+        "I can't confirm a dish is safe for an allergy. Chicken Karahi lists"
+    )
+    assert out["dishes"][0]["name"] == "Chicken Karahi"
+
+
+async def test_unverified_dish_is_not_said_to_list_nothing(client, db_session, model):
+    await _guest(client, db_session, *ANGEETHI)
+    await _karahi(db_session, False)
+    model(FakeModel(None))
+    out = await _ask(client, "Is the Chicken Karahi safe for a nut allergy?")
+    assert out["reply"] == (
+        "I can't confirm a dish is safe for an allergy. "
+        "Chicken Karahi's allergens haven't been confirmed by the venue. Please check with staff."
+    )
+
+
+async def test_model_topic_allergy_is_replaced(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": "It's fine for you.", "dish_ids": [], "topic": "allergy_safety"}))
+    out = await _ask(client, "can my daughter have the pie")
+    assert out["reply"].startswith("I can't confirm")
+
+
+async def test_nothing_personal_reaches_the_model(client, db_session, model):
+    _, s, table = await _guest(client, db_session, *TIKKA, avoid=["sesame"])
+    fake = model(FakeModel({"reply": "Hello.", "dish_ids": [], "topic": "other"}))
+    await _ask(client, "hello")
+    sent = json.dumps(fake.calls[0], ensure_ascii=False)
+    for secret in (
+        str(s.id),
+        str(table.id),
+        table.qr_token,
+        "allergens_to_avoid",
+        "dietary_preferences",
+    ):
+        assert secret not in sent
+    assert fake.calls[0][-1] == {"role": "user", "content": "hello"}
+    assert "€" not in sent
+
+
+async def test_arabic_session_gets_arabic_names_and_reply_language(client, db_session, model):
+    await _guest(client, db_session, *NOOR, language="ar")
+    fake = model(FakeModel({"reply": "أهلًا.", "dish_ids": [], "topic": "other"}))
+    await _ask(client, "مرحبا")
+    names = [f["name"] for f in _facts(fake.calls[0])]
+    assert any("؀" <= ch <= "ۿ" for n in names for ch in n)
+    assert "in Arabic" in fake.calls[0][0]["content"]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("model down"),
+        HTTPException(status_code=503, detail={"error": "ai_unavailable"}),
+    ],
+)
+async def test_model_failure_and_daily_cap_give_the_code_answer(client, db_session, model, error):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel(error=error))
+    out = await _ask(client, "what do you recommend?")
+    assert out["source"] == "code" and out["reply"].startswith("The kitchen's signature:")
+
+
+async def test_session_limit_still_stops_the_model(client, db_session, model, monkeypatch):
+    await _guest(client, db_session, *TIKKA)
+
+    async def over(_):
+        raise HTTPException(status_code=429, detail="limit")
+
+    monkeypatch.setattr(guest_chat, "check_guest_chat_limit", over)
+    fake = model(FakeModel({"reply": "x", "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "what's good?")
+    assert fake.calls == [] and out["source"] == "code"
+
+
+async def test_no_model_client_still_answers(client, db_session):
+    await _guest(client, db_session, *TIKKA)
+    out = await _ask(client, "best dish?")
+    assert out["source"] == "code" and out["dishes"]
+
+
+async def test_model_reply_claiming_an_allergen_status_is_replaced(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": "The Lamb Chops are nut-free.", "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "anything good with lamb?")
+    assert out["source"] == "code" and out["reply"].startswith("I can't confirm")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "It serves four.",
+        "یہ چار افراد کے لیے ہے",
+        "يكفي ثلاثة أشخاص.",
+        "It serves ٢.",
+    ],
+)
+async def test_spelled_out_or_non_latin_numbers_get_the_code_answer(
+    client, db_session, model, reply
+):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": reply, "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "what's your best dish")
+    assert out["source"] == "code" and out["reply"].startswith("The kitchen's signature:")
+
+
+async def test_someone_and_phone_are_not_numbers(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    model(FakeModel({"reply": "Ask someone or phone us.", "dish_ids": [], "topic": "other"}))
+    out = await _ask(client, "how do I book")
+    assert out["source"] == "model"

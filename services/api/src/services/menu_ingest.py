@@ -128,6 +128,7 @@ async def ingest_menu_from_image(
         select(MenuItem)
         .options(
             selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
             selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
         )
         .where(MenuItem.id.in_(item_ids))
