@@ -182,7 +182,12 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
             <span className="text-xs font-normal text-ink-muted">{dict.dish.chooseOne}</span>
           </legend>
           {sizes.map((s) => {
-            const serves = servesFigure(s.serves_min, s.serves_max);
+            // a size with no figure of its own shows the dish's, as the menu card does
+            const own = s.serves_min != null;
+            const serves = servesFigure(
+              own ? s.serves_min : item.serves_min,
+              own ? s.serves_max : item.serves_max,
+            );
             return (
             <label key={s.id} className={row}>
               <input

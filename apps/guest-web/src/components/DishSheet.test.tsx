@@ -37,4 +37,21 @@ describe("DishSheet serves", () => {
     expect(f).toContain("3–4");
     expect(f).not.toContain("9");
   });
+
+  it("a size with no figure of its own shows the dish's, like the menu card", () => {
+    const { container } = show({
+      ...base,
+      serves_min: 3,
+      serves_max: 4,
+      options: [
+        { id: "a", label: "Half", price: "600", serves_min: null, serves_max: null },
+        { id: "b", label: "Full", price: "1000", serves_min: 5, serves_max: null },
+      ],
+    });
+    // the dish's max belongs to the dish's min: it never stretches a size's own figure
+    const f = figures(container);
+    expect(f).toContain("3–4");
+    expect(f).toContain("5");
+    expect(f).not.toContain("5–4");
+  });
 });
