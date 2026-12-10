@@ -15,6 +15,8 @@ TEXT: dict[str, dict[str, str]] = {
         "allergy_none_listed": "I can't confirm a dish is safe for an allergy. {dish} lists no "
         "allergens, but please check with staff.",
         "allergy_plain": "I can't confirm a dish is safe for an allergy. Please check with staff.",
+        "allergy_unverified": "{dish}'s allergens haven't been confirmed by the venue. "
+        "Please check with staff.",
         "unavailable": "Your waiter can't answer that right now — please ask a member of staff.",
         "signature": "The kitchen's signature: {dishes}.",
         "most_ordered": "Guests order these most: {dishes}.",
@@ -28,6 +30,8 @@ TEXT: dict[str, dict[str, str]] = {
         "{dish} میں کوئی الرجن درج نہیں، پھر بھی براہِ کرم عملے سے تصدیق کریں۔",
         "allergy_plain": "میں کسی ڈش کے الرجی کے لیے محفوظ ہونے کی تصدیق نہیں کر سکتا۔ "
         "براہِ کرم عملے سے تصدیق کریں۔",
+        "allergy_unverified": "{dish} کے الرجن کی ریستوران نے ابھی تصدیق نہیں کی۔ "
+        "براہِ کرم عملے سے پوچھ لیں۔",
         "unavailable": "آپ کا ویٹر ابھی اس کا جواب نہیں دے سکتا — براہِ کرم عملے کے کسی رکن "
         "سے پوچھیں۔",
         "signature": "باورچی خانے کی خاص ڈشیں: {dishes}۔",
@@ -41,6 +45,8 @@ TEXT: dict[str, dict[str, str]] = {
         "allergy_none_listed": "لا أستطيع تأكيد أن طبقًا آمن لمن لديه حساسية. لا توجد مسببات "
         "حساسية مُدرجة لـ{dish}، لكن يُرجى التأكد من الموظفين.",
         "allergy_plain": "لا أستطيع تأكيد أن طبقًا آمن لمن لديه حساسية. يُرجى التأكد من الموظفين.",
+        "allergy_unverified": "لم يتم تأكيد مسببات الحساسية في {dish} من قِبل المطعم. "
+        "يُرجى التأكد من الموظفين.",
         "unavailable": "لا يستطيع النادل الإجابة عن ذلك الآن — يُرجى سؤال أحد الموظفين.",
         "signature": "أطباق المطبخ المميزة: {dishes}.",
         "most_ordered": "الأكثر طلبًا لدى ضيوفنا: {dishes}.",

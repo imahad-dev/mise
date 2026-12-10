@@ -89,6 +89,7 @@ def waiter_facts(
                 "gluten_free": item.is_gluten_free,
                 "dietary_verified": item.dietary_verified,
                 "allergens": list(item.allergens),
+                "allergen_verified": item.allergen_verified,
                 # What the dish's available choices could add on top of its own allergens.
                 "choices_may_add": list(
                     dict.fromkeys(
@@ -197,6 +198,8 @@ def safety_answer(
         dish = next(f for f in facts if f["id"] == model_ids[0])
     if dish is None:
         return say(language, "allergy_plain"), []
+    if not dish["allergen_verified"]:  # same rule as compute_allergen_status: never "none"
+        return say(language, "allergy_unverified", dish=dish["name"]), [dish["id"]]
     codes = list(dict.fromkeys(dish["allergens"] + dish["choices_may_add"]))
     if not codes:
         return say(language, "allergy_none_listed", dish=dish["name"]), [dish["id"]]

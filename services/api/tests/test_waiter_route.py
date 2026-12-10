@@ -12,6 +12,7 @@ from sqlalchemy import select
 from src.auth import GUEST_COOKIE_NAME, sign_value
 from src.main import app
 from src.models.dining_table import DiningTable
+from src.models.menu import MenuItem, MenuTranslation
 from src.models.restaurant import Restaurant
 from src.models.session import GuestSession
 from src.services import guest_chat
@@ -161,7 +162,7 @@ async def test_foreign_and_unknown_dish_ids_are_dropped(client, db_session, mode
 @pytest.mark.parametrize(
     ("seed", "lang", "question", "start"),
     [
-        (ANGEETHI, "en", "Is the Chicken Karahi safe for a nut allergy?", "I can't confirm"),
+        (ANGEETHI, "en", "Is the Chicken Karahi safe for a nut allergy?", "Chicken Karahi's"),
         (ANGEETHI, "ur", "کیا اس میں مونگ پھلی ہے؟", "میں کسی ڈش"),
         (NOOR, "ar", "هل يحتوي على مكسرات؟", "لا أستطيع"),
     ],
@@ -176,14 +177,37 @@ async def test_allergy_questions_get_fixed_text_without_a_model_call(
     assert fake.calls == []
 
 
+async def _karahi(db_session, verified):
+    item = (
+        await db_session.execute(
+            select(MenuItem)
+            .join(MenuTranslation)
+            .where(MenuTranslation.name == "Chicken Karahi", MenuTranslation.language == "en")
+        )
+    ).scalar_one()
+    item.allergen_verified = verified
+    await db_session.flush()
+
+
 async def test_allergy_text_names_the_dish_and_its_data_allergens(client, db_session, model):
     await _guest(client, db_session, *ANGEETHI)
+    await _karahi(db_session, True)
     model(FakeModel(None))
     out = await _ask(client, "Is the Chicken Karahi safe for a nut allergy?")
     assert out["reply"].startswith(
         "I can't confirm a dish is safe for an allergy. Chicken Karahi lists"
     )
     assert out["dishes"][0]["name"] == "Chicken Karahi"
+
+
+async def test_unverified_dish_is_not_said_to_list_nothing(client, db_session, model):
+    await _guest(client, db_session, *ANGEETHI)
+    await _karahi(db_session, False)
+    model(FakeModel(None))
+    out = await _ask(client, "Is the Chicken Karahi safe for a nut allergy?")
+    assert out["reply"] == (
+        "Chicken Karahi's allergens haven't been confirmed by the venue. Please check with staff."
+    )
 
 
 async def test_model_topic_allergy_is_replaced(client, db_session, model):

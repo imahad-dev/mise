@@ -10,7 +10,7 @@ from src.models.menu import MenuItem, MenuItemOption, MenuTranslation
 from src.models.order import Order, OrderItem
 from src.models.restaurant import Restaurant
 from src.models.session import GuestSession
-from src.services.guest_chat import most_ordered_ids, serves_text, waiter_facts
+from src.services.guest_chat import most_ordered_ids, safety_answer, serves_text, waiter_facts
 
 
 def _named(name, *groups, price="3.00"):
@@ -174,3 +174,32 @@ async def test_most_ordered_counts_paid_orders_of_the_last_30_days_here(db_sessi
     await _order(db_session, here.id, [(c, 9)], now - timedelta(days=1), status="pending_approval")
     await _order(db_session, there.id, [(far, 20)], now - timedelta(days=1))  # other venue
     assert await most_ordered_ids(db_session, here.id, now) == [b.id, a.id]
+
+
+def test_facts_carry_allergen_verified():
+    ok = _named("Tea")
+    ok.allergen_verified = True
+    unknown = _named("Soup")
+    unknown.allergen_verified = False
+    assert [f["allergen_verified"] for f in _facts([ok, unknown])] == [True, False]
+
+
+def _card(name, **over):
+    base = {
+        "id": name,
+        "name": name,
+        "allergens": [],
+        "choices_may_add": [],
+        "allergen_verified": True,
+    }
+    return base | over
+
+
+def test_unverified_dish_is_never_said_to_list_no_allergens():
+    facts = [_card("Soup", allergen_verified=False)]
+    for lang, word in (("en", "haven't been confirmed"), ("ur", "تصدیق"), ("ar", "تأكيد")):
+        reply, ids = safety_answer("is the soup nut free", facts, [], lang)
+        assert word in reply and ids == ["Soup"]
+        assert "lists no" not in reply
+    named = [_card("Soup", allergens=["milk"], allergen_verified=False)]
+    assert "Milk" not in safety_answer("soup?", named, [], "en")[0]
