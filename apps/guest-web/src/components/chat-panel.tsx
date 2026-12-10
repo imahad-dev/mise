@@ -151,7 +151,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
       const res = await fetch("/api/guest/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: query }),
+        body: JSON.stringify({ message: query.slice(0, 500) }), // the API refuses more
       });
       if (res.status === 404 || res.status === 503) {
         setHidden(true);

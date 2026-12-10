@@ -83,6 +83,17 @@ describe("ChatPanel waiter", () => {
     expect(onSeeDish).toHaveBeenCalledWith("d1");
   });
 
+  it("sends at most 500 characters so a long voice transcript is not refused", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(reply)));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ChatPanel locale="en" onSeeDish={() => {}} />);
+    open();
+    type("a".repeat(600));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).message).toBe("a".repeat(500));
+  });
+
   it("shows a dish card with the server's price, serves and top pick, and adds on tap", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
     const onAddDish = vi.fn();
