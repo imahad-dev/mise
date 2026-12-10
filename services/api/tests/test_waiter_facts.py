@@ -203,3 +203,20 @@ def test_unverified_dish_is_never_said_to_list_no_allergens():
         assert "lists no" not in reply
     named = [_card("Soup", allergens=["milk"], allergen_verified=False)]
     assert "Milk" not in safety_answer("soup?", named, [], "en")[0]
+
+
+def test_longest_dish_name_wins():
+    facts = [_card("Karahi"), _card("Chicken Karahi", allergens=["milk"])]
+    reply, ids = safety_answer("is the chicken karahi nut free?", facts, [], "en")
+    assert ids == ["Chicken Karahi"] and "Milk" in reply
+
+
+def test_dish_names_match_whole_words_only():
+    facts = [_card("Tea")]
+    assert safety_answer("is the steak nut free?", facts, [], "en")[1] == []
+    assert safety_answer("is the tea nut free?", facts, [], "en")[1] == ["Tea"]
+
+
+def test_a_question_mark_dish_never_matches():
+    facts = [_card("?")]
+    assert safety_answer("is this ? nut free", facts, [], "en")[1] == []

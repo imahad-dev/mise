@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
@@ -188,12 +189,26 @@ def code_answer(message: str, facts: list[dict], language: str) -> tuple[str, li
     return " ".join(parts), [f["id"] for f in (signature + most)[:3]]
 
 
+def _named_dish(message: str, facts: list[dict]) -> dict | None:
+    """The dish the guest names: the longest name wins, Latin names match whole words only."""
+    lowered = message.casefold()
+    found = []
+    for f in facts:
+        name = f["name"].casefold()
+        if name == "?":  # waiter_facts' placeholder for a dish with no translation
+            continue
+        # Urdu and Arabic words run together with affixes, so a substring is the best we can do.
+        pattern = rf"(?<!\w){re.escape(name)}(?!\w)" if name.isascii() else re.escape(name)
+        if re.search(pattern, lowered):
+            found.append(f)
+    return max(found, key=lambda f: len(f["name"]), default=None)
+
+
 def safety_answer(
     message: str, facts: list[dict], model_ids: list[str], language: str
 ) -> tuple[str, list[str]]:
     """Fixed text; the dish and its allergens come from data, never from the model."""
-    lowered = message.casefold()
-    dish = next((f for f in facts if f["name"].casefold() in lowered), None)
+    dish = _named_dish(message, facts)
     if dish is None and model_ids:
         dish = next(f for f in facts if f["id"] == model_ids[0])
     if dish is None:
