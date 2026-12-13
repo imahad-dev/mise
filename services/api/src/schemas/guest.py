@@ -126,6 +126,7 @@ class GuestMenuItemResponse(BaseModel):
     image_url: str | None = None
     serves_min: int | None = None
     serves_max: int | None = None
+    spice_level: int | None = None
     allergen_status: str
     matched_allergens: list[str]
     options: list[GuestMenuOption] = []

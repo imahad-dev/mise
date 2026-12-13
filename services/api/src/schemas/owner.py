@@ -148,6 +148,7 @@ class OwnerMenuItemResponse(BaseModel):
     image_url: str | None = None
     serves_min: int | None = None
     serves_max: int | None = None
+    spice_level: int | None = None
     sizes: list[OwnerSize] = []
     translations: list[OwnerMenuTranslation]
     choice_groups: list[OwnerChoiceGroup] = []
@@ -173,6 +174,7 @@ class PatchMenuItemRequest(BaseModel):
     # as sent (a missing one becomes null); if neither is sent, both are kept.
     serves_min: int | None = Field(default=None, ge=1, le=50)
     serves_max: int | None = Field(default=None, ge=1, le=50)
+    spice_level: int | None = Field(default=None, ge=0, le=3, strict=True)
     sizes: list[SizeServes] | None = None
 
     @model_validator(mode="after")

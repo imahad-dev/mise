@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     Text,
     UniqueConstraint,
     func,
@@ -61,6 +62,10 @@ class MenuItem(Base):
             name="chk_menu_item_price_positive",
         ),
         CheckConstraint(SERVES_RULE, name="chk_menu_item_serves"),
+        CheckConstraint(
+            "spice_level IS NULL OR spice_level BETWEEN 0 AND 3",
+            name="chk_menu_item_spice_level",
+        ),
         Index("idx_menu_item_restaurant_id", "restaurant_id"),
         Index(
             "idx_menu_item_active",
@@ -124,6 +129,8 @@ class MenuItem(Base):
     # How many people the dish feeds; a size's own figure overrides it.
     serves_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     serves_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 0 none, 1 mild, 2 medium, 3 hot; None = the venue has not said (never shown as "not spicy").
+    spice_level: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     # Bought for someone else: settling writes a pay_forward 'bought' row per line.
     is_pay_forward: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
