@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { formatPrice } from "ui";
 import { ChoiceEditor, type OwnerChoiceGroup } from "../../../components/ChoiceEditor";
 import { ServesEditor, type OwnerSize } from "../../../components/ServesEditor";
+import { SpiceEditor } from "../../../components/SpiceEditor";
 import { useSlugRef, useVenue } from "../../../lib/venue";
 
 interface MenuTranslation {
@@ -30,6 +31,7 @@ interface OwnerMenuItem {
   choice_groups: OwnerChoiceGroup[];
   serves_min: number | null;
   serves_max: number | null;
+  spice_level: number | null;
   sizes: OwnerSize[];
   translations: MenuTranslation[];
 }
@@ -236,6 +238,18 @@ export default function MenuManagementPage() {
                   servesMin={item.serves_min}
                   servesMax={item.serves_max}
                   sizes={item.sizes}
+                  onSaved={loadMenuItems}
+                />
+              </details>
+            )}
+            {slug && (
+              <details className="px-5 pb-2">
+                <summary className="cursor-pointer text-sm font-semibold text-ink">Spice</summary>
+                <SpiceEditor
+                  key={String(item.spice_level)}
+                  slug={slug}
+                  itemId={item.id}
+                  level={item.spice_level}
                   onSaved={loadMenuItems}
                 />
               </details>
