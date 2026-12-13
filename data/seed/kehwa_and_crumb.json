@@ -162,7 +162,8 @@
       "option_weights": [
         0.7,
         0.3
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "cappuccino",
@@ -257,7 +258,8 @@
             }
           ]
         }
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "cafe_latte",
@@ -351,7 +353,8 @@
             }
           ]
         }
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "spanish_latte",
@@ -408,7 +411,8 @@
       "option_weights": [
         0.6,
         0.4
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "iced_latte",
@@ -465,7 +469,8 @@
       "option_weights": [
         0.6,
         0.4
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "caramel_frappe",
@@ -523,7 +528,8 @@
       "option_weights": [
         0.6,
         0.4
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "iced_spanish_latte",
@@ -581,7 +587,8 @@
       "option_weights": [
         0.6,
         0.4
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "karak_chai",
@@ -657,7 +664,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "kashmiri_chai",
@@ -693,7 +701,8 @@
         }
       },
       "sim_weight": 4,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "green_kehwa",
@@ -766,7 +775,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "butter_croissant",
@@ -803,7 +813,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "almond_croissant",
@@ -841,7 +852,8 @@
         }
       },
       "sim_weight": 4,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "fudge_brownie",
@@ -907,7 +919,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "banana_bread",
@@ -944,7 +957,8 @@
         }
       },
       "sim_weight": 3,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "buttermilk_pancakes",
@@ -982,7 +996,8 @@
         }
       },
       "sim_weight": 3,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "french_toast",
@@ -1020,7 +1035,8 @@
         }
       },
       "sim_weight": 3,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "chicken_club_sandwich",
@@ -1058,7 +1074,8 @@
         }
       },
       "sim_weight": 5,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "chicken_pesto_melt",
@@ -1095,7 +1112,8 @@
         }
       },
       "sim_weight": 4,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "new_york_cheesecake",
@@ -1133,7 +1151,8 @@
         }
       },
       "sim_weight": 4,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "molten_lava_cake",
@@ -1171,7 +1190,8 @@
         }
       },
       "sim_weight": 4,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "fresh_orange_juice",
@@ -1201,7 +1221,8 @@
         }
       },
       "sim_weight": 2,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "mineral_water",
@@ -1244,7 +1265,8 @@
       "sim_weight": 3,
       "option_weights": [
         1.0
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "pay_forward_chai",
@@ -1278,7 +1300,8 @@
         }
       },
       "sim_weight": 0,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     }
   ]
 }

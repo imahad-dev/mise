@@ -163,7 +163,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "seekh_kebab",
@@ -225,7 +226,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 2
     },
     {
       "key": "chicken_tikka",
@@ -288,7 +290,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 2
     },
     {
       "key": "chicken_tikka_masala",
@@ -352,7 +355,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "lamb_karahi",
@@ -440,7 +444,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 3
     },
     {
       "key": "chicken_balti",
@@ -528,7 +533,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 2
     },
     {
       "key": "beef_nihari",
@@ -617,7 +623,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 2
     },
     {
       "key": "tarka_dal",
@@ -681,7 +688,8 @@
         }
       ],
       "serves_min": 1,
-      "serves_max": 2
+      "serves_max": 2,
+      "spice_level": 1
     },
     {
       "key": "masala_fish_and_chips",
@@ -715,7 +723,8 @@
         }
       },
       "sim_weight": 10,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "chicken_tikka_pie",
@@ -751,7 +760,8 @@
         }
       },
       "sim_weight": 8,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "spiced_lancashire_hotpot",
@@ -787,7 +797,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "chips_and_curry_sauce",
@@ -842,7 +853,8 @@
         }
       ],
       "serves_min": 1,
-      "serves_max": 2
+      "serves_max": 2,
+      "spice_level": 1
     },
     {
       "key": "cheesy_chips_masala",
@@ -878,7 +890,8 @@
       },
       "sim_weight": 7,
       "serves_min": 1,
-      "serves_max": 2
+      "serves_max": 2,
+      "spice_level": 2
     },
     {
       "key": "sunday_roast",
@@ -915,7 +928,8 @@
         }
       },
       "sim_weight": 5,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "bombay_potatoes",
@@ -948,7 +962,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 2
+      "serves_min": 2,
+      "spice_level": 2
     },
     {
       "key": "samosa_chaat",
@@ -1012,7 +1027,8 @@
         }
       ],
       "serves_min": 1,
-      "serves_max": 2
+      "serves_max": 2,
+      "spice_level": 1
     },
     {
       "key": "pilau_rice",
@@ -1044,7 +1060,8 @@
       },
       "sim_weight": 9,
       "serves_min": 1,
-      "serves_max": 2
+      "serves_max": 2,
+      "spice_level": 0
     },
     {
       "key": "plain_naan",
@@ -1077,7 +1094,8 @@
         }
       },
       "sim_weight": 10,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "garlic_naan",
@@ -1111,7 +1129,8 @@
         }
       },
       "sim_weight": 9,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "keema_naan",
@@ -1147,7 +1166,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "manchester_tart",
@@ -1181,7 +1201,8 @@
         }
       },
       "sim_weight": 5,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "eccles_cake",
@@ -1215,7 +1236,8 @@
         }
       },
       "sim_weight": 4,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "sticky_toffee_pudding",
@@ -1272,7 +1294,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "gulab_jamun",
@@ -1305,7 +1328,8 @@
         }
       },
       "sim_weight": 5,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "mango_lassi",
@@ -1354,7 +1378,8 @@
       "option_weights": [
         0.65,
         0.35
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "masala_chai",
@@ -1385,7 +1410,8 @@
         }
       },
       "sim_weight": 7,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "vimto",
@@ -1412,7 +1438,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "cola",
@@ -1438,7 +1465,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     }
   ]
 }
