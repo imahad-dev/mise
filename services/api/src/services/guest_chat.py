@@ -23,7 +23,8 @@ from src.services.analytics import _SCOPE  # the paid-order scope analytics uses
 from src.services.brief import fmt_money
 from src.services.choices import can_be_ordered
 from src.services.narrative import numbers_grounded
-from src.services.waiter_plan import dish_serves
+from src.services.waiter_memory import load_history, remember
+from src.services.waiter_plan import dish_serves, plan_for_group
 from src.services.waiter_text import (
     SPICE_WORDS,
     allergen_list,
@@ -31,9 +32,13 @@ from src.services.waiter_text import (
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    is_spice_question,
+    party_size,
     say,
     separator,
     serves_phrase,
+    spice_word,
+    wants_mild,
 )
 
 if TYPE_CHECKING:
@@ -138,19 +143,31 @@ class WaiterAnswer:
     reply: str
     dishes: list[dict]  # [{"id", "name", "price", "serves", "signature"}]
     source: str  # "model" | "code"
+    safety: bool = False
 
 
-def _system_prompt(venue: str, language: str, facts: list[dict]) -> str:
-    # Fixed on the server; the guest's words are only ever the user message.
+def _system_prompt(venue: str, language: str, facts: list[dict], group: dict | None) -> str:
+    # Fixed on the server; the guest's words are only ever user messages.
+    plan = (
+        "The guest is ordering for a group. Group plan (JSON): "
+        f"{json.dumps(group, ensure_ascii=False)}\n"
+        "Suggest exactly the plan's dishes and quantities for the group size it gives.\n"
+        if group
+        else ""
+    )
     return (
         f"You are the waiter at {venue}. Answer the guest's question about the menu in "
         f"{LANGUAGE_NAMES.get(language, 'English')}, warmly, in at most 3 short sentences "
-        "meant to be spoken aloud. Use only the menu facts below. Never invent or compute a "
-        "price, size, serving size or any other number: repeat numbers exactly as written in "
-        "the facts, in Latin digits. Never say a dish is safe for an allergy. Never mention "
-        "any other restaurant or the software you run on. Return JSON: "
+        "meant to be spoken aloud. Use only the menu facts below. Earlier turns of this "
+        "conversation may come first: 'it' or 'that' means the dish last discussed. Never "
+        "invent or compute a price, size, serving size, quantity or any other number: repeat "
+        "numbers exactly as written in the facts, in Latin digits. A dish's spice is none, "
+        "mild, medium or hot; null means the venue has not said, so say so and suggest asking "
+        "staff. Never say a dish is safe for an allergy. Never mention any other restaurant "
+        "or the software you run on. Return JSON: "
         '{"reply": "<text>", "dish_ids": ["<id from the facts>"], '
         '"topic": "menu" | "allergy_safety" | "other"} with at most 3 dish_ids.\n'
+        f"{plan}"
         f"Menu facts (JSON):\n{json.dumps(facts, ensure_ascii=False)}"
     )
 
@@ -171,8 +188,70 @@ def _entry(f: dict, language: str) -> str:
     return f"{f['name']} ({f['price']}{extra})"
 
 
-def code_answer(message: str, facts: list[dict], language: str) -> tuple[str, list[str]]:
-    """When the model can't be used: the best dishes for a 'best' question, else ask staff."""
+def _by_id(facts: list[dict], ids: list[str]) -> dict | None:
+    return next((f for f in facts if ids and f["id"] == ids[0]), None)
+
+
+def _planned(f: dict) -> dict:
+    """What a group quantity counts: the dish, or (no own figure) the first size with one, as
+    dish_serves picks it, so the label, price and serving match the quantity."""
+    if f["serves"]:
+        return {"name": f["name"], "price": f["price"], "serves": f["serves"]}
+    size = next(s for s in f["sizes"] if s["serves"])  # the plan only holds dishes with a figure
+    name = f"{f['name']} {size['label']}"
+    return {"name": name, "price": size["price"], "serves": size["serves"]}
+
+
+def group_text(plan: list[tuple[dict, int]], party: int, language: str) -> str:
+    dishes = separator(language).join(
+        f"{q} × {p['name']} ({p['price']}, {serves_phrase(language, p['serves'])})"  # noqa: RUF001
+        for p, q in ((_planned(f), q) for f, q in plan)
+    )
+    return say(language, "group", n=str(party), dishes=dishes)
+
+
+def spice_answer(
+    message: str, facts: list[dict], last_ids: list[str], language: str
+) -> tuple[str, list[str]] | None:
+    """From data only: a named (or just-discussed) dish's level, or the mild dishes."""
+    dish = _named_dish(message, facts)
+    if dish is None and wants_mild(message):
+        mild = sorted(
+            (f for f in facts if f["spice"] in ("none", "mild")),
+            key=lambda f: (not f["signature"], not f["most_ordered"]),
+        )[:3]
+        if not mild:
+            return say(language, "spice_no_mild"), []
+        listed = separator(language).join(_entry(f, language) for f in mild)
+        return say(language, "spice_mild_list", dishes=listed), [f["id"] for f in mild]
+    dish = dish or _by_id(facts, last_ids)
+    if dish is None:
+        return None
+    if dish["spice"] is None:
+        return say(language, "spice_unknown", dish=dish["name"]), [dish["id"]]
+    level = spice_word(language, dish["spice"])
+    return say(language, "spice_level", dish=dish["name"], level=level), [dish["id"]]
+
+
+def code_answer(
+    message: str,
+    facts: list[dict],
+    language: str,
+    *,
+    plan: list[tuple[dict, int]] | None = None,
+    party: int | None = None,
+    last_ids: list[str] | None = None,
+) -> tuple[str, list[str]]:
+    """When the model can't be used: the group plan, a spice answer, the best dishes, else
+    ask staff."""
+    if party is not None:
+        if not plan:
+            return say(language, "group_none"), []
+        return group_text(plan, party, language), [f["id"] for f, _ in plan]
+    if is_spice_question(message):
+        found = spice_answer(message, facts, last_ids or [], language)
+        if found:
+            return found
     signature = [f for f in facts if f["signature"]][:3]
     most = [f for f in facts if f["most_ordered"] and not f["signature"]][:3]
     if not is_best_question(message) or not (signature or most):
@@ -206,12 +285,18 @@ def _named_dish(message: str, facts: list[dict]) -> dict | None:
 
 
 def safety_answer(
-    message: str, facts: list[dict], model_ids: list[str], language: str
+    message: str,
+    facts: list[dict],
+    model_ids: list[str],
+    language: str,
+    last_ids: list[str] | None = None,
 ) -> tuple[str, list[str]]:
     """Fixed text; the dish and its allergens come from data, never from the model."""
     dish = _named_dish(message, facts)
     if dish is None and model_ids:
         dish = next(f for f in facts if f["id"] == model_ids[0])
+    if dish is None:
+        dish = _by_id(facts, last_ids or [])
     if dish is None:
         return say(language, "allergy_plain"), []
     if not dish["allergen_verified"]:  # same rule as compute_allergen_status: never "none"
@@ -231,6 +316,31 @@ async def handle_guest_chat(
     db: AsyncSession,
     session: GuestSession,
     message: str,
+) -> WaiterAnswer:
+    history = await load_history(str(session.id))
+    result = await _answer(
+        inference=inference, db=db, session=session, message=message, history=history
+    )
+    # Allergy exchanges keep only their dish ids: the guest's words stay out of memory.
+    await remember(
+        str(session.id),
+        {
+            "q": "" if result.safety else message,
+            "a": "" if result.safety else result.reply,
+            "ids": [d["id"] for d in result.dishes],
+            "safety": result.safety,
+        },
+    )
+    return result
+
+
+async def _answer(
+    *,
+    inference: InferenceClient | None,
+    db: AsyncSession,
+    session: GuestSession,
+    message: str,
+    history: list[dict],
 ) -> WaiterAnswer:
     restaurant = await db.get(Restaurant, session.restaurant_id)
     items = list(
@@ -257,12 +367,34 @@ async def handle_guest_chat(
     )
     cards = {f["id"]: _card(f) for f in facts}
 
-    def answer(reply: str, ids: list[str], source: str) -> WaiterAnswer:
-        return WaiterAnswer(reply, [cards[i] for i in ids], source)
+    last_ids = next((h["ids"] for h in reversed(history) if h["ids"]), [])
+    # "Does the karahi serve 2 people?" is about that dish, not a group.
+    party = party_size(message) if _named_dish(message, facts) is None else None
+    plan = plan_for_group(facts, party, mild_only=wants_mild(message)) if party else []
+    group = (
+        {
+            "party": party,
+            "dishes": [
+                {"id": f["id"], "qty": q, **_planned(f)}  # name, price, serves the qty counts
+                for f, q in plan
+            ],
+        }
+        if plan
+        else None
+    )
+
+    def answer(reply: str, ids: list[str], source: str, safety: bool = False) -> WaiterAnswer:
+        return WaiterAnswer(reply, [cards[i] for i in ids], source, safety)
+
+    def fallback() -> WaiterAnswer:
+        return answer(
+            *code_answer(message, facts, language, plan=plan, party=party, last_ids=last_ids),
+            "code",
+        )
 
     # Allergy questions never reach the model.
     if is_allergy_question(message):
-        return answer(*safety_answer(message, facts, [], language), "code")
+        return answer(*safety_answer(message, facts, [], language, last_ids), "code", True)
 
     out: WaiterModelResult | None = None
     metrics: dict | None = None
@@ -272,7 +404,19 @@ async def handle_guest_chat(
             raise ValueError("no model client")
         result, metrics = await inference.chat(
             [
-                {"role": "system", "content": _system_prompt(restaurant.name, language, facts)},
+                {
+                    "role": "system",
+                    "content": _system_prompt(restaurant.name, language, facts, group),
+                },
+                *(
+                    m
+                    for h in history
+                    if not h["safety"]
+                    for m in (
+                        {"role": "user", "content": h["q"]},
+                        {"role": "assistant", "content": h["a"]},
+                    )
+                ),
                 {"role": "user", "content": message},
             ],
             schema=WaiterModelResult,
@@ -295,14 +439,18 @@ async def handle_guest_chat(
             await db.rollback()
 
     if out is None:
-        return answer(*code_answer(message, facts, language), "code")
+        return fallback()
     ids = list(dict.fromkeys(i for i in out.dish_ids if i in cards))[:3]
+    if plan:
+        ids = [f["id"] for f, _ in plan]  # code chose the dishes
     if out.topic == "allergy_safety":
-        return answer(*safety_answer(message, facts, ids, language), "code")
+        return answer(*safety_answer(message, facts, ids, language, last_ids), "code", True)
     if has_allergen_claim(out.reply):  # only data may say what a dish contains or lacks
-        return answer(*safety_answer(message, facts, ids, language), "code")
+        return answer(*safety_answer(message, facts, ids, language, last_ids), "code", True)
     # Dish ids are UUIDs: their digits are not facts the reply may repeat.
     grounding = [{k: v for k, v in f.items() if k != "id"} for f in facts]
+    if plan:  # the group size and quantities are code's numbers too
+        grounding.append({"party": party, "qty": [q for _, q in plan]})
     if has_spelled_number(out.reply) or not numbers_grounded(out.reply, grounding):
-        return answer(*code_answer(message, facts, language), "code")
+        return fallback()
     return answer(out.reply, ids, "model")
