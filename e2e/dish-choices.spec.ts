@@ -91,7 +91,7 @@ test.describe.serial("Dish choices: a phone guest makes it theirs", () => {
     await sheet.getByText("1 kg", { exact: true }).click();
     await sheet.getByRole("button", { name: "Choose Spice" }).click();
     await expect(sheet.getByRole("group", { name: /^Spice/ })).toBeFocused();
-    await sheet.getByText("Hot", { exact: true }).click();
+    await sheet.getByRole("group", { name: /^Spice/ }).getByText("Hot", { exact: true }).click(); // the sheet also shows the dish's spice level
     await expect(sheet.getByRole("button", { name: /^Add to order · Rs/ })).toBeVisible();
 
     await expect(sheet.getByText("Leaving something out doesn't make a dish safe")).toBeVisible();

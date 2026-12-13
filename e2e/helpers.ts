@@ -250,7 +250,8 @@ export async function addWithChoices(page: Page, dish: string, picks: string[]) 
   await page.getByRole("button", { name: `Add ${dish}`, exact: true }).click();
   const sheet = page.getByRole("dialog", { name: dish });
   await expect(sheet).toBeVisible();
-  for (const pick of picks) await sheet.getByText(pick, { exact: true }).click();
+  // Picks live in the choice groups (fieldsets); the sheet also prints the dish's spice level ("Hot").
+  for (const pick of picks) await sheet.getByRole("group").getByText(pick, { exact: true }).click();
   await sheet.getByRole("button", { name: /Add to order/ }).click();
   await expect(sheet).toBeHidden();
 }
