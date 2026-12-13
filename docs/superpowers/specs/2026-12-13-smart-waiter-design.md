@@ -62,7 +62,7 @@ come out as fixed templates in `waiter_text.py` (en, ur, ar). This is the patter
 ## 4. Memory for the visit
 
 - Redis list `waiter:hist:{guest_session_id}`, TTL 2 hours, last 3 exchanges:
-  `{"q", "a", "dish_ids", "source"}`, plus the dish ids last shown.
+  `{"q", "a", "ids", "safety"}` (a safety exchange keeps only its ids), plus the dish ids last shown.
 - When no dish is named, spice and allergy answers use the last discussed dish ("it",
   "that", "وہ", "هذا"); the model resolves pronouns itself from the earlier turns.
 - The model receives earlier exchanges as prior user/assistant messages. An exchange whose
