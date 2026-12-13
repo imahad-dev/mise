@@ -66,7 +66,8 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   const speakOnRef = useRef(true);
   const busyRef = useRef(false);
   const logRef = useRef<HTMLDivElement | null>(null);
-  const restoredRef = useRef(false);
+  // State, not a ref: StrictMode re-runs effects before re-rendering, and a ref would let the first pass write [] over the kept chat.
+  const [restored, setRestored] = useState(false);
 
   // The chat kept by a language switch (or a reload) comes back once, after mount.
   useEffect(() => {
@@ -77,17 +78,17 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
     } catch {
       // Storage blocked or corrupt: start a fresh chat.
     }
-    restoredRef.current = true;
+    setRestored(true);
   }, [chatKey]);
 
   useEffect(() => {
-    if (!restoredRef.current) return; // never overwrite the kept chat before it is read
+    if (!restored) return; // never overwrite the kept chat before it is in state
     try {
       sessionStorage.setItem(chatKey, JSON.stringify({ open: false, messages }));
     } catch {
       // Storage blocked: the chat just won't survive a reload.
     }
-  }, [messages, chatKey]);
+  }, [messages, chatKey, restored]);
 
   // Show the newest message from its top, so a reply's words come into view before its dish cards.
   useEffect(() => {

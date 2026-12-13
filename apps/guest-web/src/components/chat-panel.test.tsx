@@ -292,4 +292,15 @@ describe("ChatPanel waiter", () => {
     render(<ChatPanel locale="en" />);
     expect(await screen.findByText("Kept answer")).toBeTruthy();
   });
+  it("keeps the conversation through StrictMode's double effects", async () => {
+    const kept = { open: true, messages: [{ sender: "assistant", text: "Kept answer", dishes: [] }] };
+    sessionStorage.setItem("mise:waiter:angeethi-house", JSON.stringify(kept));
+    render(
+      <React.StrictMode>
+        <ChatPanel locale="en" />
+      </React.StrictMode>,
+    );
+    expect(await screen.findByText("Kept answer")).toBeTruthy();
+    expect(JSON.parse(sessionStorage.getItem("mise:waiter:angeethi-house")!).messages).toEqual(kept.messages);
+  });
 });
