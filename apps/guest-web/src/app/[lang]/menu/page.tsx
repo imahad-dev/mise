@@ -75,6 +75,7 @@ interface MenuItem {
   image_url?: string | null;
   serves_min?: number | null;
   serves_max?: number | null;
+  spice_level?: number | null;
   choice_groups?: ChoiceGroup[];
 }
 
