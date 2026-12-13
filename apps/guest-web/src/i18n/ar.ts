@@ -107,6 +107,7 @@ export const ar: TranslationDict = {
     favourites: "أطباقنا المميزة",
   },
   dish: {
+    spice: ["غير حار", "حار قليلاً", "متوسط الحرارة", "حار"],
     serves: "يكفي {n}",
     servesOne: "يكفي {n}",
     addToOrder: "إضافة إلى الطلب · {total}",

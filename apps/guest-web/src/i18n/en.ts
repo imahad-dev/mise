@@ -104,6 +104,7 @@ export const en: TranslationDict = {
     favourites: "House favourites",
   },
   dish: {
+    spice: ["Not spicy", "Mild", "Medium spicy", "Hot"],
     serves: "Serves {n}",
     servesOne: "Serves {n}",
     addToOrder: "Add to order · {total}",

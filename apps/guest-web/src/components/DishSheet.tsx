@@ -20,6 +20,7 @@ export interface DishSheetItem {
   image_url?: string | null;
   serves_min?: number | null;
   serves_max?: number | null;
+  spice_level?: number | null;
   allergen_status: AllergenStatus;
   matched_allergens?: string[];
   ingredients?: string[];
@@ -161,6 +162,9 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
       {item.description && <p className="text-sm text-ink-muted">{item.description}</p>}
       {sizes.length === 0 && itemServes && (
         <p className="text-sm text-ink-muted">{figureParts(servesTemplate(dict.dish, itemServes), { n: itemServes })}</p>
+      )}
+      {item.spice_level != null && dict.dish.spice[item.spice_level] && (
+        <p className="text-sm text-ink-muted">{dict.dish.spice[item.spice_level]}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         <AllergenChip status={item.allergen_status} matchedAllergens={item.matched_allergens} locale={lang} />

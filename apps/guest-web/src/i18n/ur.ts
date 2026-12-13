@@ -107,6 +107,7 @@ export const ur: TranslationDict = {
     favourites: "ہماری خاص ڈشیں",
   },
   dish: {
+    spice: ["تیکھا نہیں", "ہلکا تیکھا", "درمیانہ تیکھا", "کافی تیکھا"],
     serves: "{n} افراد کے لیے",
     servesOne: "{n} فرد کے لیے",
     addToOrder: "آرڈر میں شامل کریں · {total}",

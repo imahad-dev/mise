@@ -103,6 +103,8 @@ export interface TranslationDict {
   };
   dish: {
     /** Contains {n}. */
+    /** By menu_item.spice_level 0..3. */
+    spice: [string, string, string, string];
     serves: string;
     /** Contains {n}; used when n is exactly 1 (Urdu's singular "فرد"). */
     servesOne: string;
