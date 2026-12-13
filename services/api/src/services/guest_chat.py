@@ -398,6 +398,11 @@ async def _answer(
         return answer(*safety_answer(message, facts, [], language, last_ids), "code", True)
     if party is not None and not plan:  # nothing to plan from: the model would guess quantities
         return fallback()
+    # Spice levels are data: the model never states one.
+    if party is None and is_spice_question(message):
+        found = spice_answer(message, facts, last_ids, language)
+        if found:
+            return answer(*found, "code")
 
     out: WaiterModelResult | None = None
     metrics: dict | None = None

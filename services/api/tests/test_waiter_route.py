@@ -478,3 +478,29 @@ async def test_an_allergy_turn_still_resolves_it(client, db_session):
     await _ask(client, "does the lamb chops have nuts?")
     out = await _ask(client, "is it spicy?")
     assert out["reply"] == "Lamb Chops is mildly spicy."
+
+
+HOT = {"reply": "Lamb Chops is hot.", "dish_ids": [], "topic": "menu"}
+
+
+async def test_spice_of_a_named_dish_comes_from_data_not_the_model(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    fake = model(FakeModel(HOT))
+    out = await _ask(client, "is the Lamb Chops spicy?")
+    assert (out["reply"], out["source"]) == ("Lamb Chops is mildly spicy.", "code")
+    assert fake.calls == []
+
+
+async def test_mild_list_comes_from_data_not_the_model(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    fake = model(FakeModel(HOT))
+    out = await _ask(client, "anything not spicy?")
+    assert out["reply"].startswith("Not spicy or mild:") and out["source"] == "code"
+    assert fake.calls == []
+
+
+async def test_spice_question_without_a_dish_still_reaches_the_model(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    fake = model(FakeModel(HOT))
+    await _ask(client, "how spicy is your food?")
+    assert len(fake.calls) == 1
