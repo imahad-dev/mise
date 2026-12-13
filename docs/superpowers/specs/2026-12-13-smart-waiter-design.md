@@ -52,8 +52,10 @@ come out as fixed templates in `waiter_text.py` (en, ur, ar). This is the patter
   ten in en/ur/ar, next to a people word (people/persons/of us, افراد/لوگ, أشخاص/شخص).
 - Planner (pure function, tested): from available dishes with a serving size, pick dishes
   greedily, signature then most-ordered then menu order, using each dish's upper serving
-  bound, until the sum covers the party; at most 4 dishes; if the guest said "not spicy",
-  skip levels 2..3. No serving data: fixed "ask staff" line.
+  bound, round-robin with quantities (5 people: 2 + 2 + 1) until the sum covers the party;
+  at most 3 dishes; non-mains (drinks, desserts, sides, breads) are skipped by category name;
+  if the guest said "not spicy", skip levels 2..3 and unknown. No serving data: fixed "ask
+  staff" line. A message that names a dish is about that dish, not a group.
 - Reply lists each dish with its serving phrase (`serves_phrase`) and price as in facts.
   Code computes no totals beyond the serving sum it states.
 
@@ -61,8 +63,8 @@ come out as fixed templates in `waiter_text.py` (en, ur, ar). This is the patter
 
 - Redis list `waiter:hist:{guest_session_id}`, TTL 2 hours, last 3 exchanges:
   `{"q", "a", "dish_ids", "source"}`, plus the dish ids last shown.
-- "Last discussed dishes" resolves "it"/"that"/"وہ"/"یہ"/"هذا" in spice, serves and allergy
-  answers when no dish is named.
+- When no dish is named, spice and allergy answers use the last discussed dish ("it",
+  "that", "وہ", "هذا"); the model resolves pronouns itself from the earlier turns.
 - The model receives earlier exchanges as prior user/assistant messages. An exchange whose
   answer was a safety answer (allergy) is stored for dish resolution but never sent to the
   model, so guest allergens never reach it. Session ids and preferences are never sent.
