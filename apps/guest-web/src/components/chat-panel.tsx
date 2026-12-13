@@ -451,6 +451,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                   key={code}
                   type="button"
                   lang={code}
+                  disabled={isLoading}
                   onClick={() => void switchLanguage(code)}
                   className="min-h-11 rounded-full border border-line px-3 text-sm font-medium text-ink hover:bg-paper-2"
                 >
