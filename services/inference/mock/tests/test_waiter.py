@@ -115,6 +115,11 @@ def test_spice_of_the_named_dish():
     assert (out["reply"], out["dish_ids"]) == ("Lamb Karahi is hot.", ["b"])
 
 
+def test_hot_drinks_is_not_a_spice_question():
+    out = waiter_reply([_system(), {"role": "user", "content": "any hot drinks?"}])
+    assert out["reply"] != "Lamb Chops is mildly spicy."
+
+
 def test_it_means_the_dish_in_the_last_answer():
     out = waiter_reply(
         [

@@ -215,8 +215,9 @@ def test_spice_questions(text):
     assert is_spice_question(text)
 
 
-def test_not_spice_questions():
-    assert not is_spice_question("what's your best dish")
+@pytest.mark.parametrize("text", ["what's your best dish", "any hot drinks?", "a hot chai please"])
+def test_not_spice_questions(text):
+    assert not is_spice_question(text)
 
 
 @pytest.mark.parametrize(

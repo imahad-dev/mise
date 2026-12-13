@@ -71,7 +71,10 @@ _WAITER_SAYS = {
     "ar": ("طبقنا المميز هو {name}.", "{name} يكفي {serves}."),
 }
 _SERVES_Q = re.compile(r"how many|serves|people|feed|کتنے|افراد|أشخاص|يكفي", re.IGNORECASE)
-_SPICE_Q = re.compile(r"spic|hot|mild|تیکھ|مرچ|حار|خفيف", re.IGNORECASE)
+_SPICE_Q = re.compile(
+    r"spic|hot(?!\s+(drinks?|tea|chai|coffee|chocolate|water)\b)|mild|تیکھ|مرچ|حار|خفيف",
+    re.IGNORECASE,
+)
 _SPICE_SAYS = {  # mirrors services/api/src/services/waiter_text.py
     "en": (
         "{name} is {level}.",

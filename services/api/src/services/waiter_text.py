@@ -239,7 +239,8 @@ def spice_word(language: str, word: str) -> str:
     return SPICE.get(language, SPICE["en"])[word]
 
 
-_SPICE_EN = re.compile(r"\b(spic\w*|hot|mild\w*|chill?i\w*|heat)\b", re.IGNORECASE)
+_HOT_DRINK = r"(?!\s+(drinks?|tea|chai|coffee|chocolate|water)\b)"  # "hot drinks" is no spice
+_SPICE_EN = re.compile(rf"\b(spic\w*|hot{_HOT_DRINK}|mild\w*|chill?i\w*|heat)\b", re.IGNORECASE)
 _SPICE_WORDS = ("تیکھا", "تیکھی", "مرچ", "مصالحہ", "مسالہ", "حار", "حارة", "حراق", "خفيف", "شطة")
 _MILD_EN = re.compile(
     r"\b(mild\w*|non[- ]?spicy|no spice|less spicy|not (too |very )?(spicy|hot))\b",
