@@ -208,6 +208,22 @@ describe("ChatPanel waiter", () => {
     expect(synth.speak).not.toHaveBeenCalled();
   });
 
+  it("scrolls the log to the start of the newest message", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(reply))));
+    // jsdom has no layout: each message sits 100px below the last.
+    const top = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      const log = this.parentElement;
+      return log?.getAttribute("role") === "log" ? Array.from(log.children).indexOf(this) * 100 : 0;
+    });
+    render(<ChatPanel locale="en" onSeeDish={() => {}} />);
+    open();
+    type("best?");
+    await waitFor(() => expect(screen.getByText(reply.reply)).toBeTruthy());
+    // question at 0, reply at 100: the reply's top, so its text shows above its dish card
+    expect(screen.getByRole("log").scrollTop).toBe(100);
+    top.mockRestore();
+  });
+
   it("shows a code-built reply like any other", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...reply, source: "code" }))));
     render(<ChatPanel locale="en" />);

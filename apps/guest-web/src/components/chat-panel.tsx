@@ -59,6 +59,14 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   const uttRef = useRef<SpeechSynthesisUtterance | null>(null);
   const speakOnRef = useRef(true);
   const busyRef = useRef(false);
+  const logRef = useRef<HTMLDivElement | null>(null);
+
+  // Show the newest message from its top, so a reply's words come into view before its dish cards.
+  useEffect(() => {
+    const log = logRef.current;
+    const last = log?.lastElementChild as HTMLElement | null | undefined;
+    if (log && last) log.scrollTop = last.offsetTop;
+  }, [messages]);
 
   /** Stops listening without letting the recogniser's late events send anything. */
   const stopListening = () => {
@@ -283,7 +291,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
             ⚠️ {dict.ui.chatNotice}
           </div>
 
-          <div role="log" aria-live="polite" className="p-3 flex-1 overflow-y-auto space-y-2 min-h-24 max-h-[300px] text-xs">
+          <div ref={logRef} role="log" aria-live="polite" className="relative p-3 flex-1 overflow-y-auto space-y-2 min-h-24 max-h-[300px] text-xs">
             {messages.length === 0 ? (
               <p className="text-ink-muted text-center py-6 italic">{dict.ui.chatEmpty}</p>
             ) : (
