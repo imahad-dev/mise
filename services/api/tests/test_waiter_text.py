@@ -8,6 +8,7 @@ from src.services.waiter_text import (
     ALLERGEN_NAMES,
     TEXT,
     allergen_list,
+    asks_for_list,
     has_allergen_claim,
     has_spelled_number,
     is_allergy_question,
@@ -223,6 +224,16 @@ def test_not_spice_questions():
 )
 def test_wants_mild(text):
     assert wants_mild(text)
+
+
+@pytest.mark.parametrize("text", ["anything not spicy?", "any mild dishes?", "شيء غير حار"])
+def test_asks_for_a_list(text):
+    assert asks_for_list(text)
+
+
+@pytest.mark.parametrize("text", ["is it mild?", "کیا یہ ہلکا ہے؟", "هل هو خفيف؟"])
+def test_asks_about_one_dish(text):
+    assert not asks_for_list(text)
 
 
 def test_spice_words_in_each_language():

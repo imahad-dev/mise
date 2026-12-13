@@ -56,6 +56,7 @@ def quiet(monkeypatch):
 
     monkeypatch.setattr(guest_chat, "load_history", load)
     monkeypatch.setattr(guest_chat, "remember", keep)
+    return store
 
 
 @pytest.fixture
@@ -399,12 +400,21 @@ async def test_a_question_naming_a_dish_is_not_a_group_question(client, db_sessi
     assert not out["reply"].startswith("For 2 people")
 
 
-async def test_earlier_turns_reach_the_model_but_never_allergy_turns(client, db_session, model):
-    await _guest(client, db_session, *TIKKA)
+async def test_earlier_turns_reach_the_model_but_never_allergy_turns(
+    client, db_session, model, quiet
+):
+    _, s, _ = await _guest(client, db_session, *TIKKA)
     fake = model(FakeModel({"reply": "Lamb Chops.", "dish_ids": [], "topic": "menu"}))
-    await _ask(client, "does the lamb chops have nuts?")  # code, never the model
+    first = await _ask(client, "does the lamb chops have nuts?")  # code, never the model
     await _ask(client, "what's your best dish")
     await _ask(client, "and something else?")
+    assert quiet[str(s.id)][0] == {
+        "q": "",
+        "a": "",
+        "ids": [first["dishes"][0]["id"]],
+        "safety": True,
+    }
+    assert len(fake.calls) == 2  # the allergy question itself never reached the model
     sent = fake.calls[-1]
     assert [m["role"] for m in sent] == ["system", "user", "assistant", "user"]
     assert all("nuts" not in m["content"] for m in sent[1:])
@@ -432,3 +442,39 @@ def test_group_text_names_the_size_a_quantity_counts():
     assert guest_chat.group_text([(karahi, 2)], 4, "en") == (
         "For 4 people: 2 × Chicken Karahi ½ kg (Rs 1,100, serves 2)."  # noqa: RUF001
     )
+
+
+async def test_group_reply_is_grounded_on_the_plan_alone(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    # 3 is on the menu (£2.95 rounds to it) but is no quantity, price or size in the plan.
+    bad = "For 5 of you: 3 × Lamb Chops."  # noqa: RUF001
+    model(FakeModel({"reply": bad, "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "we are 5")
+    assert out["source"] == "code"
+    assert out["reply"].startswith("For 5 people: ")
+
+
+async def test_group_question_without_a_plan_never_reaches_the_model(
+    client, db_session, model, monkeypatch
+):
+    await _guest(client, db_session, *TIKKA)
+    monkeypatch.setattr(guest_chat, "plan_for_group", lambda *_, **__: [])
+    bad = "For 5 of you: 2 × Lamb Chops."  # noqa: RUF001
+    fake = model(FakeModel({"reply": bad, "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "we are 5")
+    assert (out["reply"], out["source"]) == (guest_chat.say("en", "group_none"), "code")
+    assert fake.calls == []
+
+
+async def test_is_it_mild_means_the_dish_just_discussed(client, db_session):
+    await _guest(client, db_session, *TIKKA)
+    await _ask(client, "what's your best dish")
+    out = await _ask(client, "is it mild?")
+    assert out["reply"] == "Lamb Chops is mildly spicy."
+
+
+async def test_an_allergy_turn_still_resolves_it(client, db_session):
+    await _guest(client, db_session, *TIKKA)
+    await _ask(client, "does the lamb chops have nuts?")
+    out = await _ask(client, "is it spicy?")
+    assert out["reply"] == "Lamb Chops is mildly spicy."

@@ -28,6 +28,7 @@ from src.services.waiter_plan import dish_serves, plan_for_group
 from src.services.waiter_text import (
     SPICE_WORDS,
     allergen_list,
+    asks_for_list,
     has_allergen_claim,
     has_spelled_number,
     is_allergy_question,
@@ -215,7 +216,7 @@ def spice_answer(
 ) -> tuple[str, list[str]] | None:
     """From data only: a named (or just-discussed) dish's level, or the mild dishes."""
     dish = _named_dish(message, facts)
-    if dish is None and wants_mild(message):
+    if dish is None and wants_mild(message) and (not last_ids or asks_for_list(message)):
         mild = sorted(
             (f for f in facts if f["spice"] in ("none", "mild")),
             key=lambda f: (not f["signature"], not f["most_ordered"]),
@@ -395,6 +396,8 @@ async def _answer(
     # Allergy questions never reach the model.
     if is_allergy_question(message):
         return answer(*safety_answer(message, facts, [], language, last_ids), "code", True)
+    if party is not None and not plan:  # nothing to plan from: the model would guess quantities
+        return fallback()
 
     out: WaiterModelResult | None = None
     metrics: dict | None = None
@@ -447,10 +450,13 @@ async def _answer(
         return answer(*safety_answer(message, facts, ids, language, last_ids), "code", True)
     if has_allergen_claim(out.reply):  # only data may say what a dish contains or lacks
         return answer(*safety_answer(message, facts, ids, language, last_ids), "code", True)
-    # Dish ids are UUIDs: their digits are not facts the reply may repeat.
-    grounding = [{k: v for k, v in f.items() if k != "id"} for f in facts]
-    if plan:  # the group size and quantities are code's numbers too
-        grounding.append({"party": party, "qty": [q for _, q in plan]})
+    # Dish ids are UUIDs: their digits are not facts the reply may repeat. A group reply may
+    # use only the plan's numbers: a menu figure elsewhere is no quantity for this group.
+    grounding = (
+        [{k: v for k, v in d.items() if k != "id"} for d in group["dishes"]] + [{"party": party}]
+        if group
+        else [{k: v for k, v in f.items() if k != "id"} for f in facts]
+    )
     if has_spelled_number(out.reply) or not numbers_grounded(out.reply, grounding):
         return fallback()
     return answer(out.reply, ids, "model")

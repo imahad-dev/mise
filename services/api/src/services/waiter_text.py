@@ -256,6 +256,15 @@ def wants_mild(text: str) -> bool:
     return bool(_MILD_EN.search(text)) or any(w in text for w in _MILD_WORDS)
 
 
+_LIST_EN = re.compile(r"\b(any\w*|some\w*|which|what|dishes|options)\b", re.IGNORECASE)
+_LIST_WORDS = ("کوئی", "کون", "کونسی", "ڈشیں", "أي", "شيء", "ماذا", "أطباق")
+
+
+def asks_for_list(text: str) -> bool:
+    """'Anything not spicy?' asks for dishes; 'is it mild?' asks about one."""
+    return bool(_LIST_EN.search(text)) or any(w in text for w in _LIST_WORDS)
+
+
 _COUNT_WORDS = {
     w: n
     for words in (
