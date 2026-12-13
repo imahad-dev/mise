@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src import handlers
-from src.canned import DAILY_BRIEF, GUEST_CHAT
+from src.canned import DAILY_BRIEF, GUEST_CHAT, waiter_reply
 from src.main import app
 
 FACTS = [
@@ -77,3 +77,72 @@ def test_bad_facts_do_not_fail(client, tail):
 def test_other_prompts_route_as_before(client):
     assert ask(client, "You are a helpful assistant.", "please recommend a dish") == GUEST_CHAT
     assert ask(client, "You write the owner's daily summary.", "daily brief") == DAILY_BRIEF
+
+
+SPICY = [
+    {
+        "id": "a",
+        "name": "Lamb Chops",
+        "serves": "1",
+        "sizes": [],
+        "signature": True,
+        "spice": "mild",
+        "price": "£14.50",
+    },
+    {
+        "id": "b",
+        "name": "Lamb Karahi",
+        "serves": "1",
+        "sizes": [],
+        "signature": False,
+        "spice": "hot",
+        "price": "£12.00",
+    },
+]
+
+
+def _system(lang="English", group=None):
+    plan = f"Group plan (JSON): {json.dumps(group, ensure_ascii=False)}\n" if group else ""
+    return {
+        "role": "system",
+        "content": f"You are the waiter. Answer in {lang}, warmly.\n{plan}"
+        f"Menu facts (JSON):\n{json.dumps(SPICY, ensure_ascii=False)}",
+    }
+
+
+def test_spice_of_the_named_dish():
+    out = waiter_reply([_system(), {"role": "user", "content": "is the Lamb Karahi spicy?"}])
+    assert (out["reply"], out["dish_ids"]) == ("Lamb Karahi is hot.", ["b"])
+
+
+def test_it_means_the_dish_in_the_last_answer():
+    out = waiter_reply(
+        [
+            _system(),
+            {"role": "user", "content": "anything with lamb?"},
+            {"role": "assistant", "content": "Try our Lamb Karahi."},
+            {"role": "user", "content": "is it spicy?"},
+        ]
+    )
+    assert out["reply"] == "Lamb Karahi is hot."
+
+
+def test_group_plan_is_repeated_with_its_quantities():
+    group = {
+        "party": 3,
+        "dishes": [
+            {"id": "a", "name": "Lamb Chops", "qty": 2},
+            {"id": "b", "name": "Lamb Karahi", "qty": 1},
+        ],
+    }
+    out = waiter_reply([_system(group=group), {"role": "user", "content": "we are 3"}])
+    assert out["reply"] == "For 3 people: 2 × Lamb Chops, 1 × Lamb Karahi."
+    assert out["dish_ids"] == ["a", "b"]
+
+
+def test_urdu_group_and_spice():
+    group = {"party": 4, "dishes": [{"id": "a", "name": "Lamb Chops", "qty": 4}]}
+    out = waiter_reply([_system("Urdu", group), {"role": "user", "content": "ہم 4 افراد ہیں"}])
+    assert out["reply"] == "4 افراد کے لیے: 4 × Lamb Chops۔"
+    out = waiter_reply([_system("Urdu"), {"role": "user", "content": "کیا یہ تیکھا ہے؟"}])
+    assert out["reply"] == "Lamb Chops ہلکا تیکھا ہے۔"
