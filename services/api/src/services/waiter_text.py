@@ -265,7 +265,7 @@ _COUNT_WORDS = {
     )
     for n, w in enumerate(words.split(), start=1)
 } | {"اثنين": 2, "اربعة": 4}
-_N = "(?:\\d+|" + "|".join(sorted(_COUNT_WORDS, key=len, reverse=True)) + ")"
+_N = "(?:\\d{1,3}|" + "|".join(sorted(_COUNT_WORDS, key=len, reverse=True)) + ")"
 _PEOPLE_NOUN = "(?:people|persons?|guests|pax|افراد|لوگ|بندے|أشخاص|اشخاص|أفراد|شخص)"
 # A size only counts next to a group phrase: "we are 2 naan" is an order, not a party.
 _GROUP = re.compile(

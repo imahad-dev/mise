@@ -242,3 +242,7 @@ def test_new_templates_exist_in_every_language():
     }
     for lang in ("en", "ur", "ar"):
         assert keys <= TEXT[lang].keys(), lang
+
+
+def test_party_size_ignores_a_huge_digit_string():
+    assert party_size("table for " + "9" * 5000) is None
