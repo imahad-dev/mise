@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { getDictionary, withVenue } from "../i18n";
 import { useVenue } from "./BrandShell";
 import { figureParts } from "../lib/figure";
+import { servesTemplate } from "../lib/serves";
 import {
   pickVoice,
   readSpeakOn,
@@ -325,7 +326,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                                   {dict.ui.waiterTopPick}
                                 </span>
                               )}
-                              {d.serves && <span>{figureParts(dict.dish.serves, { n: d.serves })}</span>}
+                              {d.serves && <span>{figureParts(servesTemplate(dict.dish, d.serves), { n: d.serves })}</span>}
                             </div>
                             {(onSeeDish || onAddDish) && (
                               <div className="mt-1.5 flex gap-1.5">

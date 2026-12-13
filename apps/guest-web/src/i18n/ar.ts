@@ -107,6 +107,7 @@ export const ar: TranslationDict = {
   },
   dish: {
     serves: "يكفي {n}",
+    servesOne: "يكفي {n}",
     addToOrder: "إضافة إلى الطلب · {total}",
     chooseGroup: "اختر {group}",
     chooseOne: "اختر 1",

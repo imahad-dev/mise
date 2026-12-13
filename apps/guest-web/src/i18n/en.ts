@@ -104,6 +104,7 @@ export const en: TranslationDict = {
   },
   dish: {
     serves: "Serves {n}",
+    servesOne: "Serves {n}",
     addToOrder: "Add to order · {total}",
     chooseGroup: "Choose {group}",
     chooseOne: "Choose 1",

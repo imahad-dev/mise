@@ -5,7 +5,7 @@ import { Badge, Button, Sheet } from "ui";
 import { AllergenChip } from "./allergen-chip";
 import type { TranslationDict } from "../i18n/types";
 import { figureParts } from "../lib/figure";
-import { servesFigure } from "../lib/serves";
+import { servesFigure, servesTemplate } from "../lib/serves";
 import { mainIngredients } from "../lib/ingredients";
 import {
   defaultPicks, firstMissing, isRadio, matchedAllergens, pickedChoices, requirement, toggle, unitPrice, worstStatus,
@@ -160,7 +160,7 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
       )}
       {item.description && <p className="text-sm text-ink-muted">{item.description}</p>}
       {sizes.length === 0 && itemServes && (
-        <p className="text-sm text-ink-muted">{figureParts(dict.dish.serves, { n: itemServes })}</p>
+        <p className="text-sm text-ink-muted">{figureParts(servesTemplate(dict.dish, itemServes), { n: itemServes })}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         <AllergenChip status={item.allergen_status} matchedAllergens={item.matched_allergens} locale={lang} />
@@ -203,7 +203,7 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
               <span className="flex-1">{s.label}</span>
               {serves && (
                 <span className="whitespace-nowrap text-xs text-ink-muted">
-                  {figureParts(dict.dish.serves, { n: serves })}
+                  {figureParts(servesTemplate(dict.dish, serves), { n: serves })}
                 </span>
               )}
               <span className="figure">{formatPrice(Number(s.price))}</span>

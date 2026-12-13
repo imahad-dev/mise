@@ -51,6 +51,17 @@ def test_waiter_prompt_gets_waiter_json(client):
     assert ask(client, prompt(FACTS), "how many people?")["reply"] == "The Lamb Chops serves 2."
 
 
+def test_urdu_says_one_person_in_the_singular(client):
+    one = [{**FACTS[0], "serves": "1"}]
+    assert (
+        ask(client, prompt(one, "Urdu"), "کتنے لوگ؟")["reply"] == "Lamb Chops 1 فرد کے لیے کافی ہے۔"
+    )
+    assert (
+        ask(client, prompt(FACTS, "Urdu"), "کتنے لوگ؟")["reply"]
+        == "Lamb Chops 2 افراد کے لیے کافی ہے۔"
+    )
+
+
 def test_dish_text_cannot_switch_language(client):
     assert ask(client, prompt(FACTS), "best dish?")["reply"].startswith("Our ")
     assert ask(client, prompt(FACTS, "Urdu"), "best?")["reply"].startswith("ہماری")

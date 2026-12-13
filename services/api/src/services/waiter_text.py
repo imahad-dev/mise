@@ -22,6 +22,7 @@ TEXT: dict[str, dict[str, str]] = {
         "signature": "The kitchen's signature: {dishes}.",
         "most_ordered": "Guests order these most: {dishes}.",
         "serves": "serves {n}",
+        "serves_one": "serves {n}",
     },
     # draft translation
     "ur": {
@@ -39,6 +40,7 @@ TEXT: dict[str, dict[str, str]] = {
         "signature": "باورچی خانے کی خاص ڈشیں: {dishes}۔",
         "most_ordered": "مہمان سب سے زیادہ یہ منگواتے ہیں: {dishes}۔",
         "serves": "{n} افراد کے لیے",
+        "serves_one": "{n} فرد کے لیے",
     },
     # draft translation
     "ar": {
@@ -54,6 +56,7 @@ TEXT: dict[str, dict[str, str]] = {
         "signature": "أطباق المطبخ المميزة: {dishes}.",
         "most_ordered": "الأكثر طلبًا لدى ضيوفنا: {dishes}.",
         "serves": "يكفي {n}",
+        "serves_one": "يكفي {n}",
     },
 }
 
@@ -203,6 +206,11 @@ def is_best_question(text: str) -> bool:
 
 def say(language: str, key: str, **values: str) -> str:
     return TEXT.get(language, TEXT["en"])[key].format(**values)
+
+
+def serves_phrase(language: str, n: str) -> str:
+    """'serves 2', with Urdu's singular "فرد" when n is exactly 1."""
+    return say(language, "serves_one" if n == "1" else "serves", n=n)
 
 
 def separator(language: str) -> str:

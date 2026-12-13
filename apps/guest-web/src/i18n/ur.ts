@@ -107,6 +107,7 @@ export const ur: TranslationDict = {
   },
   dish: {
     serves: "{n} افراد کے لیے",
+    servesOne: "{n} فرد کے لیے",
     addToOrder: "آرڈر میں شامل کریں · {total}",
     chooseGroup: "{group} منتخب کریں",
     chooseOne: "ایک منتخب کریں",

@@ -90,6 +90,8 @@ def waiter_reply(messages: list) -> dict:
         serves = dish["serves"] or next((s["serves"] for s in dish["sizes"] if s["serves"]), None)
         best, size = _WAITER_SAYS[lang]
         if _SERVES_Q.search(question) and serves:
+            if lang == "ur" and serves == "1":
+                size = size.replace("افراد", "فرد")  # Urdu singular for one person
             reply = size.format(name=dish["name"], serves=serves)
         else:
             reply = best.format(name=dish["name"])

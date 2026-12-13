@@ -12,6 +12,7 @@ from src.services.waiter_text import (
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    serves_phrase,
 )
 
 EU14 = {
@@ -162,3 +163,12 @@ def test_spelled_or_non_latin_numbers(reply):
 )
 def test_no_spelled_number(reply):
     assert not has_spelled_number(reply)
+
+
+def test_serves_phrase_uses_the_urdu_singular_for_one():
+    assert serves_phrase("ur", "1") == "1 فرد کے لیے"
+    assert serves_phrase("ur", "2") == "2 افراد کے لیے"
+    # a range, written with an en dash as serves_text writes it
+    assert serves_phrase("ur", "3\u20134") == "3\u20134 افراد کے لیے"
+    assert serves_phrase("en", "1") == "serves 1"
+    assert serves_phrase("ar", "1") == "يكفي 1"

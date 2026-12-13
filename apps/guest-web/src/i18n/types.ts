@@ -103,6 +103,8 @@ export interface TranslationDict {
   dish: {
     /** Contains {n}. */
     serves: string;
+    /** Contains {n}; used when n is exactly 1 (Urdu's singular "فرد"). */
+    servesOne: string;
     /** Contains {total}. */
     addToOrder: string;
     /** Contains {group}. */

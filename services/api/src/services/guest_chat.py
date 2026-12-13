@@ -31,6 +31,7 @@ from src.services.waiter_text import (
     is_best_question,
     say,
     separator,
+    serves_phrase,
 )
 
 if TYPE_CHECKING:
@@ -168,7 +169,7 @@ def _card(f: dict) -> dict:
 
 def _entry(f: dict, language: str) -> str:
     serves = _dish_serves(f)
-    extra = f", {say(language, 'serves', n=serves)}" if serves else ""
+    extra = f", {serves_phrase(language, serves)}" if serves else ""
     return f"{f['name']} ({f['price']}{extra})"
 
 
