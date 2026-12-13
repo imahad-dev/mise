@@ -85,6 +85,7 @@ export interface TranslationDict {
     waiterStopSpeaking: string;
     waiterSeeDish: string;
     waiterTopPick: string;
+    waiterSwitchLanguage: string;
     loadingMenu: string;
     menuError: string;
     retry: string;

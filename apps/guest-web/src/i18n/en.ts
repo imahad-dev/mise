@@ -88,6 +88,7 @@ export const en: TranslationDict = {
     waiterStopSpeaking: "Stop speaking",
     waiterSeeDish: "See {dish}",
     waiterTopPick: "Top pick",
+    waiterSwitchLanguage: "Talk in another language",
     loadingMenu: "Loading menu...",
     menuError: "Unable to display menu.",
     retry: "Retry",

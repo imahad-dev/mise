@@ -91,6 +91,7 @@ export const ur: TranslationDict = {
     waiterStopSpeaking: "بولنا بند کریں",
     waiterSeeDish: "{dish} دیکھیں",
     waiterTopPick: "خاص انتخاب",
+    waiterSwitchLanguage: "دوسری زبان میں بات کریں",
     loadingMenu: "مینو لوڈ ہو رہا ہے...",
     menuError: "مینو نہیں دکھایا جا سکا۔",
     retry: "دوبارہ کوشش کریں",

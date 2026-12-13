@@ -91,6 +91,7 @@ export const ar: TranslationDict = {
     waiterStopSpeaking: "إيقاف الكلام",
     waiterSeeDish: "عرض {dish}",
     waiterTopPick: "اختيارنا المميز",
+    waiterSwitchLanguage: "تحدث بلغة أخرى",
     loadingMenu: "جارٍ تحميل القائمة...",
     menuError: "تعذّر عرض القائمة.",
     retry: "إعادة المحاولة",

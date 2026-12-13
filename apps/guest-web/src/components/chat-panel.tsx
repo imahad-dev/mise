@@ -3,8 +3,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getDictionary, withVenue } from "../i18n";
 import { useVenue } from "./BrandShell";
+import { LANGUAGE_NAMES, isGuestLanguage } from "../i18n/languages";
 import { figureParts } from "../lib/figure";
 import { servesTemplate } from "../lib/serves";
+import { pathInLanguage } from "../lib/switch-language";
 import {
   pickVoice,
   readSpeakOn,
@@ -42,7 +44,10 @@ interface ChatMessage {
 
 export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish }: ChatPanelProps) {
   const dict = getDictionary(locale);
-  const { name } = useVenue();
+  const venue = useVenue();
+  const name = venue.name;
+  const otherLanguages = (venue.languages ?? []).filter(isGuestLanguage).filter((l) => l !== locale);
+  const chatKey = `mise:waiter:${venue.slug}`;
   const title = withVenue(dict.ui.chatTitle, name);
   const [isOpen, setIsOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -61,6 +66,28 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   const speakOnRef = useRef(true);
   const busyRef = useRef(false);
   const logRef = useRef<HTMLDivElement | null>(null);
+  const restoredRef = useRef(false);
+
+  // The chat kept by a language switch (or a reload) comes back once, after mount.
+  useEffect(() => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(chatKey) ?? "null");
+      if (Array.isArray(kept?.messages)) setMessages(kept.messages);
+      if (kept?.open) setIsOpen(true);
+    } catch {
+      // Storage blocked or corrupt: start a fresh chat.
+    }
+    restoredRef.current = true;
+  }, [chatKey]);
+
+  useEffect(() => {
+    if (!restoredRef.current) return; // never overwrite the kept chat before it is read
+    try {
+      sessionStorage.setItem(chatKey, JSON.stringify({ open: false, messages }));
+    } catch {
+      // Storage blocked: the chat just won't survive a reload.
+    }
+  }, [messages, chatKey]);
 
   // Show the newest message from its top, so a reply's words come into view before its dish cards.
   useEffect(() => {
@@ -235,6 +262,25 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
     }
   };
 
+  /** The guest's other language for the rest of the visit: the server checks the venue offers it. */
+  const switchLanguage = async (code: string) => {
+    stopListening();
+    setListening(false);
+    stopSpeaking();
+    const res = await fetch("/api/guest/session", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language: code }),
+    }).catch(() => null);
+    if (!res?.ok) return;
+    try {
+      sessionStorage.setItem(chatKey, JSON.stringify({ open: true, messages }));
+    } catch {
+      // Storage blocked: the page still switches, with a fresh chat.
+    }
+    window.location.assign(pathInLanguage(window.location.pathname, code) + window.location.search);
+  };
+
   const toggleSpeak = () => {
     const next = !speakOn;
     setSpeakOn(next);
@@ -390,6 +436,26 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                 {listening ? heard || dict.ui.waiterListening : speechNote ?? ""}
               </p>
               <p className="text-[10px] leading-tight text-ink-muted">{dict.ui.waiterSpeechNote}</p>
+            </div>
+          )}
+
+          {otherLanguages.length > 0 && (
+            <div
+              role="group"
+              aria-label={dict.ui.waiterSwitchLanguage}
+              className="border-t border-line bg-card px-3 py-1.5 flex flex-wrap justify-center gap-2"
+            >
+              {otherLanguages.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  lang={code}
+                  onClick={() => void switchLanguage(code)}
+                  className="min-h-11 rounded-full border border-line px-3 text-sm font-medium text-ink hover:bg-paper-2"
+                >
+                  {LANGUAGE_NAMES[code]}
+                </button>
+              ))}
             </div>
           )}
 
