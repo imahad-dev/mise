@@ -265,20 +265,27 @@ _COUNT_WORDS = {
     )
     for n, w in enumerate(words.split(), start=1)
 } | {"اثنين": 2, "اربعة": 4}
-_PEOPLE_EN = re.compile(r"\b(people|persons?|guests|of us|pax|we are|we're)\b", re.IGNORECASE)
-_PEOPLE_WORDS = ("افراد", "لوگ", "بندے", "فرد", "ہم ", "أشخاص", "اشخاص", "شخص", "أفراد", "نحن")
+_N = "(?:\\d+|" + "|".join(sorted(_COUNT_WORDS, key=len, reverse=True)) + ")"
+_PEOPLE_NOUN = "(?:people|persons?|guests|pax|افراد|لوگ|بندے|أشخاص|اشخاص|أفراد|شخص)"
+# A size only counts next to a group phrase: "we are 2 naan" is an order, not a party.
+_GROUP = re.compile(
+    rf"(?<!\w)(?:{_N}\s+{_PEOPLE_NOUN}(?!\w)"
+    rf"|(?:the|all)\s+{_N}\s+of\s+us(?!\w)"
+    rf"|table\s+for\s+{_N}(?!\w)"
+    rf"|(?:we are|we're|ہم|نحن)\s+{_N}(?=\s*(?:$|[,.!?،۔؟]|ہیں(?!\w))))",
+    re.IGNORECASE,
+)
 
 
 def party_size(text: str) -> int | None:
-    """How many the guest is ordering for: a number (any script) or a number word, with a
-    people word anywhere in the message. 1..20 only; anything else is not a group question."""
-    if not (_PEOPLE_EN.search(text) or any(w in text for w in _PEOPLE_WORDS)):
+    """How many the guest is ordering for: a number (any script) or a number word right next to
+    a group phrase. 1..20 only; anything else is not a group question."""
+    m = _GROUP.search(text)
+    if not m:
         return None
-    for token in re.findall(r"\w+", text):
-        n = int(token) if token.isdecimal() else _COUNT_WORDS.get(token.casefold())
-        if n is not None:
-            return n if 1 <= n <= 20 else None
-    return None
+    token = re.findall(rf"{_N}", m.group(), re.IGNORECASE)[0]
+    n = int(token) if token.isdecimal() else _COUNT_WORDS[token.casefold()]
+    return n if 1 <= n <= 20 else None
 
 
 def is_best_question(text: str) -> bool:

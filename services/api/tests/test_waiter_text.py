@@ -191,6 +191,16 @@ def test_serves_phrase_uses_the_urdu_singular_for_one():
         ("what's your best dish", None),
         ("how many people does it serve", None),
         ("we are 99 people", None),  # outside 1..20
+        ("we are ordering 2 naan", None),
+        ("ہم 2 روٹی لیں گے", None),
+        ("ہم ایک پلیٹ لیں گے", None),
+        ("one of us is vegan", None),
+        ("we are looking for one dish", None),
+        ("we are 4, what should we order?", 4),
+        ("we are 4 people, what should we order?", 4),
+        ("ہم 4 ہیں", 4),
+        ("the 3 of us", 3),
+        ("table for 2", 2),
     ],
 )
 def test_party_size(text, n):
