@@ -23,7 +23,9 @@ from src.services.analytics import _SCOPE  # the paid-order scope analytics uses
 from src.services.brief import fmt_money
 from src.services.choices import can_be_ordered
 from src.services.narrative import numbers_grounded
+from src.services.waiter_plan import dish_serves
 from src.services.waiter_text import (
+    SPICE_WORDS,
     allergen_list,
     has_allergen_claim,
     has_spelled_number,
@@ -71,7 +73,7 @@ def waiter_facts(
             or by_lang.get(default_language)
             or next(iter(by_lang.values()), None)
         )
-        dish_serves = serves_text(item.serves_min, item.serves_max)
+        own_serves = serves_text(item.serves_min, item.serves_max)
         facts.append(
             {
                 "id": str(item.id),
@@ -79,12 +81,13 @@ def waiter_facts(
                 "description": t.description if t else None,
                 "category": item.category,
                 "price": fmt_money(currency, item.price),
-                "serves": dish_serves,
+                "serves": own_serves,
+                "spice": SPICE_WORDS[item.spice_level] if item.spice_level is not None else None,
                 "sizes": [
                     {
                         "label": (o.translations or {}).get(language) or o.label,
                         "price": fmt_money(currency, o.price),
-                        "serves": serves_text(o.serves_min, o.serves_max) or dish_serves,
+                        "serves": serves_text(o.serves_min, o.serves_max) or own_serves,
                     }
                     for o in item.options
                 ],
@@ -152,23 +155,18 @@ def _system_prompt(venue: str, language: str, facts: list[dict]) -> str:
     )
 
 
-def _dish_serves(f: dict) -> str | None:
-    """The dish's own figure, else its first size's."""
-    return f["serves"] or next((s["serves"] for s in f["sizes"] if s["serves"]), None)
-
-
 def _card(f: dict) -> dict:
     return {
         "id": f["id"],
         "name": f["name"],
         "price": f["price"],
-        "serves": _dish_serves(f),
+        "serves": dish_serves(f),
         "signature": f["signature"],
     }
 
 
 def _entry(f: dict, language: str) -> str:
-    serves = _dish_serves(f)
+    serves = dish_serves(f)
     extra = f", {serves_phrase(language, serves)}" if serves else ""
     return f"{f['name']} ({f['price']}{extra})"
 

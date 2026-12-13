@@ -220,3 +220,11 @@ def test_dish_names_match_whole_words_only():
 def test_a_question_mark_dish_never_matches():
     facts = [_card("?")]
     assert safety_answer("is this ? nut free", facts, [], "en")[1] == []
+
+
+def test_facts_carry_the_spice_word_never_the_number():
+    item = _named("Karahi")
+    item.spice_level = 2
+    assert _facts([item])[0]["spice"] == "medium"
+    item.spice_level = None
+    assert _facts([item])[0]["spice"] is None
