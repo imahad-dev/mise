@@ -85,6 +85,7 @@ export const ur: TranslationDict = {
     waiterSpeechNote: "آپ کے فون کی اسپیچ سروس آپ کی آواز کو متن میں بدلتی ہے۔",
     waiterMicBlocked: "ویٹر سے بات کرنے کے لیے مائیکروفون کی اجازت دیں، یا اپنا سوال لکھیں۔",
     waiterNotHeard: "میں سن نہیں سکا — مائیک دبا کر دوبارہ کوشش کریں۔",
+    waiterVoiceUnavailable: "اس براؤزر میں آواز سے سوال کام نہیں کر رہا — براہ کرم اپنا سوال لکھیں۔",
     waiterNoVoice: "اس فون پر آواز دستیاب نہیں",
     waiterSpeakOn: "جواب بول کر سنائیں",
     waiterStopSpeaking: "بولنا بند کریں",

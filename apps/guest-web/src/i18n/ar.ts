@@ -85,6 +85,7 @@ export const ar: TranslationDict = {
     waiterSpeechNote: "خدمة الكلام في هاتفك تحوّل صوتك إلى نص.",
     waiterMicBlocked: "اسمح باستخدام الميكروفون للتحدث مع النادل، أو اكتب سؤالك.",
     waiterNotHeard: "لم أسمعك جيدًا — اضغط على الميكروفون وحاول مرة أخرى.",
+    waiterVoiceUnavailable: "الإدخال الصوتي لا يعمل في هذا المتصفح — يُرجى كتابة سؤالك.",
     waiterNoVoice: "الصوت غير متاح على هذا الهاتف",
     waiterSpeakOn: "قراءة الردود بصوت عالٍ",
     waiterStopSpeaking: "إيقاف الكلام",

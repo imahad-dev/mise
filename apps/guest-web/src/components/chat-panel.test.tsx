@@ -133,6 +133,28 @@ describe("ChatPanel waiter", () => {
     ).toBeTruthy();
   });
 
+  it("says to type when the browser's speech service fails, not that it misheard", async () => {
+    w.SpeechRecognition = FakeRecognition;
+    vi.stubGlobal("fetch", vi.fn());
+    render(<ChatPanel locale="en" />);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Talk to your waiter" }));
+    act(() => {
+      FakeRecognition.last!.onerror?.({ error: "network" });
+      FakeRecognition.last!.onend?.();
+    });
+    expect(screen.getByText("Voice input isn't working in this browser — please type your question.")).toBeTruthy();
+  });
+
+  it("hides the mic on an insecure address, where browsers refuse it", async () => {
+    w.SpeechRecognition = FakeRecognition;
+    vi.stubGlobal("isSecureContext", false);
+    render(<ChatPanel locale="en" />);
+    open();
+    await screen.findByPlaceholderText(/Ask about dishes/);
+    expect(screen.queryByRole("button", { name: "Talk to your waiter" })).toBeNull();
+  });
+
   it("shows the reply as text when the phone has no voice for the language", async () => {
     vi.stubGlobal("speechSynthesis", { getVoices: () => [{ lang: "fr-FR" }], speak: vi.fn(), cancel: vi.fn() });
     vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);

@@ -79,6 +79,7 @@ export interface TranslationDict {
     waiterSpeechNote: string;
     waiterMicBlocked: string;
     waiterNotHeard: string;
+    waiterVoiceUnavailable: string;
     waiterNoVoice: string;
     waiterSpeakOn: string;
     waiterStopSpeaking: string;

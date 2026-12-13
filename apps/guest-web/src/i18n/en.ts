@@ -82,6 +82,7 @@ export const en: TranslationDict = {
     waiterSpeechNote: "Your phone's speech service turns your voice into text.",
     waiterMicBlocked: "Allow the microphone to talk to your waiter, or type your question.",
     waiterNotHeard: "I didn't catch that — tap the mic and try again.",
+    waiterVoiceUnavailable: "Voice input isn't working in this browser — please type your question.",
     waiterNoVoice: "Voice not available on this phone",
     waiterSpeakOn: "Read replies aloud",
     waiterStopSpeaking: "Stop speaking",

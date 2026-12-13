@@ -79,7 +79,8 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   };
 
   useEffect(() => {
-    setCanListen(recognitionCtor() !== null);
+    // Browsers refuse the mic on a plain-http address, so the button could never work there.
+    setCanListen(recognitionCtor() !== null && window.isSecureContext !== false);
     const on = readSpeakOn();
     setSpeakOn(on);
     speakOnRef.current = on;
@@ -209,8 +210,11 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
     };
     rec.onerror = (e) => {
       failed = true;
-      const refused = e.error === "not-allowed" || e.error === "service-not-allowed";
-      setSpeechNote(refused ? dict.ui.waiterMicBlocked : dict.ui.waiterNotHeard);
+      // The browser's own speech service failing (e.g. Edge with Windows online speech recognition off) is not a mishearing.
+      const unavailable = ["network", "service-not-allowed", "language-not-supported", "audio-capture"].includes(e.error);
+      setSpeechNote(
+        e.error === "not-allowed" ? dict.ui.waiterMicBlocked : unavailable ? dict.ui.waiterVoiceUnavailable : dict.ui.waiterNotHeard,
+      );
     };
     rec.onend = () => {
       recRef.current = null;
