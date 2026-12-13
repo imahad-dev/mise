@@ -23,6 +23,14 @@ TEXT: dict[str, dict[str, str]] = {
         "most_ordered": "Guests order these most: {dishes}.",
         "serves": "serves {n}",
         "serves_one": "serves {n}",
+        "spice_level": "{dish} is {level}.",
+        "spice_unknown": "The venue hasn't said how spicy {dish} is — please ask a member of "
+        "staff.",
+        "spice_mild_list": "Not spicy or mild: {dishes}.",
+        "spice_no_mild": "I don't have mild dishes listed — please ask a member of staff.",
+        "group": "For {n} people: {dishes}.",
+        "group_none": "I can't plan for your group from the menu details I have — please ask "
+        "a member of staff.",
     },
     # draft translation
     "ur": {
@@ -41,6 +49,14 @@ TEXT: dict[str, dict[str, str]] = {
         "most_ordered": "مہمان سب سے زیادہ یہ منگواتے ہیں: {dishes}۔",
         "serves": "{n} افراد کے لیے",
         "serves_one": "{n} فرد کے لیے",
+        "spice_level": "{dish} {level} ہے۔",
+        "spice_unknown": "ریستوران نے نہیں بتایا کہ {dish} کتنا تیکھا ہے — براہِ کرم عملے سے "
+        "پوچھیں۔",
+        "spice_mild_list": "کم تیکھی یا بغیر تیکھی ڈشیں: {dishes}۔",
+        "spice_no_mild": "میرے پاس کم تیکھی ڈشوں کی فہرست نہیں — براہِ کرم عملے سے پوچھیں۔",
+        "group": "{n} افراد کے لیے: {dishes}۔",
+        "group_none": "مینو کی معلومات سے میں آپ کے گروپ کے لیے تجویز نہیں دے سکتا — براہِ کرم "
+        "عملے سے پوچھیں۔",
     },
     # draft translation
     "ar": {
@@ -57,6 +73,12 @@ TEXT: dict[str, dict[str, str]] = {
         "most_ordered": "الأكثر طلبًا لدى ضيوفنا: {dishes}.",
         "serves": "يكفي {n}",
         "serves_one": "يكفي {n}",
+        "spice_level": "{dish} {level}.",
+        "spice_unknown": "لم يحدد المطعم مدى حرارة {dish} — يُرجى سؤال أحد الموظفين.",
+        "spice_mild_list": "أطباق غير حارة أو خفيفة: {dishes}.",
+        "spice_no_mild": "لا توجد لدي أطباق خفيفة مُدرجة — يُرجى سؤال أحد الموظفين.",
+        "group": "لـ{n} أشخاص: {dishes}.",
+        "group_none": "لا أستطيع اقتراح طلب لمجموعتكم من معلومات القائمة — يُرجى سؤال أحد الموظفين.",
     },
 }
 
@@ -198,6 +220,65 @@ def has_spelled_number(text: str) -> bool:
     return any(c.isdigit() and not c.isascii() for c in text) or not _NUMBER_WORDS.isdisjoint(
         w.casefold() for w in re.findall(r"\w+", text)
     )
+
+
+SPICE_WORDS = ("none", "mild", "medium", "hot")  # index = menu_item.spice_level
+SPICE: dict[str, dict[str, str]] = {
+    "en": {"none": "not spicy", "mild": "mildly spicy", "medium": "medium spicy", "hot": "hot"},
+    "ur": {
+        "none": "تیکھا نہیں",
+        "mild": "ہلکا تیکھا",
+        "medium": "درمیانہ تیکھا",
+        "hot": "کافی تیکھا",
+    },
+    "ar": {"none": "غير حار", "mild": "حار قليلاً", "medium": "متوسط الحرارة", "hot": "حار"},
+}
+
+
+def spice_word(language: str, word: str) -> str:
+    return SPICE.get(language, SPICE["en"])[word]
+
+
+_SPICE_EN = re.compile(r"\b(spic\w*|hot|mild\w*|chill?i\w*|heat)\b", re.IGNORECASE)
+_SPICE_WORDS = ("تیکھا", "تیکھی", "مرچ", "مصالحہ", "مسالہ", "حار", "حارة", "حراق", "خفيف", "شطة")
+_MILD_EN = re.compile(
+    r"\b(mild\w*|non[- ]?spicy|no spice|less spicy|not (too |very )?(spicy|hot))\b",
+    re.IGNORECASE,
+)
+_MILD_WORDS = ("کم مرچ", "بغیر مرچ", "کم تیکھ", "تیکھا نہ", "ہلکا", "غير حار", "خفيف", "بدون شطة")
+
+
+def is_spice_question(text: str) -> bool:
+    return bool(_SPICE_EN.search(text)) or any(w in text for w in _SPICE_WORDS)
+
+
+def wants_mild(text: str) -> bool:
+    return bool(_MILD_EN.search(text)) or any(w in text for w in _MILD_WORDS)
+
+
+_COUNT_WORDS = {
+    w: n
+    for words in (
+        "one two three four five six seven eight nine ten",
+        "ایک دو تین چار پانچ چھ سات آٹھ نو دس",
+        "واحد اثنان ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة",
+    )
+    for n, w in enumerate(words.split(), start=1)
+} | {"اثنين": 2, "اربعة": 4}
+_PEOPLE_EN = re.compile(r"\b(people|persons?|guests|of us|pax|we are|we're)\b", re.IGNORECASE)
+_PEOPLE_WORDS = ("افراد", "لوگ", "بندے", "فرد", "ہم ", "أشخاص", "اشخاص", "شخص", "أفراد", "نحن")
+
+
+def party_size(text: str) -> int | None:
+    """How many the guest is ordering for: a number (any script) or a number word, with a
+    people word anywhere in the message. 1..20 only; anything else is not a group question."""
+    if not (_PEOPLE_EN.search(text) or any(w in text for w in _PEOPLE_WORDS)):
+        return None
+    for token in re.findall(r"\w+", text):
+        n = int(token) if token.isdecimal() else _COUNT_WORDS.get(token.casefold())
+        if n is not None:
+            return n if 1 <= n <= 20 else None
+    return None
 
 
 def is_best_question(text: str) -> bool:
