@@ -77,6 +77,7 @@ from src.services.counter import order_status as counter_order_status
 from src.services.counter import pickup_label
 from src.services.guest_chat import handle_guest_chat
 from src.services.tax import jurisdiction_of, methods_for, service_charge_for
+from src.services.waiter_text import is_spice_group
 
 router = APIRouter(prefix="/api/guest", tags=["guest"])
 
@@ -389,7 +390,10 @@ async def get_guest_menu(
                 image_url=item.image_url,
                 serves_min=item.serves_min,
                 serves_max=item.serves_max,
-                spice_level=item.spice_level,
+                # A dish whose heat the guest picks shows the picker, not a fixed level.
+                spice_level=None
+                if any(is_spice_group(g.label, g.translations, g.kind) for g in item.choice_groups)
+                else item.spice_level,
                 allergen_status=status_val,
                 matched_allergens=matched_allergens,
                 options=[

@@ -20,6 +20,8 @@ from src.services import guest_chat
 TIKKA = ("data/seed/tikka_town.json", "tikka-town")
 NOOR = ("data/seed/noor_and_zaatar.json", "noor-and-zaatar")
 ANGEETHI = ("data/seed/angeethi_house.json", "angeethi-house")
+# Lamb Chops has a Spice pick group, so the guest chooses the heat.
+CHOOSE = "Lamb Chops: you choose how spicy — Mild, Medium, Hot."
 METRICS = {"model": "fake", "tokens_in": 0, "tokens_out": 0, "latency_ms": 0}
 
 
@@ -324,7 +326,7 @@ async def test_follow_up_spice_question_means_the_dish_just_discussed(client, db
     first = await _ask(client, "what's your best dish")
     assert first["dishes"][0]["name"] == "Lamb Chops"
     out = await _ask(client, "is it spicy?")
-    assert (out["reply"], out["source"]) == ("Lamb Chops is mildly spicy.", "code")
+    assert (out["reply"], out["source"]) == (CHOOSE, "code")
     assert out["dishes"][0]["name"] == "Lamb Chops"
 
 
@@ -341,14 +343,14 @@ async def test_unknown_spice_says_ask_staff(client, db_session):
         await db_session.execute(
             select(MenuItem)
             .join(MenuTranslation)
-            .where(MenuItem.restaurant_id == r.id, MenuTranslation.name == "Lamb Chops")
+            .where(MenuItem.restaurant_id == r.id, MenuTranslation.name == "Bombay Potatoes")
         )
     ).scalar_one()
     item.spice_level = None
     await db_session.flush()
-    out = await _ask(client, "is the Lamb Chops spicy?")
+    out = await _ask(client, "are the Bombay Potatoes spicy?")
     assert out["reply"] == (
-        "The venue hasn't said how spicy Lamb Chops is — please ask a member of staff."
+        "The venue hasn't said how spicy Bombay Potatoes is — please ask a member of staff."
     )
 
 
@@ -470,14 +472,14 @@ async def test_is_it_mild_means_the_dish_just_discussed(client, db_session):
     await _guest(client, db_session, *TIKKA)
     await _ask(client, "what's your best dish")
     out = await _ask(client, "is it mild?")
-    assert out["reply"] == "Lamb Chops is mildly spicy."
+    assert out["reply"] == CHOOSE
 
 
 async def test_an_allergy_turn_still_resolves_it(client, db_session):
     await _guest(client, db_session, *TIKKA)
     await _ask(client, "does the lamb chops have nuts?")
     out = await _ask(client, "is it spicy?")
-    assert out["reply"] == "Lamb Chops is mildly spicy."
+    assert out["reply"] == CHOOSE
 
 
 HOT = {"reply": "Lamb Chops is hot.", "dish_ids": [], "topic": "menu"}
@@ -486,8 +488,16 @@ HOT = {"reply": "Lamb Chops is hot.", "dish_ids": [], "topic": "menu"}
 async def test_spice_of_a_named_dish_comes_from_data_not_the_model(client, db_session, model):
     await _guest(client, db_session, *TIKKA)
     fake = model(FakeModel(HOT))
+    out = await _ask(client, "are the Bombay Potatoes spicy?")
+    assert (out["reply"], out["source"]) == ("Bombay Potatoes is medium spicy.", "code")
+    assert fake.calls == []
+
+
+async def test_a_dish_with_a_spice_choice_names_the_choices(client, db_session, model):
+    await _guest(client, db_session, *TIKKA)
+    fake = model(FakeModel(HOT))
     out = await _ask(client, "is the Lamb Chops spicy?")
-    assert (out["reply"], out["source"]) == ("Lamb Chops is mildly spicy.", "code")
+    assert (out["reply"], out["source"]) == (CHOOSE, "code")
     assert fake.calls == []
 
 
