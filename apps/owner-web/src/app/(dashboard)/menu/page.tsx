@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { formatPrice } from "ui";
 import { ChoiceEditor, type OwnerChoiceGroup } from "../../../components/ChoiceEditor";
+import { ServesEditor, type OwnerSize } from "../../../components/ServesEditor";
 import { useSlugRef, useVenue } from "../../../lib/venue";
 
 interface MenuTranslation {
@@ -27,6 +28,9 @@ interface OwnerMenuItem {
   available: boolean;
   is_pay_forward: boolean;
   choice_groups: OwnerChoiceGroup[];
+  serves_min: number | null;
+  serves_max: number | null;
+  sizes: OwnerSize[];
   translations: MenuTranslation[];
 }
 
@@ -222,6 +226,20 @@ export default function MenuManagementPage() {
                 )}
               </div>
             </div>
+            {slug && (
+              <details className="px-5 pb-2">
+                <summary className="cursor-pointer text-sm font-semibold text-ink">Serves</summary>
+                <ServesEditor
+                  key={`${item.serves_min}-${item.serves_max}-${item.sizes.map((z) => `${z.id}:${z.serves_min}:${z.serves_max}`).join(",")}`}
+                  slug={slug}
+                  itemId={item.id}
+                  servesMin={item.serves_min}
+                  servesMax={item.serves_max}
+                  sizes={item.sizes}
+                  onSaved={loadMenuItems}
+                />
+              </details>
+            )}
             {!item.is_pay_forward && slug && (
               <details className="px-5 pb-5">
                 <summary className="cursor-pointer text-sm font-semibold text-ink">

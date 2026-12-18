@@ -305,10 +305,10 @@ export interface paths {
         put?: never;
         /**
          * Guest Chat
-         * @description Send a chat message to the AI menu assistant.
+         * @description Ask the venue's waiter. Typed and spoken questions take this same path.
          *
-         *     Rate limited to GUEST_CHAT_LIMIT messages per session.
-         *     The server builds the menu context — client only displays the response.
+         *     The server builds the facts. Over the session limit, past the daily cap or without a
+         *     model, the guest still gets the code-built answer.
          */
         post: operations["guest_chat_api_guest_chat_post"];
         delete?: never;
@@ -1429,20 +1429,15 @@ export interface components {
             /** Reply */
             reply: string;
             /**
-             * Suggested Items
+             * Dishes
              * @default []
              */
-            suggested_items: components["schemas"]["ChatSuggestedItem"][];
-        };
-        /** ChatSuggestedItem */
-        ChatSuggestedItem: {
-            /** Name */
-            name: string;
+            dishes: components["schemas"]["WaiterDish"][];
             /**
-             * Reason
-             * @default
+             * Source
+             * @enum {string}
              */
-            reason: string;
+            source: "model" | "code";
         };
         /** ClearTableRequest */
         ClearTableRequest: {
@@ -1932,6 +1927,10 @@ export interface components {
             sort_order: number;
             /** Image Url */
             image_url?: string | null;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
             /** Allergen Status */
             allergen_status: string;
             /** Matched Allergens */
@@ -1958,6 +1957,10 @@ export interface components {
             label: string;
             /** Price */
             price: string;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
         };
         /** GuestMenuResponse */
         GuestMenuResponse: {
@@ -2585,6 +2588,15 @@ export interface components {
             sort_order: number;
             /** Image Url */
             image_url?: string | null;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
+            /**
+             * Sizes
+             * @default []
+             */
+            sizes: components["schemas"]["OwnerSize"][];
             /** Translations */
             translations: components["schemas"]["OwnerMenuTranslation"][];
             /**
@@ -2603,6 +2615,22 @@ export interface components {
             name: string;
             /** Description */
             description?: string | null;
+        };
+        /** OwnerSize */
+        OwnerSize: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Price */
+            price: string;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
         };
         /** OwnerTableResponse */
         OwnerTableResponse: {
@@ -2713,6 +2741,12 @@ export interface components {
             is_gluten_free?: boolean | null;
             /** Is Pay Forward */
             is_pay_forward?: boolean | null;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
+            /** Sizes */
+            sizes?: components["schemas"]["SizeServes"][] | null;
         };
         /** PatchSettingsRequest */
         PatchSettingsRequest: {
@@ -2962,6 +2996,18 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** SizeServes */
+        SizeServes: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
+        };
         /** SlowestHour */
         SlowestHour: {
             /** Hour */
@@ -3084,6 +3130,28 @@ export interface components {
              * @default []
              */
             choices: components["schemas"]["LineChoice"][];
+        };
+        /**
+         * WaiterDish
+         * @description A dish card under the reply. Every field comes from the server's facts, never the model.
+         */
+        WaiterDish: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: string;
+            /** Serves */
+            serves?: string | null;
+            /**
+             * Signature
+             * @default false
+             */
+            signature: boolean;
         };
         /** WhatIfRequest */
         WhatIfRequest: {
@@ -3628,13 +3696,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-            /** @description Chat message limit reached */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

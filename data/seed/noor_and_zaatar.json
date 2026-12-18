@@ -191,7 +191,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 1
     },
     {
       "key": "lamb_machboos",
@@ -288,7 +289,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 1
     },
     {
       "key": "harees",
@@ -323,7 +325,8 @@
           "description": "قمح كامل ولحم ضأن مطهوان ببطء حتى يصبحا ناعمين، مع القرفة والسمن"
         }
       },
-      "sim_weight": 5
+      "sim_weight": 5,
+      "serves_min": 1
     },
     {
       "key": "thareed",
@@ -359,7 +362,8 @@
           "description": "يخنة لحم ضأن مع البطاطس والكوسا والطماطم والبهارات، تسكب فوق خبز الرقاق"
         }
       },
-      "sim_weight": 5
+      "sim_weight": 5,
+      "serves_min": 2
     },
     {
       "key": "balaleet",
@@ -397,7 +401,8 @@
           "description": "شعيرية حلوة بالزعفران والهيل، مطبوخة بالسمن ومغطاة بعجة رقيقة"
         }
       },
-      "sim_weight": 4
+      "sim_weight": 4,
+      "serves_min": 1
     },
     {
       "key": "luqaimat",
@@ -438,7 +443,9 @@
           "description": "كرات عجين مقلية ومقرمشة بالزعفران، مع دبس التمر وبذور السمسم"
         }
       },
-      "sim_weight": 8
+      "sim_weight": 8,
+      "serves_min": 2,
+      "serves_max": 3
     },
     {
       "key": "karak_chai",
@@ -482,7 +489,8 @@
             "ar": "عادي"
           },
           "price": 9.0,
-          "unit_cost": 1.5
+          "unit_cost": 1.5,
+          "serves_min": 1
         },
         {
           "label": "Large",
@@ -490,7 +498,8 @@
             "ar": "كبير"
           },
           "price": 13.0,
-          "unit_cost": 2.2
+          "unit_cost": 2.2,
+          "serves_min": 1
         }
       ],
       "option_weights": [
@@ -532,7 +541,9 @@
           "description": "حمص مهروس مع الطحينة والليمون والثوم، مع زيت الزيتون"
         }
       },
-      "sim_weight": 9
+      "sim_weight": 9,
+      "serves_min": 2,
+      "serves_max": 3
     },
     {
       "key": "moutabal",
@@ -568,7 +579,9 @@
           "description": "باذنجان مدخن مع الطحينة والزبادي والليمون والثوم"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 2,
+      "serves_max": 3
     },
     {
       "key": "zaatar_manakish",
@@ -631,7 +644,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 1
     },
     {
       "key": "cheese_manakish",
@@ -665,7 +679,8 @@
           "description": "خبز مسطح مخبوز مع جبنة العكاوي والموزاريلا الذائبة"
         }
       },
-      "sim_weight": 7
+      "sim_weight": 7,
+      "serves_min": 1
     },
     {
       "key": "mixed_grill",
@@ -744,7 +759,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 2
     },
     {
       "key": "shish_tawook",
@@ -842,7 +858,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 1
     },
     {
       "key": "mutton_biryani",
@@ -942,7 +959,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 1
     },
     {
       "key": "lime_mint",
@@ -982,7 +1000,8 @@
             "ar": "عادي"
           },
           "price": 18.0,
-          "unit_cost": 3.0
+          "unit_cost": 3.0,
+          "serves_min": 1
         },
         {
           "label": "Large",
@@ -990,7 +1009,8 @@
             "ar": "كبير"
           },
           "price": 24.0,
-          "unit_cost": 4.2
+          "unit_cost": 4.2,
+          "serves_min": 1
         }
       ],
       "option_weights": [
@@ -1068,7 +1088,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 1
     },
     {
       "key": "tabbouleh",
@@ -1104,7 +1125,8 @@
           "description": "بقدونس مفروم مع البرغل والطماطم والنعناع والليمون وزيت الزيتون"
         }
       },
-      "sim_weight": 5
+      "sim_weight": 5,
+      "serves_min": 2
     },
     {
       "key": "fattoush",
@@ -1140,7 +1162,8 @@
           "description": "خس وطماطم وخيار وفجل مع الخبز المقلي والسماق"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 2
     },
     {
       "key": "muhammara",
@@ -1177,7 +1200,9 @@
           "description": "غموس الفلفل الأحمر المشوي والجوز مع فتات الخبز ودبس الرمان"
         }
       },
-      "sim_weight": 4
+      "sim_weight": 4,
+      "serves_min": 2,
+      "serves_max": 3
     },
     {
       "key": "falafel",
@@ -1214,7 +1239,8 @@
           "description": "أقراص حمص مقلية مع البقدونس والكزبرة والثوم، مع صلصة الطحينة"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 2
     },
     {
       "key": "khubz",
@@ -1247,7 +1273,8 @@
           "description": "خبز مسطح دافئ من دقيق القمح"
         }
       },
-      "sim_weight": 7
+      "sim_weight": 7,
+      "serves_min": 2
     },
     {
       "key": "arabic_coffee",
@@ -1278,7 +1305,8 @@
           "description": "قهوة محمصة تحميصا خفيفا ومغلية مع الهيل والزعفران"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 1
     },
     {
       "key": "laban",
@@ -1310,7 +1338,8 @@
           "description": "لبن مخيض بارد، مملح قليلا"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 1
     },
     {
       "key": "soft_drink",
@@ -1339,7 +1368,8 @@
           "description": "علبة مشروب غازي باردة"
         }
       },
-      "sim_weight": 7
+      "sim_weight": 7,
+      "serves_min": 1
     }
   ]
 }

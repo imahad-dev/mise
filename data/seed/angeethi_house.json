@@ -154,7 +154,8 @@
           "description": "Chargrilled chicken leg piece marinated in yogurt and spices"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 1
     },
     {
       "key": "seekh_kebab",
@@ -187,7 +188,8 @@
           "description": "Four skewered minced-beef kebabs from the tandoor"
         }
       },
-      "sim_weight": 5
+      "sim_weight": 5,
+      "serves_min": 1
     },
     {
       "key": "malai_boti",
@@ -229,7 +231,8 @@
             "ur": "ہاف پلیٹ"
           },
           "price": 950,
-          "unit_cost": 430
+          "unit_cost": 430,
+          "serves_min": 1
         },
         {
           "label": "Full plate",
@@ -237,7 +240,8 @@
             "ur": "فل پلیٹ"
           },
           "price": 1800,
-          "unit_cost": 810
+          "unit_cost": 810,
+          "serves_min": 2
         }
       ],
       "sim_weight": 5,
@@ -284,7 +288,8 @@
             "ur": "آدھا کلو"
           },
           "price": 1100,
-          "unit_cost": 500
+          "unit_cost": 500,
+          "serves_min": 2
         },
         {
           "label": "1 kg",
@@ -292,7 +297,9 @@
             "ur": "ایک کلو"
           },
           "price": 2100,
-          "unit_cost": 950
+          "unit_cost": 950,
+          "serves_min": 3,
+          "serves_max": 4
         }
       ],
       "sim_weight": 10,
@@ -416,7 +423,8 @@
             "ur": "آدھا کلو"
           },
           "price": 2300,
-          "unit_cost": 1060
+          "unit_cost": 1060,
+          "serves_min": 2
         },
         {
           "label": "1 kg",
@@ -424,7 +432,9 @@
             "ur": "ایک کلو"
           },
           "price": 4500,
-          "unit_cost": 2070
+          "unit_cost": 2070,
+          "serves_min": 3,
+          "serves_max": 4
         }
       ],
       "sim_weight": 5,
@@ -550,7 +560,8 @@
             "ur": "آدھا کلو"
           },
           "price": 1250,
-          "unit_cost": 560
+          "unit_cost": 560,
+          "serves_min": 2
         },
         {
           "label": "1 kg",
@@ -558,7 +569,9 @@
             "ur": "ایک کلو"
           },
           "price": 2400,
-          "unit_cost": 1080
+          "unit_cost": 1080,
+          "serves_min": 3,
+          "serves_max": 4
         }
       ],
       "sim_weight": 3,
@@ -606,7 +619,9 @@
             "ur": "ہاف"
           },
           "price": 1050,
-          "unit_cost": 470
+          "unit_cost": 470,
+          "serves_min": 1,
+          "serves_max": 2
         },
         {
           "label": "Full",
@@ -614,7 +629,9 @@
             "ur": "فل"
           },
           "price": 1950,
-          "unit_cost": 880
+          "unit_cost": 880,
+          "serves_min": 3,
+          "serves_max": 4
         }
       ],
       "sim_weight": 6,
@@ -662,7 +679,9 @@
             "ur": "ہاف"
           },
           "price": 1150,
-          "unit_cost": 500
+          "unit_cost": 500,
+          "serves_min": 1,
+          "serves_max": 2
         },
         {
           "label": "Full",
@@ -670,7 +689,9 @@
             "ur": "فل"
           },
           "price": 2150,
-          "unit_cost": 950
+          "unit_cost": 950,
+          "serves_min": 3,
+          "serves_max": 4
         }
       ],
       "sim_weight": 4,
@@ -711,7 +732,9 @@
           "description": "White lentils finished with a garlic and butter tarka"
         }
       },
-      "sim_weight": 4
+      "sim_weight": 4,
+      "serves_min": 1,
+      "serves_max": 2
     },
     {
       "key": "mix_sabzi",
@@ -743,7 +766,9 @@
           "description": "Seasonal vegetables cooked with onion and tomato"
         }
       },
-      "sim_weight": 2
+      "sim_weight": 2,
+      "serves_min": 1,
+      "serves_max": 2
     },
     {
       "key": "palak_paneer",
@@ -778,7 +803,9 @@
           "description": "Spinach cooked with cubes of fresh cheese"
         }
       },
-      "sim_weight": 2
+      "sim_weight": 2,
+      "serves_min": 1,
+      "serves_max": 2
     },
     {
       "key": "chicken_biryani",
@@ -820,7 +847,8 @@
             "ur": "سنگل"
           },
           "price": 450,
-          "unit_cost": 170
+          "unit_cost": 170,
+          "serves_min": 1
         },
         {
           "label": "Double",
@@ -828,7 +856,8 @@
             "ur": "ڈبل"
           },
           "price": 820,
-          "unit_cost": 310
+          "unit_cost": 310,
+          "serves_min": 2
         }
       ],
       "sim_weight": 7,
@@ -873,7 +902,8 @@
             "ur": "سنگل"
           },
           "price": 650,
-          "unit_cost": 290
+          "unit_cost": 290,
+          "serves_min": 1
         },
         {
           "label": "Double",
@@ -881,7 +911,8 @@
             "ur": "ڈبل"
           },
           "price": 1200,
-          "unit_cost": 540
+          "unit_cost": 540,
+          "serves_min": 2
         }
       ],
       "sim_weight": 3,
@@ -919,7 +950,8 @@
           "description": "Whole-wheat flatbread from the tandoor"
         }
       },
-      "sim_weight": 14
+      "sim_weight": 14,
+      "serves_min": 1
     },
     {
       "key": "naan",
@@ -953,7 +985,8 @@
           "description": "Leavened flatbread from the tandoor"
         }
       },
-      "sim_weight": 16
+      "sim_weight": 16,
+      "serves_min": 1
     },
     {
       "key": "garlic_naan",
@@ -989,7 +1022,8 @@
           "description": "Naan brushed with garlic butter"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 1
     },
     {
       "key": "cheese_naan",
@@ -1023,7 +1057,8 @@
           "description": "Naan stuffed with melted cheese"
         }
       },
-      "sim_weight": 3
+      "sim_weight": 3,
+      "serves_min": 1
     },
     {
       "key": "raita",
@@ -1056,7 +1091,8 @@
           "description": "Whipped yogurt with cumin"
         }
       },
-      "sim_weight": 8
+      "sim_weight": 8,
+      "serves_min": 2
     },
     {
       "key": "fresh_salad",
@@ -1088,7 +1124,8 @@
           "description": "Cucumber, tomato, onion and lemon"
         }
       },
-      "sim_weight": 6
+      "sim_weight": 6,
+      "serves_min": 2
     },
     {
       "key": "kheer",
@@ -1124,7 +1161,8 @@
           "description": "Rice pudding with cardamom and almonds"
         }
       },
-      "sim_weight": 3
+      "sim_weight": 3,
+      "serves_min": 1
     },
     {
       "key": "gulab_jamun",
@@ -1160,7 +1198,8 @@
           "description": "Two milk-solid dumplings in rose syrup"
         }
       },
-      "sim_weight": 3
+      "sim_weight": 3,
+      "serves_min": 1
     },
     {
       "key": "sweet_lassi",
@@ -1193,7 +1232,8 @@
           "description": "Chilled sweetened yogurt drink"
         }
       },
-      "sim_weight": 4
+      "sim_weight": 4,
+      "serves_min": 1
     },
     {
       "key": "fresh_lime",
@@ -1224,7 +1264,8 @@
           "description": "Fresh lime with sugar and soda"
         }
       },
-      "sim_weight": 4
+      "sim_weight": 4,
+      "serves_min": 1
     },
     {
       "key": "soft_drink",
@@ -1260,7 +1301,8 @@
             "ur": "ریگولر"
           },
           "price": 150,
-          "unit_cost": 70
+          "unit_cost": 70,
+          "serves_min": 1
         },
         {
           "label": "1.5 L",
@@ -1268,7 +1310,8 @@
             "ur": "ڈیڑھ لیٹر"
           },
           "price": 380,
-          "unit_cost": 200
+          "unit_cost": 200,
+          "serves_min": 4
         }
       ],
       "sim_weight": 6,
@@ -1311,7 +1354,8 @@
             "ur": "سمال"
           },
           "price": 100,
-          "unit_cost": 45
+          "unit_cost": 45,
+          "serves_min": 1
         },
         {
           "label": "Large",
@@ -1319,7 +1363,9 @@
             "ur": "لارج"
           },
           "price": 180,
-          "unit_cost": 85
+          "unit_cost": 85,
+          "serves_min": 2,
+          "serves_max": 3
         }
       ],
       "sim_weight": 7,
@@ -1425,7 +1471,8 @@
             }
           ]
         }
-      ]
+      ],
+      "serves_min": 1
     },
     {
       "key": "pay_forward_chai",
@@ -1458,7 +1505,8 @@
           "description": "A chai for someone who needs it — we hand it out free, no questions asked."
         }
       },
-      "sim_weight": 0
+      "sim_weight": 0,
+      "serves_min": 1
     }
   ]
 }

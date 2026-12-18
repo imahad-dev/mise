@@ -344,6 +344,8 @@ async def seed_data(
                 available=item_data.get("available", True),
                 featured=item_data.get("featured", False),
                 image_url=item_data.get("image_url"),
+                serves_min=item_data.get("serves_min"),
+                serves_max=item_data.get("serves_max"),
                 sort_order=item_data.get("sort_order", 0),
                 is_pay_forward=item_data["key"] == PAY_FORWARD_KEY,
             )
@@ -374,6 +376,8 @@ async def seed_data(
             target_item.available = item_data.get("available", True)
             target_item.featured = item_data.get("featured", False)
             target_item.image_url = item_data.get("image_url")
+            target_item.serves_min = item_data.get("serves_min")
+            target_item.serves_max = item_data.get("serves_max")
             target_item.sort_order = item_data.get("sort_order", 0)
             target_item.is_pay_forward = item_data["key"] == PAY_FORWARD_KEY
 
@@ -413,6 +417,8 @@ async def seed_data(
                 opt.price = opt_data["price"]
                 opt.unit_cost = opt_data["unit_cost"]
                 opt.translations = opt_data.get("translations", {})
+                opt.serves_min = opt_data.get("serves_min")
+                opt.serves_max = opt_data.get("serves_max")
                 opt.sort_order = position
             else:
                 session.add(
@@ -423,6 +429,8 @@ async def seed_data(
                         price=opt_data["price"],
                         unit_cost=opt_data["unit_cost"],
                         translations=opt_data.get("translations", {}),
+                        serves_min=opt_data.get("serves_min"),
+                        serves_max=opt_data.get("serves_max"),
                         sort_order=position,
                     )
                 )

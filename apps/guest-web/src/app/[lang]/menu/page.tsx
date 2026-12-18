@@ -73,6 +73,8 @@ interface MenuItem {
   featured?: boolean;
   options?: MenuOption[];
   image_url?: string | null;
+  serves_min?: number | null;
+  serves_max?: number | null;
   choice_groups?: ChoiceGroup[];
 }
 
@@ -80,6 +82,8 @@ interface MenuOption {
   id: string;
   label: string;
   price: string;
+  serves_min?: number | null;
+  serves_max?: number | null;
 }
 
 interface MenuResponse {
@@ -593,7 +597,21 @@ export default function GuestMenuPage({
       <div className="pointer-events-none fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md space-y-2">
         <div className="flex justify-end">
           <div className="pointer-events-auto">
-            <ChatPanel locale={lang} docked />
+            <ChatPanel
+              locale={lang}
+              docked
+              onSeeDish={(id) => {
+                const dish = menu?.items.find((i) => i.id === id);
+                if (dish) setDishOpen(dish);
+              }}
+              onAddDish={(id) => {
+                const dish = menu?.items.find((i) => i.id === id);
+                if (!dish) return;
+                // An unavailable dish opens its page so the guest sees why it can't be added.
+                if (dish.available === false || needsPage(dish)) setDishOpen(dish);
+                else handleAddToCart(dish);
+              }}
+            />
           </div>
         </div>
         {barText && (

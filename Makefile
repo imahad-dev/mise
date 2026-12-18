@@ -45,6 +45,7 @@ lint:
 
 test-py:
 	docker compose build api-test && docker compose run --rm api-test
+	uv run --project services/inference/mock --extra dev pytest services/inference/mock/tests -q
 
 test-ts:
 	pnpm -r test

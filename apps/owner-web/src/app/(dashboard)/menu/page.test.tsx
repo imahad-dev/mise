@@ -22,7 +22,7 @@ afterEach(() => {
 const item = (id: string, name: string, pay: boolean) => ({
   id, restaurant_id: "r", category: "Drinks", price: "3.00", unit_cost: "1.00", ingredients: [],
   allergens: [], allergen_verified: true, dietary_verified: true, is_vegetarian: true, is_vegan: false,
-  is_gluten_free: true, available: true, is_pay_forward: pay, choice_groups: [],
+  is_gluten_free: true, available: true, is_pay_forward: pay, choice_groups: [], serves_min: null, serves_max: null, sizes: [],
   translations: [{ language: "en", name }],
 });
 

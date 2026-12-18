@@ -99,5 +99,8 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}  # tests import scripts.seed from the repo root
         run: uv run --project services/api pytest -v services/api/tests
 
+      - name: Run mock inference tests
+        run: uv run --project services/inference/mock --extra dev pytest services/inference/mock/tests -q
+
       - name: Run Frontend tests
         run: pnpm -r test

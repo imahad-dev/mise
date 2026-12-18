@@ -32,6 +32,7 @@ from src.schemas.owner import (
     MenuIngestResponse,
     OwnerMenuItemResponse,
     OwnerMenuTranslation,
+    OwnerSize,
     OwnerTableResponse,
     PatchMenuItemRequest,
     PatchSettingsRequest,
@@ -93,6 +94,9 @@ def _build_owner_item_response(item: MenuItem) -> OwnerMenuItemResponse:
         is_pay_forward=item.is_pay_forward,
         sort_order=item.sort_order,
         image_url=item.image_url,
+        serves_min=item.serves_min,
+        serves_max=item.serves_max,
+        sizes=[OwnerSize.model_validate(o) for o in item.options],
         translations=translations,
         choice_groups=item.choice_groups,
         deleted_at=item.deleted_at,
@@ -120,6 +124,7 @@ async def list_owner_menu_items(
         select(MenuItem)
         .options(
             selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
             selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
         )
         .execution_options(populate_existing=True)
@@ -162,6 +167,7 @@ async def patch_menu_item(
         select(MenuItem)
         .options(
             selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
             selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
         )
         .execution_options(populate_existing=True)
@@ -268,11 +274,23 @@ async def patch_menu_item(
         )
         db.add(audit_diet)
 
+    if {"serves_min", "serves_max"} & payload.model_fields_set:
+        item.serves_min = payload.serves_min
+        item.serves_max = payload.serves_max
+    if payload.sizes:
+        by_id = {o.id: o for o in item.options}
+        for s in payload.sizes:
+            size = by_id.get(s.id)
+            if size is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Size not found")
+            size.serves_min, size.serves_max = s.serves_min, s.serves_max
+
     await db.commit()
     res_item = await db.execute(
         select(MenuItem)
         .options(
             selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
             selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
         )
         .execution_options(populate_existing=True)
@@ -304,6 +322,7 @@ async def verify_menu_item(
         select(MenuItem)
         .options(
             selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
             selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
         )
         .execution_options(populate_existing=True)
@@ -333,6 +352,7 @@ async def verify_menu_item(
         select(MenuItem)
         .options(
             selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
             selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
         )
         .execution_options(populate_existing=True)
