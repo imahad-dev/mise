@@ -389,6 +389,7 @@ async def get_guest_menu(
                 image_url=item.image_url,
                 serves_min=item.serves_min,
                 serves_max=item.serves_max,
+                spice_level=item.spice_level,
                 allergen_status=status_val,
                 matched_allergens=matched_allergens,
                 options=[

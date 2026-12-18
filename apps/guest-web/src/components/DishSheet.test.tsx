@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { ur } from "../i18n";
 import { DishSheet, type DishSheetItem } from "./DishSheet";
 
@@ -53,5 +53,14 @@ describe("DishSheet serves", () => {
     expect(f).toContain("3–4");
     expect(f).toContain("5");
     expect(f).not.toContain("5–4");
+  });
+});
+
+describe("DishSheet spice", () => {
+  it("shows the spice level when the venue set one, and nothing when it did not", () => {
+    const { rerender } = show({ ...base, spice_level: 1 });
+    expect(screen.getByText(ur.dish.spice[1])).toBeTruthy();
+    rerender(<DishSheet item={{ ...base, spice_level: null }} lang="ur" dict={ur} formatPrice={(n) => String(n)} dietary={[]} onClose={() => {}} onAdd={() => {}} />);
+    expect(screen.queryByText(ur.dish.spice[1])).toBeNull();
   });
 });

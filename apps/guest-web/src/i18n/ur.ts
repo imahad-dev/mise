@@ -91,6 +91,7 @@ export const ur: TranslationDict = {
     waiterStopSpeaking: "بولنا بند کریں",
     waiterSeeDish: "{dish} دیکھیں",
     waiterTopPick: "خاص انتخاب",
+    waiterSwitchLanguage: "دوسری زبان میں بات کریں",
     loadingMenu: "مینو لوڈ ہو رہا ہے...",
     menuError: "مینو نہیں دکھایا جا سکا۔",
     retry: "دوبارہ کوشش کریں",
@@ -107,6 +108,7 @@ export const ur: TranslationDict = {
     favourites: "ہماری خاص ڈشیں",
   },
   dish: {
+    spice: ["تیکھا نہیں", "ہلکا تیکھا", "درمیانہ تیکھا", "کافی تیکھا"],
     serves: "{n} افراد کے لیے",
     servesOne: "{n} فرد کے لیے",
     addToOrder: "آرڈر میں شامل کریں · {total}",

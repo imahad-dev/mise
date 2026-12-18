@@ -96,6 +96,7 @@ def _build_owner_item_response(item: MenuItem) -> OwnerMenuItemResponse:
         image_url=item.image_url,
         serves_min=item.serves_min,
         serves_max=item.serves_max,
+        spice_level=item.spice_level,
         sizes=[OwnerSize.model_validate(o) for o in item.options],
         translations=translations,
         choice_groups=item.choice_groups,
@@ -277,6 +278,8 @@ async def patch_menu_item(
     if {"serves_min", "serves_max"} & payload.model_fields_set:
         item.serves_min = payload.serves_min
         item.serves_max = payload.serves_max
+    if "spice_level" in payload.model_fields_set:  # sent as null clears it
+        item.spice_level = payload.spice_level
     if payload.sizes:
         by_id = {o.id: o for o in item.options}
         for s in payload.sizes:

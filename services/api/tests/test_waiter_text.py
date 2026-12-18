@@ -8,11 +8,16 @@ from src.services.waiter_text import (
     ALLERGEN_NAMES,
     TEXT,
     allergen_list,
+    asks_for_list,
     has_allergen_claim,
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    is_spice_question,
+    party_size,
     serves_phrase,
+    spice_word,
+    wants_mild,
 )
 
 EU14 = {
@@ -172,3 +177,84 @@ def test_serves_phrase_uses_the_urdu_singular_for_one():
     assert serves_phrase("ur", "3\u20134") == "3\u20134 افراد کے لیے"
     assert serves_phrase("en", "1") == "serves 1"
     assert serves_phrase("ar", "1") == "يكفي 1"
+
+
+@pytest.mark.parametrize(
+    ("text", "n"),
+    [
+        ("we are 5", 5),
+        ("table for 4 people", 4),
+        ("for four people please", 4),
+        ("ہم \u06f5 افراد ہیں", 5),
+        ("ہم تین لوگ ہیں", 3),
+        ("نحن أربعة أشخاص", 4),
+        ("نحن 6", 6),
+        ("what's your best dish", None),
+        ("how many people does it serve", None),
+        ("we are 99 people", None),  # outside 1..20
+        ("we are ordering 2 naan", None),
+        ("ہم 2 روٹی لیں گے", None),
+        ("ہم ایک پلیٹ لیں گے", None),
+        ("one of us is vegan", None),
+        ("we are looking for one dish", None),
+        ("we are 4, what should we order?", 4),
+        ("we are 4 people, what should we order?", 4),
+        ("ہم 4 ہیں", 4),
+        ("the 3 of us", 3),
+        ("table for 2", 2),
+    ],
+)
+def test_party_size(text, n):
+    assert party_size(text) == n
+
+
+@pytest.mark.parametrize(
+    "text", ["is it spicy?", "how hot is the karahi", "کیا یہ تیکھا ہے؟", "هل هو حار؟", "mild?"]
+)
+def test_spice_questions(text):
+    assert is_spice_question(text)
+
+
+@pytest.mark.parametrize("text", ["what's your best dish", "any hot drinks?", "a hot chai please"])
+def test_not_spice_questions(text):
+    assert not is_spice_question(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["something not spicy", "any mild dishes?", "کم مرچ والی ڈش", "شيء غير حار"]
+)
+def test_wants_mild(text):
+    assert wants_mild(text)
+
+
+@pytest.mark.parametrize("text", ["anything not spicy?", "any mild dishes?", "شيء غير حار"])
+def test_asks_for_a_list(text):
+    assert asks_for_list(text)
+
+
+@pytest.mark.parametrize("text", ["is it mild?", "کیا یہ ہلکا ہے؟", "هل هو خفيف؟"])
+def test_asks_about_one_dish(text):
+    assert not asks_for_list(text)
+
+
+def test_spice_words_in_each_language():
+    assert spice_word("en", "mild") == "mildly spicy"
+    assert spice_word("ur", "hot") == "کافی تیکھا"
+    assert spice_word("ar", "none") == "غير حار"
+
+
+def test_new_templates_exist_in_every_language():
+    keys = {
+        "spice_level",
+        "spice_unknown",
+        "spice_mild_list",
+        "spice_no_mild",
+        "group",
+        "group_none",
+    }
+    for lang in ("en", "ur", "ar"):
+        assert keys <= TEXT[lang].keys(), lang
+
+
+def test_party_size_ignores_a_huge_digit_string():
+    assert party_size("table for " + "9" * 5000) is None

@@ -346,6 +346,7 @@ async def seed_data(
                 image_url=item_data.get("image_url"),
                 serves_min=item_data.get("serves_min"),
                 serves_max=item_data.get("serves_max"),
+                spice_level=item_data.get("spice_level"),
                 sort_order=item_data.get("sort_order", 0),
                 is_pay_forward=item_data["key"] == PAY_FORWARD_KEY,
             )
@@ -378,6 +379,7 @@ async def seed_data(
             target_item.image_url = item_data.get("image_url")
             target_item.serves_min = item_data.get("serves_min")
             target_item.serves_max = item_data.get("serves_max")
+            target_item.spice_level = item_data.get("spice_level")
             target_item.sort_order = item_data.get("sort_order", 0)
             target_item.is_pay_forward = item_data["key"] == PAY_FORWARD_KEY
 

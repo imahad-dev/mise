@@ -192,7 +192,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "lamb_machboos",
@@ -290,7 +291,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "harees",
@@ -326,7 +328,8 @@
         }
       },
       "sim_weight": 5,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "thareed",
@@ -363,7 +366,8 @@
         }
       },
       "sim_weight": 5,
-      "serves_min": 2
+      "serves_min": 2,
+      "spice_level": 1
     },
     {
       "key": "balaleet",
@@ -402,7 +406,8 @@
         }
       },
       "sim_weight": 4,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "luqaimat",
@@ -445,7 +450,8 @@
       },
       "sim_weight": 8,
       "serves_min": 2,
-      "serves_max": 3
+      "serves_max": 3,
+      "spice_level": 0
     },
     {
       "key": "karak_chai",
@@ -505,7 +511,8 @@
       "option_weights": [
         0.65,
         0.35
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "hummus",
@@ -543,7 +550,8 @@
       },
       "sim_weight": 9,
       "serves_min": 2,
-      "serves_max": 3
+      "serves_max": 3,
+      "spice_level": 0
     },
     {
       "key": "moutabal",
@@ -581,7 +589,8 @@
       },
       "sim_weight": 6,
       "serves_min": 2,
-      "serves_max": 3
+      "serves_max": 3,
+      "spice_level": 0
     },
     {
       "key": "zaatar_manakish",
@@ -645,7 +654,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "cheese_manakish",
@@ -680,7 +690,8 @@
         }
       },
       "sim_weight": 7,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "mixed_grill",
@@ -760,7 +771,8 @@
           ]
         }
       ],
-      "serves_min": 2
+      "serves_min": 2,
+      "spice_level": 1
     },
     {
       "key": "shish_tawook",
@@ -859,7 +871,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "mutton_biryani",
@@ -960,7 +973,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 2
     },
     {
       "key": "lime_mint",
@@ -1016,7 +1030,8 @@
       "option_weights": [
         0.65,
         0.35
-      ]
+      ],
+      "spice_level": 0
     },
     {
       "key": "lamb_kofta",
@@ -1089,7 +1104,8 @@
           ]
         }
       ],
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 1
     },
     {
       "key": "tabbouleh",
@@ -1126,7 +1142,8 @@
         }
       },
       "sim_weight": 5,
-      "serves_min": 2
+      "serves_min": 2,
+      "spice_level": 0
     },
     {
       "key": "fattoush",
@@ -1163,7 +1180,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 2
+      "serves_min": 2,
+      "spice_level": 0
     },
     {
       "key": "muhammara",
@@ -1202,7 +1220,8 @@
       },
       "sim_weight": 4,
       "serves_min": 2,
-      "serves_max": 3
+      "serves_max": 3,
+      "spice_level": 2
     },
     {
       "key": "falafel",
@@ -1240,7 +1259,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 2
+      "serves_min": 2,
+      "spice_level": 0
     },
     {
       "key": "khubz",
@@ -1274,7 +1294,8 @@
         }
       },
       "sim_weight": 7,
-      "serves_min": 2
+      "serves_min": 2,
+      "spice_level": 0
     },
     {
       "key": "arabic_coffee",
@@ -1306,7 +1327,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "laban",
@@ -1339,7 +1361,8 @@
         }
       },
       "sim_weight": 6,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     },
     {
       "key": "soft_drink",
@@ -1369,7 +1392,8 @@
         }
       },
       "sim_weight": 7,
-      "serves_min": 1
+      "serves_min": 1,
+      "spice_level": 0
     }
   ]
 }

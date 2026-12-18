@@ -88,6 +88,7 @@ export const en: TranslationDict = {
     waiterStopSpeaking: "Stop speaking",
     waiterSeeDish: "See {dish}",
     waiterTopPick: "Top pick",
+    waiterSwitchLanguage: "Talk in another language",
     loadingMenu: "Loading menu...",
     menuError: "Unable to display menu.",
     retry: "Retry",
@@ -104,6 +105,7 @@ export const en: TranslationDict = {
     favourites: "House favourites",
   },
   dish: {
+    spice: ["Not spicy", "Mild", "Medium spicy", "Hot"],
     serves: "Serves {n}",
     servesOne: "Serves {n}",
     addToOrder: "Add to order · {total}",

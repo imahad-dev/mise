@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ChatPanel } from "./chat-panel";
 
-vi.mock("./BrandShell", () => ({ useVenue: () => ({ name: "Tikka Town" }) }));
+const venue = vi.hoisted(() => ({ slug: "angeethi-house", name: "Tikka Town", languages: ["en"] as string[] }));
+vi.mock("./BrandShell", () => ({ useVenue: () => venue }));
 
 class FakeRecognition {
   static last: FakeRecognition | null = null;
@@ -48,6 +49,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete w.SpeechRecognition;
   FakeRecognition.last = null;
+  venue.languages = ["en"];
+  sessionStorage.clear();
 });
 
 const open = (name = "Ask Tikka Town") => fireEvent.click(screen.getByRole("button", { name }));
@@ -252,5 +255,52 @@ describe("ChatPanel waiter", () => {
     open();
     type("best?");
     await waitFor(() => expect(screen.getByText(reply.reply)).toBeTruthy());
+  });
+  it("offers the venue's other language and switches the visit to it, keeping the chat", async () => {
+    venue.languages = ["en", "ur"];
+    const fetchMock = vi.fn(async (url: string) =>
+      url === "/api/guest/chat" ? new Response(JSON.stringify(reply)) : new Response("{}"),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ChatPanel locale="en" />);
+    open();
+    type("best?");
+    await screen.findByText(reply.reply);
+    fireEvent.click(screen.getByRole("button", { name: "اردو" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/guest/session", expect.objectContaining({ method: "PATCH" })),
+    );
+    const [, init] = fetchMock.mock.calls.find(([u]) => u === "/api/guest/session") as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ language: "ur" });
+    await waitFor(() => expect(JSON.parse(sessionStorage.getItem("mise:waiter:angeethi-house")!).open).toBe(true));
+    const kept = JSON.parse(sessionStorage.getItem("mise:waiter:angeethi-house")!);
+    expect(kept.messages.at(-1).text).toBe(reply.reply);
+  });
+
+  it("shows no language chip for a one-language venue", async () => {
+    render(<ChatPanel locale="en" />);
+    open();
+    await screen.findByPlaceholderText(/Ask about dishes/);
+    expect(screen.queryByRole("button", { name: "اردو" })).toBeNull();
+  });
+
+  it("reopens with the kept conversation after a language switch", async () => {
+    sessionStorage.setItem(
+      "mise:waiter:angeethi-house",
+      JSON.stringify({ open: true, messages: [{ sender: "assistant", text: "Kept answer", dishes: [] }] }),
+    );
+    render(<ChatPanel locale="en" />);
+    expect(await screen.findByText("Kept answer")).toBeTruthy();
+  });
+  it("keeps the conversation through StrictMode's double effects", async () => {
+    const kept = { open: true, messages: [{ sender: "assistant", text: "Kept answer", dishes: [] }] };
+    sessionStorage.setItem("mise:waiter:angeethi-house", JSON.stringify(kept));
+    render(
+      <React.StrictMode>
+        <ChatPanel locale="en" />
+      </React.StrictMode>,
+    );
+    expect(await screen.findByText("Kept answer")).toBeTruthy();
+    expect(JSON.parse(sessionStorage.getItem("mise:waiter:angeethi-house")!).messages).toEqual(kept.messages);
   });
 });

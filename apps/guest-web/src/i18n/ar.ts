@@ -91,6 +91,7 @@ export const ar: TranslationDict = {
     waiterStopSpeaking: "إيقاف الكلام",
     waiterSeeDish: "عرض {dish}",
     waiterTopPick: "اختيارنا المميز",
+    waiterSwitchLanguage: "تحدث بلغة أخرى",
     loadingMenu: "جارٍ تحميل القائمة...",
     menuError: "تعذّر عرض القائمة.",
     retry: "إعادة المحاولة",
@@ -107,6 +108,7 @@ export const ar: TranslationDict = {
     favourites: "أطباقنا المميزة",
   },
   dish: {
+    spice: ["غير حار", "حار قليلاً", "متوسط الحرارة", "حار"],
     serves: "يكفي {n}",
     servesOne: "يكفي {n}",
     addToOrder: "إضافة إلى الطلب · {total}",
