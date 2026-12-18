@@ -28,6 +28,7 @@ TEXT: dict[str, dict[str, str]] = {
         "staff.",
         "spice_mild_list": "Not spicy or mild: {dishes}.",
         "spice_no_mild": "I don't have mild dishes listed — please ask a member of staff.",
+        "spice_choice": "{dish}: you choose how spicy — {choices}.",
         "group": "For {n} people: {dishes}.",
         "group_none": "I can't plan for your group from the menu details I have — please ask "
         "a member of staff.",
@@ -54,6 +55,7 @@ TEXT: dict[str, dict[str, str]] = {
         "پوچھیں۔",
         "spice_mild_list": "کم تیکھی یا بغیر تیکھی ڈشیں: {dishes}۔",
         "spice_no_mild": "میرے پاس کم تیکھی ڈشوں کی فہرست نہیں — براہِ کرم عملے سے پوچھیں۔",
+        "spice_choice": "{dish} میں تیکھا پن آپ خود چنیں: {choices}۔",
         "group": "{n} افراد کے لیے: {dishes}۔",
         "group_none": "مینو کی معلومات سے میں آپ کے گروپ کے لیے تجویز نہیں دے سکتا — براہِ کرم "
         "عملے سے پوچھیں۔",
@@ -77,6 +79,7 @@ TEXT: dict[str, dict[str, str]] = {
         "spice_unknown": "لم يحدد المطعم مدى حرارة {dish} — يُرجى سؤال أحد الموظفين.",
         "spice_mild_list": "أطباق غير حارة أو خفيفة: {dishes}.",
         "spice_no_mild": "لا توجد لدي أطباق خفيفة مُدرجة — يُرجى سؤال أحد الموظفين.",
+        "spice_choice": "{dish}: اختر درجة الحرارة بنفسك — {choices}.",
         "group": "لـ{n} أشخاص: {dishes}.",
         "group_none": "لا أستطيع اقتراح طلب لمجموعتكم من معلومات القائمة — يُرجى سؤال أحد الموظفين.",
     },
@@ -241,7 +244,19 @@ def spice_word(language: str, word: str) -> str:
 
 _HOT_DRINK = r"(?!\s+(drinks?|tea|chai|coffee|chocolate|water)\b)"  # "hot drinks" is no spice
 _SPICE_EN = re.compile(rf"\b(spic\w*|hot{_HOT_DRINK}|mild\w*|chill?i\w*|heat)\b", re.IGNORECASE)
-_SPICE_WORDS = ("تیکھا", "تیکھی", "مرچ", "مصالحہ", "مسالہ", "حار", "حارة", "حراق", "خفيف", "شطة")
+_SPICE_WORDS = (
+    "تیکھا",
+    "تیکھی",
+    "مرچ",
+    "مصالحہ",
+    "مسالہ",
+    "حار",
+    "حارة",
+    "حراق",
+    "حرارة",
+    "خفيف",
+    "شطة",
+)
 _MILD_EN = re.compile(
     r"\b(mild\w*|non[- ]?spicy|no spice|less spicy|not (too |very )?(spicy|hot))\b",
     re.IGNORECASE,
@@ -255,6 +270,12 @@ def is_spice_question(text: str) -> bool:
 
 def wants_mild(text: str) -> bool:
     return bool(_MILD_EN.search(text)) or any(w in text for w in _MILD_WORDS)
+
+
+def is_spice_group(label: str, translations: dict[str, str] | None, kind: str) -> bool:
+    """A pick group where the guest chooses the heat, known by its name in any language."""
+    names = [label, *(translations or {}).values()]
+    return kind == "pick" and any(is_spice_question(n) for n in names)
 
 
 _LIST_EN = re.compile(r"\b(any\w*|some\w*|which|what|dishes|options)\b", re.IGNORECASE)

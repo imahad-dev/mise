@@ -13,6 +13,7 @@ from src.services.waiter_text import (
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    is_spice_group,
     is_spice_question,
     party_size,
     serves_phrase,
@@ -249,6 +250,7 @@ def test_new_templates_exist_in_every_language():
         "spice_unknown",
         "spice_mild_list",
         "spice_no_mild",
+        "spice_choice",
         "group",
         "group_none",
     }
@@ -258,3 +260,19 @@ def test_new_templates_exist_in_every_language():
 
 def test_party_size_ignores_a_huge_digit_string():
     assert party_size("table for " + "9" * 5000) is None
+
+
+@pytest.mark.parametrize(
+    ("label", "translations", "kind"),
+    [("Spice", {}, "pick"), ("Heat", {"ur": "مرچ"}, "pick"), ("Level", {"ar": "الحرارة"}, "pick")],
+)
+def test_spice_groups(label, translations, kind):
+    assert is_spice_group(label, translations, kind)
+
+
+@pytest.mark.parametrize(
+    ("label", "translations", "kind"),
+    [("Leave out", {}, "leave_out"), ("Extras", {}, "add"), ("Spice", {}, "add")],
+)
+def test_not_spice_groups(label, translations, kind):
+    assert not is_spice_group(label, translations, kind)

@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 
 from src.auth import GUEST_COOKIE_NAME
 from src.models.dining_table import DiningTable
-from src.models.menu import MenuItem
+from src.models.menu import MenuItem, MenuTranslation
 from src.models.restaurant import Restaurant
 
 SEEDS = ["angeethi_house", "tikka_town", "noor_and_zaatar", "kehwa_and_crumb"]
@@ -52,19 +52,25 @@ async def test_guest_menu_returns_the_level_or_null(client, db_session):
         .scalars()
         .first()
     )
-    items = (
-        (await db_session.execute(select(MenuItem).where(MenuItem.restaurant_id == r.id)))
-        .scalars()
-        .all()
+    by_name = dict(
+        (
+            await db_session.execute(
+                select(MenuTranslation.name, MenuItem.id)
+                .join(MenuItem)
+                .where(MenuItem.restaurant_id == r.id, MenuTranslation.language == "en")
+            )
+        ).all()
     )
-    hot, unset = items[0], items[1]
-    await db_session.execute(update(MenuItem).where(MenuItem.id == hot.id).values(spice_level=3))
-    await db_session.execute(
-        update(MenuItem).where(MenuItem.id == unset.id).values(spice_level=None)
-    )
+    # Neither has a Spice choice; Lamb Chops has one, so its level is not shown.
+    hot = by_name["Bombay Potatoes"]
+    unset = by_name["Pilau Rice"]
+    chosen = by_name["Lamb Chops"]
+    await db_session.execute(update(MenuItem).where(MenuItem.id == hot).values(spice_level=3))
+    await db_session.execute(update(MenuItem).where(MenuItem.id == unset).values(spice_level=None))
     await db_session.commit()
     created = await client.post("/api/guest/sessions", json={"qr_token": qr})
     client.cookies.set(GUEST_COOKIE_NAME, created.cookies[GUEST_COOKIE_NAME])
     by_id = {i["id"]: i for i in (await client.get("/api/guest/menu")).json()["items"]}
-    assert by_id[str(hot.id)]["spice_level"] == 3
-    assert by_id[str(unset.id)]["spice_level"] is None
+    assert by_id[str(hot)]["spice_level"] == 3
+    assert by_id[str(unset)]["spice_level"] is None
+    assert by_id[str(chosen)]["spice_level"] is None

@@ -33,6 +33,7 @@ from src.services.waiter_text import (
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    is_spice_group,
     is_spice_question,
     party_size,
     say,
@@ -80,6 +81,11 @@ def waiter_facts(
             or next(iter(by_lang.values()), None)
         )
         own_serves = serves_text(item.serves_min, item.serves_max)
+        # When the guest picks the heat, the dish's fixed level says nothing about their plate.
+        spice_group = next(
+            (g for g in item.choice_groups if is_spice_group(g.label, g.translations, g.kind)),
+            None,
+        )
         facts.append(
             {
                 "id": str(item.id),
@@ -88,7 +94,16 @@ def waiter_facts(
                 "category": item.category,
                 "price": fmt_money(currency, item.price),
                 "serves": own_serves,
-                "spice": SPICE_WORDS[item.spice_level] if item.spice_level is not None else None,
+                "spice": SPICE_WORDS[item.spice_level]
+                if item.spice_level is not None and spice_group is None
+                else None,
+                "spice_choices": [
+                    (c.translations or {}).get(language) or c.label
+                    for c in spice_group.choices
+                    if c.available
+                ]
+                if spice_group
+                else None,
                 "sizes": [
                     {
                         "label": (o.translations or {}).get(language) or o.label,
@@ -163,9 +178,10 @@ def _system_prompt(venue: str, language: str, facts: list[dict], group: dict | N
         "conversation may come first: 'it' or 'that' means the dish last discussed. Never "
         "invent or compute a price, size, serving size, quantity or any other number: repeat "
         "numbers exactly as written in the facts, in Latin digits. A dish's spice is none, "
-        "mild, medium or hot; null means the venue has not said, so say so and suggest asking "
-        "staff. Never say a dish is safe for an allergy. Never mention any other restaurant "
-        "or the software you run on. Return JSON: "
+        "mild, medium or hot; when spice_choices is set the guest picks one of those, otherwise "
+        "null means the venue has not said, so say so and suggest asking staff. Never say a "
+        "dish is safe for an allergy. Never mention any other restaurant or the software you "
+        "run on. Return JSON: "
         '{"reply": "<text>", "dish_ids": ["<id from the facts>"], '
         '"topic": "menu" | "allergy_safety" | "other"} with at most 3 dish_ids.\n'
         f"{plan}"
@@ -218,7 +234,7 @@ def spice_answer(
     dish = _named_dish(message, facts)
     if dish is None and wants_mild(message) and (not last_ids or asks_for_list(message)):
         mild = sorted(
-            (f for f in facts if f["spice"] in ("none", "mild")),
+            (f for f in facts if f["spice"] in ("none", "mild") or f["spice_choices"]),
             key=lambda f: (not f["signature"], not f["most_ordered"]),
         )[:3]
         if not mild:
@@ -228,6 +244,9 @@ def spice_answer(
     dish = dish or _by_id(facts, last_ids)
     if dish is None:
         return None
+    if dish["spice_choices"]:
+        choices = separator(language).join(dish["spice_choices"])
+        return say(language, "spice_choice", dish=dish["name"], choices=choices), [dish["id"]]
     if dish["spice"] is None:
         return say(language, "spice_unknown", dish=dish["name"]), [dish["id"]]
     level = spice_word(language, dish["spice"])

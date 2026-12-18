@@ -228,3 +228,31 @@ def test_facts_carry_the_spice_word_never_the_number():
     assert _facts([item])[0]["spice"] == "medium"
     item.spice_level = None
     assert _facts([item])[0]["spice"] is None
+
+
+def test_a_spice_choice_replaces_the_fixed_level():
+    gone = choice("Extra hot", available=False)
+    item = _named(
+        "Karahi",
+        group("Spice", "pick", 1, 1, choice("Mild"), choice("Medium"), choice("Hot"), gone),
+    )
+    item.spice_level = 3
+    f = _facts([item])[0]
+    assert f["spice"] is None
+    assert f["spice_choices"] == ["Mild", "Medium", "Hot"]
+
+
+def test_spice_choices_in_the_guest_language():
+    mild = choice("Mild")
+    mild.translations = {"ur": "ہلکی"}
+    spice = group("Spice", "pick", 1, 1, mild)
+    spice.translations = {"ur": "مرچ"}
+    f = _facts([_named("Karahi", spice)], language="ur")[0]
+    assert f["spice_choices"] == ["ہلکی"]
+
+
+def test_no_spice_choice_gives_none():
+    item = _named("Tea", group("Extras", "add", 0, 1, choice("Plain")))
+    item.spice_level = 0
+    f = _facts([item])[0]
+    assert (f["spice"], f["spice_choices"]) == ("none", None)
