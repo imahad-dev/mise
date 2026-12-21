@@ -38,8 +38,9 @@ group / spice / model flow. Allergy questions keep first place.
 
 ## Wi-Fi
 
-- A guest is **seated** when their session has a table and that table has an open sitting
-  (`closed_at IS NULL`) — tables and counters alike; staff opened it either way.
+- A guest is **seated** when their table has an open sitting (`closed_at IS NULL`) and their
+  session is current (`session_is_current`): a phone from the previous party keeps an unexpired
+  session but is not seated. Counters never have a sitting, so counter guests are told to ask staff.
 - Seated, name and password set: "Wi-Fi: {name} · password: {password}".
 - Seated, name set, no password: "Wi-Fi: {name} — no password needed."
 - Not seated: "Please ask a member of staff for the Wi-Fi."
@@ -51,15 +52,21 @@ group / spice / model flow. Allergy questions keep first place.
 
 ## Ready time
 
-- `kitchen_minutes(db, restaurant_id, now)`: the median of `bumped_at − placed_at` over this venue's
+- **When the kitchen got the order**: the bill's `settled_at` for a paid counter order (a bill with
+  a `pickup_no`), else the `order_approved` audit time, else `placed_at`. One query gives it to both
+  the guest's own orders and the usual time.
+- `kitchen_minutes(db, restaurant_id, now)`: the median of `bumped_at` − that time over this venue's
   bumped orders placed in the last 14 days, rounded to the nearest 5 minutes (minimum 5). Fewer
   than 10 such orders → `None`.
-- The guest's own orders (`orders.guest_session_id = session.id`, not voided):
+- The guest's own orders (`orders.guest_session_id = session.id`, not voided, placed in the last
+  day):
   - any `placed` → "Your order went to the kitchen {n} min ago; it usually takes about {m} min."
-    where `n` is from the oldest open `placed` order (whole minutes, minimum 1). If
+    where `n` counts from when the kitchen got the oldest open one (whole minutes, minimum 1). If
     `kitchen_minutes` is `None`: "Your order went to the kitchen {n} min ago." only.
+  - else any `awaiting_payment` (counter) → "Your order goes to the kitchen once staff confirm your
+    payment."
   - else any `pending_approval` → "Your first order is waiting for staff to approve it."
-  - else any `bumped` in this session → "Your order is ready — it's on its way."
+  - else any `bumped` in this session → "Your order is ready." (counter guests collect it themselves)
   - else → "You haven't ordered yet."
 - Numbers are Latin digits in every language.
 
@@ -71,6 +78,9 @@ group / spice / model flow. Allergy questions keep first place.
 - When the guest names a sold-out dish and names no available dish: "{Dish} is sold out today."
   plus, when any exist, "From the same section: {a}, {b}." — up to 2 available dishes with the
   same `category`, in menu order, returned as dish cards. No allergy claim is made.
+- The longest name over available and sold-out dishes decides which dish is named, so an available
+  "Garlic Naan" wins over a sold-out "Naan". A sold-out dish's own name is then taken out before
+  looking for an available one, so a sold-out "Garlic Naan" does not count as naming "Naan".
 - An allergy question about a sold-out dish still gets the allergy safety answer first.
 
 ## Detectors (`waiter_text.py`)
