@@ -78,7 +78,7 @@ group / spice / model flow. Allergy questions keep first place.
 
 ## Sold out
 
-- A dish counts as sold out when `available` is false (and it is not deleted). `waiter_facts`
+- A dish counts as sold out when `available` is false or a required choice has run out (and it is not deleted). `waiter_facts`
   still leaves it out; a separate list of sold-out names (in the guest's language, falling back
   like `waiter_facts`) feeds `_named_dish`.
 - When the guest names a sold-out dish and names no available dish: "{Dish} is sold out today."

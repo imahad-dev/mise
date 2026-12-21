@@ -494,7 +494,8 @@ async def _answer(
     sold_out = [
         {"id": str(i.id), "name": t.name, "category": i.category}
         for i in items
-        if not i.available and (t := _translation(i, language, restaurant.default_language))
+        if not (i.available and can_be_ordered(i))
+        and (t := _translation(i, language, restaurant.default_language))
     ]
 
     last_ids = next((h["ids"] for h in reversed(history) if h["ids"]), [])

@@ -15,7 +15,7 @@ from src.main import app
 from src.models.audit import AuditLog
 from src.models.bill import Bill
 from src.models.dining_table import DiningTable
-from src.models.menu import MenuItem, MenuTranslation
+from src.models.menu import MenuChoice, MenuChoiceGroup, MenuItem, MenuTranslation
 from src.models.order import Order
 from src.models.restaurant import Restaurant
 from src.models.session import GuestSession
@@ -873,3 +873,30 @@ async def test_allergy_question_about_a_sold_out_dish_stays_safe(client, db_sess
     # Another dish's allergens must not answer for the sold-out one.
     out = await _ask(client, f"is {gone.lower()} nut free?")
     assert (out["reply"], out["dishes"]) == (PLAIN_ALLERGY, [])
+
+
+async def test_dish_whose_required_choice_ran_out_counts_as_sold_out(client, db_session, model):
+    r, *_ = await _guest(client, db_session, *TIKKA)
+    # The dish itself stays available, but no spice level can be picked, so nobody can order it.
+    choices = await db_session.execute(
+        select(MenuChoice)
+        .join(MenuChoiceGroup, MenuChoiceGroup.id == MenuChoice.group_id)
+        .join(MenuTranslation, MenuTranslation.menu_item_id == MenuChoiceGroup.menu_item_id)
+        .join(MenuItem, MenuItem.id == MenuChoiceGroup.menu_item_id)
+        .where(
+            MenuItem.restaurant_id == r.id,
+            MenuTranslation.language == "en",
+            MenuTranslation.name == "Lamb Chops",
+            MenuChoiceGroup.min_select > 0,
+        )
+    )
+    for choice in choices.scalars():
+        choice.available = False
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    earlier = await _ask(client, "does the chicken tikka have nuts?")
+    assert [d["name"] for d in earlier["dishes"]] == ["Chicken Tikka"]
+    out = await _ask(client, "are the lamb chops nut free?")
+    assert (out["reply"], out["dishes"]) == (PLAIN_ALLERGY, [])
+    out = await _ask(client, "do you have lamb chops?")
+    assert out["reply"].startswith("Lamb Chops is sold out today.")
