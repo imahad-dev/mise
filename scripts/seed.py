@@ -206,6 +206,8 @@ async def seed_data(
             service_extra_label=rest_data.get("service_extra_label"),
             pickup_prefix=rest_data.get("pickup_prefix"),
             payment_details=payment_details,
+            wifi_name=(rest_data.get("wifi") or {}).get("name"),
+            wifi_password=(rest_data.get("wifi") or {}).get("password"),
             timezone=rest_data.get("timezone", "Asia/Karachi"),
             currency=rest_data.get("currency", "PKR"),
             languages=rest_data.get("languages", ["en"]),
@@ -247,6 +249,10 @@ async def seed_data(
                 restaurant.pickup_prefix = prefix
         if "payment_details" in rest_data:
             restaurant.payment_details = payment_details
+        # As payment_details: a seed without it keeps the owner's.
+        if "wifi" in rest_data:
+            restaurant.wifi_name = (rest_data["wifi"] or {}).get("name")
+            restaurant.wifi_password = (rest_data["wifi"] or {}).get("password")
         restaurant.timezone = rest_data.get("timezone", "Asia/Karachi")
         restaurant.currency = rest_data.get("currency", "PKR")
         restaurant.languages = rest_data.get("languages", ["en"])
