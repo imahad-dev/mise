@@ -39,9 +39,17 @@ def test_ready_other_states():
     assert ready_text("en", [("pending_approval", NOW)], 15, NOW) == (
         "Your first order is waiting for staff to approve it."
     )
-    assert ready_text("en", [("bumped", NOW)], 15, NOW) == "Your order is ready — it's on its way."
+    assert ready_text("en", [("bumped", NOW)], 15, NOW) == "Your order is ready."
     assert ready_text("en", [], 15, NOW) == "You haven't ordered yet."
-    assert ready_text("en", [("awaiting_payment", NOW)], 15, NOW) == "You haven't ordered yet."
+
+
+def test_ready_waiting_for_payment():
+    waiting = ("awaiting_payment", NOW)
+    reply = "Your order goes to the kitchen once staff confirm your payment."
+    assert ready_text("en", [waiting], 15, NOW) == reply
+    assert ready_text("en", [("bumped", NOW), ("pending_approval", NOW), waiting], 15, NOW) == reply
+    cooking = ready_text("en", [waiting, ("placed", NOW)], None, NOW)
+    assert cooking == "Your order went to the kitchen 1 min ago."
 
 
 def test_ready_numbers_stay_latin_in_urdu():

@@ -343,6 +343,7 @@ def test_extras_sentences_exist(lang):
     assert "6" in say(lang, "ready_cooking", n="6", m="15")
     assert "15" in say(lang, "ready_cooking", n="6", m="15")
     assert "6" in say(lang, "ready_cooking_plain", n="6")
+    say(lang, "ready_pay")
     say(lang, "ready_waiting")
     say(lang, "ready_done")
     say(lang, "ready_none")

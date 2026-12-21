@@ -24,7 +24,7 @@ def wifi_text(language: str, *, seated: bool, name: str | None, password: str | 
 
 
 def kitchen_median(seconds: list[float]) -> int | None:
-    """Placed-to-done times in seconds -> the usual minutes, to the nearest 5 (at least 5)."""
+    """Seconds from getting an order to done -> the usual minutes, to the nearest 5 (at least 5)."""
     if len(seconds) < MIN_ORDERS:
         return None
     minutes = statistics.median(seconds) / 60
@@ -34,7 +34,9 @@ def kitchen_median(seconds: list[float]) -> int | None:
 def ready_text(
     language: str, orders: list[tuple[str, datetime]], usual: int | None, now: datetime
 ) -> str:
-    """`orders`: (status, placed_at) of the guest's own orders that are not voided."""
+    """`orders`: (status, when the kitchen got it) of the guest's own orders that are not voided.
+
+    The time only counts for `placed` orders: before that the kitchen has not got it yet."""
     cooking = [at for status, at in orders if status == "placed"]
     if cooking:
         n = str(max(1, int((now - min(cooking)).total_seconds() // 60)))
@@ -42,6 +44,8 @@ def ready_text(
             return say(language, "ready_cooking_plain", n=n)
         return say(language, "ready_cooking", n=n, m=str(usual))
     statuses = {status for status, _ in orders}
+    if "awaiting_payment" in statuses:
+        return say(language, "ready_pay")
     if "pending_approval" in statuses:
         return say(language, "ready_waiting")
     if "bumped" in statuses:
