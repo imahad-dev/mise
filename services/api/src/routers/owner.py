@@ -466,6 +466,8 @@ def _settings_response(r: Restaurant) -> SettingsResponse:
         service_charge_rate=r.service_charge_rate.quantize(Decimal("0.0001")),
         service_charge_allowed=j is not None and j.service_charge is not None,
         tax_rule=rule,
+        wifi_name=r.wifi_name,
+        wifi_password=r.wifi_password,
     )
 
 
@@ -510,6 +512,7 @@ async def patch_settings(
     `payment_details` replaces the whole object;
     `pickup_prefix: null` clears the prefix (pickup numbers then print K-…);
     `service_extra_label: null` or "" clears the extra call reason.
+    `wifi_name` / `wifi_password`: null or "" clears.
     """
     restaurant = access.restaurant
     if payload.payment_details is not None:
@@ -535,6 +538,10 @@ async def patch_settings(
         restaurant.payment_details = cleaned
     if "service_extra_label" in payload.model_fields_set:
         restaurant.service_extra_label = payload.service_extra_label
+    if "wifi_name" in payload.model_fields_set:
+        restaurant.wifi_name = payload.wifi_name
+    if "wifi_password" in payload.model_fields_set:
+        restaurant.wifi_password = payload.wifi_password
     rate = payload.service_charge_rate
     if rate is not None:
         j = jurisdiction_of(restaurant.tax_jurisdiction)

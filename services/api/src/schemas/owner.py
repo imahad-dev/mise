@@ -209,11 +209,19 @@ class PatchSettingsRequest(BaseModel):
     service_charge_rate: Decimal | None = Field(
         default=None, ge=0, le=Decimal("0.20"), decimal_places=4
     )
+    # The waiter gives these to seated guests. Omit to keep; null or blank clears.
+    wifi_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)] | None
+    ) = None
+    wifi_password: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+        | None
+    ) = None
 
-    @field_validator("service_extra_label", mode="before")
+    @field_validator("service_extra_label", "wifi_name", "wifi_password", mode="before")
     @classmethod
     def _blank_label_clears(cls, v: Any) -> Any:
-        # null or a blank label clears it (omit the field to keep it).
+        # null or a blank value clears it (omit the field to keep it).
         return None if isinstance(v, str) and not v.strip() else v
 
 
@@ -231,6 +239,8 @@ class SettingsResponse(BaseModel):
     service_charge_rate: Decimal
     service_charge_allowed: bool
     tax_rule: TaxRule | None
+    wifi_name: str | None
+    wifi_password: str | None
 
 
 class StatusOkResponse(BaseModel):
