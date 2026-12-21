@@ -280,6 +280,8 @@ export function settingsBody(form: Record<string, string | undefined>, sample: b
     pickup_prefix: value("pickup_prefix"),
     service_extra_label: value("service_extra_label"),
     sitting_code_required: form.sitting_code_required === "on",
+    wifi_name: value("wifi_name"),
+    wifi_password: value("wifi_password"),
     ...(serviceAllowed ? { service_charge_rate: serviceRateFraction(form.service_charge_rate ?? "") } : {}),
   };
 }

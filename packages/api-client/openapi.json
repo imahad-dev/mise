@@ -2445,7 +2445,7 @@
           "owner"
         ],
         "summary": "Patch Settings",
-        "description": "Update payment details, the extra call reason, the pickup prefix and whether guests are\nasked for a table number.\n\nOmitted (or null) `payment_details` and `sitting_code_required` stay as they are; a given\n`payment_details` replaces the whole object;\n`pickup_prefix: null` clears the prefix (pickup numbers then print K-\u2026);\n`service_extra_label: null` or \"\" clears the extra call reason.",
+        "description": "Update payment details, the extra call reason, the pickup prefix and whether guests are\nasked for a table number.\n\nOmitted (or null) `payment_details` and `sitting_code_required` stay as they are; a given\n`payment_details` replaces the whole object;\n`pickup_prefix: null` clears the prefix (pickup numbers then print K-\u2026);\n`service_extra_label: null` or \"\" clears the extra call reason.\n`wifi_name` / `wifi_password`: null or \"\" clears.",
         "operationId": "patch_settings_api_restaurants__slug__settings_patch",
         "parameters": [
           {
@@ -5569,6 +5569,17 @@
             ],
             "title": "Serves Max"
           },
+          "spice_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spice Level"
+          },
           "allergen_status": {
             "type": "string",
             "title": "Allergen Status"
@@ -7252,6 +7263,17 @@
             ],
             "title": "Serves Max"
           },
+          "spice_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spice Level"
+          },
           "sizes": {
             "items": {
               "$ref": "#/components/schemas/OwnerSize"
@@ -7902,6 +7924,19 @@
             ],
             "title": "Serves Max"
           },
+          "spice_level": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spice Level"
+          },
           "sizes": {
             "anyOf": [
               {
@@ -7985,6 +8020,32 @@
               }
             ],
             "title": "Service Charge Rate"
+          },
+          "wifi_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wifi Name"
+          },
+          "wifi_password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wifi Password"
           }
         },
         "type": "object",
@@ -8435,6 +8496,28 @@
                 "type": "null"
               }
             ]
+          },
+          "wifi_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wifi Name"
+          },
+          "wifi_password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wifi Password"
           }
         },
         "type": "object",
@@ -8445,7 +8528,9 @@
           "sitting_code_required",
           "service_charge_rate",
           "service_charge_allowed",
-          "tax_rule"
+          "tax_rule",
+          "wifi_name",
+          "wifi_password"
         ],
         "title": "SettingsResponse"
       },

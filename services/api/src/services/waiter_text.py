@@ -32,6 +32,19 @@ TEXT: dict[str, dict[str, str]] = {
         "group": "For {n} people: {dishes}.",
         "group_none": "I can't plan for your group from the menu details I have — please ask "
         "a member of staff.",
+        "wifi": "Wi-Fi: {name} · password: {password}",
+        "wifi_open": "Wi-Fi: {name} — no password needed.",
+        "wifi_ask_staff": "Please ask a member of staff for the Wi-Fi.",
+        "wifi_none": "This venue hasn't added its Wi-Fi here — please ask staff.",
+        "ready_cooking": "Your order went to the kitchen {n} min ago; it usually takes "
+        "about {m} min.",
+        "ready_cooking_plain": "Your order went to the kitchen {n} min ago.",
+        "ready_pay": "Your order goes to the kitchen once staff confirm your payment.",
+        "ready_waiting": "Your first order is waiting for staff to approve it.",
+        "ready_done": "Your order is ready.",
+        "ready_none": "You haven't ordered yet.",
+        "sold_out": "{dish} is sold out today.",
+        "sold_out_alts": "From the same section: {dishes}.",
     },
     # draft translation
     "ur": {
@@ -59,6 +72,18 @@ TEXT: dict[str, dict[str, str]] = {
         "group": "{n} افراد کے لیے: {dishes}۔",
         "group_none": "مینو کی معلومات سے میں آپ کے گروپ کے لیے تجویز نہیں دے سکتا — براہِ کرم "
         "عملے سے پوچھیں۔",
+        "wifi": "وائی فائی: {name} · پاس ورڈ: {password}",
+        "wifi_open": "وائی فائی: {name} — پاس ورڈ کی ضرورت نہیں۔",
+        "wifi_ask_staff": "وائی فائی کے لیے براہِ کرم عملے کے کسی رکن سے پوچھیں۔",
+        "wifi_none": "اس جگہ نے یہاں اپنا وائی فائی شامل نہیں کیا — براہِ کرم عملے سے پوچھیں۔",
+        "ready_cooking": "آپ کا آرڈر {n} منٹ پہلے کچن میں گیا؛ عام طور پر تقریباً {m} منٹ لگتے ہیں۔",
+        "ready_cooking_plain": "آپ کا آرڈر {n} منٹ پہلے کچن میں گیا۔",
+        "ready_pay": "عملے کی طرف سے ادائیگی کی تصدیق کے بعد آپ کا آرڈر کچن میں جائے گا۔",
+        "ready_waiting": "آپ کا پہلا آرڈر عملے کی منظوری کا انتظار کر رہا ہے۔",
+        "ready_done": "آپ کا آرڈر تیار ہے۔",
+        "ready_none": "آپ نے ابھی آرڈر نہیں کیا۔",
+        "sold_out": "{dish} آج ختم ہو گیا ہے۔",
+        "sold_out_alts": "اسی حصے سے: {dishes}۔",
     },
     # draft translation
     "ar": {
@@ -82,6 +107,18 @@ TEXT: dict[str, dict[str, str]] = {
         "spice_choice": "{dish}: اختر درجة الحرارة بنفسك — {choices}.",
         "group": "لـ{n} أشخاص: {dishes}.",
         "group_none": "لا أستطيع اقتراح طلب لمجموعتكم من معلومات القائمة — يُرجى سؤال أحد الموظفين.",
+        "wifi": "الواي فاي: {name} · كلمة المرور: {password}",
+        "wifi_open": "الواي فاي: {name} — لا حاجة لكلمة مرور.",
+        "wifi_ask_staff": "يُرجى سؤال أحد الموظفين عن الواي فاي.",
+        "wifi_none": "لم يُضف هذا المكان الواي فاي هنا — يُرجى سؤال الموظفين.",
+        "ready_cooking": "وصل طلبك إلى المطبخ قبل {n} دقيقة؛ يستغرق عادةً حوالي {m} دقيقة.",
+        "ready_cooking_plain": "وصل طلبك إلى المطبخ قبل {n} دقيقة.",
+        "ready_pay": "يصل طلبك إلى المطبخ بعد أن يؤكد الموظفون الدفع.",
+        "ready_waiting": "طلبك الأول بانتظار موافقة الموظفين.",
+        "ready_done": "طلبك جاهز.",
+        "ready_none": "لم تطلب بعد.",
+        "sold_out": "{dish} نفد اليوم.",
+        "sold_out_alts": "من القسم نفسه: {dishes}.",
     },
 }
 
@@ -321,6 +358,57 @@ def party_size(text: str) -> int | None:
 
 def is_best_question(text: str) -> bool:
     return bool(_BEST_EN.search(text)) or any(w in text for w in _BEST_WORDS)
+
+
+_WIFI_EN = re.compile(r"\b(wi[- ]?fi|internet|password)\b", re.IGNORECASE)
+_WIFI_WORDS = (
+    "وائی فائی",
+    "انٹرنیٹ",
+    "پاس ورڈ",
+    "واي فاي",
+    "الإنترنت",
+    "كلمة المرور",
+)
+
+
+def is_wifi_question(text: str) -> bool:
+    return bool(_WIFI_EN.search(text)) or any(w in text for w in _WIFI_WORDS)
+
+
+# "When": a time word alone may be a menu question, so it also needs a cue below. "Ready to" is
+# about ordering or eating, not about the guest's order.
+_READY_EN = re.compile(r"\b(how long|when will|ready(?!\s+to\b))\b", re.IGNORECASE)
+_READY_PHRASES = ("کتنی دیر", "كم من الوقت")
+# Short words match whole words only: "کب" sits inside "کباب" (kebab).
+_READY_TOKENS = {"کب", "تیار", "متى", "جاهز", "جاهزا"}
+# "What": the guest's own order, then the food or the wait ("لگے" / "ستغرق": "it will take").
+_OWN_ORDER = re.compile(
+    r"\b(my|our|order|آرڈر|میرا|میری|میرے|ہمارا|ہماری|ہمارے|(ال|لل|ل)?طلب(ي|نا)?)\b",
+    re.IGNORECASE,
+)
+_FOOD_OR_WAIT = re.compile(
+    r"\b(food|meal|it|wait|کھانا|کھانے|لگے|(ال|لل|ل)?(طعام|[أا]كل)(ي|نا)?|س?[يت]ستغرق)\b",
+    re.IGNORECASE,
+)
+_OPENING_HOURS = ("کھل", "بند", "فتح", "مفتوح", "غلق")  # a short "when do you open?"
+
+
+def asks_own_order(text: str) -> bool:
+    """The guest means an order of their own ("my biryani"), not a dish on the menu."""
+    return bool(_OWN_ORDER.search(text))
+
+
+def is_ready_question(text: str) -> bool:
+    if not (
+        _READY_EN.search(text)
+        or any(p in text for p in _READY_PHRASES)
+        or _READY_TOKENS & set(re.findall(r"\w+", text))
+    ):
+        return False
+    if asks_own_order(text) or _FOOD_OR_WAIT.search(text):
+        return True
+    # "How long?" on its own can only mean their order.
+    return len(text.split()) <= 3 and not any(w in text for w in _OPENING_HOURS)
 
 
 def say(language: str, key: str, **values: str) -> str:

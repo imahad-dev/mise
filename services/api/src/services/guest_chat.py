@@ -11,30 +11,39 @@ from typing import TYPE_CHECKING
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import select, text
+from sqlalchemy import Text, and_, cast, func, select, text
 from sqlalchemy.orm import selectinload
 
 from src.inference.metrics import record_metrics
 from src.inference.rate_limit import check_guest_chat_limit
+from src.models.audit import AuditLog
+from src.models.bill import Bill
 from src.models.menu import MenuChoiceGroup, MenuItem
+from src.models.order import Order
 from src.models.restaurant import Restaurant
+from src.models.sitting import TableSitting
 from src.schemas.guest import WaiterModelResult
 from src.services.analytics import _SCOPE  # the paid-order scope analytics uses
+from src.services.bills import session_is_current
 from src.services.brief import fmt_money
 from src.services.choices import can_be_ordered
 from src.services.narrative import numbers_grounded
+from src.services.waiter_extras import kitchen_median, ready_text, sold_out_answer, wifi_text
 from src.services.waiter_memory import load_history, remember
 from src.services.waiter_plan import dish_serves, plan_for_group
 from src.services.waiter_text import (
     SPICE_WORDS,
     allergen_list,
     asks_for_list,
+    asks_own_order,
     has_allergen_claim,
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    is_ready_question,
     is_spice_group,
     is_spice_question,
+    is_wifi_question,
     party_size,
     say,
     separator,
@@ -46,9 +55,11 @@ from src.services.waiter_text import (
 if TYPE_CHECKING:
     import uuid
 
+    from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from src.inference.client import InferenceClient
+    from src.models.menu import MenuTranslation
     from src.models.session import GuestSession
 
 logger = logging.getLogger(__name__)
@@ -59,6 +70,13 @@ def serves_text(lo: int | None, hi: int | None) -> str | None:
     if lo is None:
         return None
     return f"{lo}–{hi}" if hi is not None and hi != lo else str(lo)  # noqa: RUF001
+
+
+def _translation(item: MenuItem, language: str, default_language: str) -> MenuTranslation | None:
+    by_lang = {t.language: t for t in item.translations}
+    return (
+        by_lang.get(language) or by_lang.get(default_language) or next(iter(by_lang.values()), None)
+    )
 
 
 def waiter_facts(
@@ -74,12 +92,7 @@ def waiter_facts(
     for item in items:
         if not item.available or not can_be_ordered(item):
             continue
-        by_lang = {t.language: t for t in item.translations}
-        t = (
-            by_lang.get(language)
-            or by_lang.get(default_language)
-            or next(iter(by_lang.values()), None)
-        )
+        t = _translation(item, language, default_language)
         own_serves = serves_text(item.serves_min, item.serves_max)
         # When the guest picks the heat, the dish's fixed level says nothing about their plate.
         spice_group = next(
@@ -151,6 +164,83 @@ async def most_ordered_ids(
     return [r[0] for r in rows.all()]
 
 
+async def seated_at(db: AsyncSession, session: GuestSession) -> uuid.UUID | None:
+    """The open sitting whose party this guest belongs to, by the rules create_order uses.
+
+    None at a table staff have not opened, for a phone from an earlier visit, and, when the
+    table has a code, for one that has not entered it. Counters never have a sitting."""
+    # shortcut: an idle sitting not yet lazily closed still counts; get_open_sitting would
+    # close it, and the waiter must not change table state.
+    sitting = await db.scalar(
+        select(TableSitting).where(
+            TableSitting.table_id == session.table_id, TableSitting.closed_at.is_(None)
+        )
+    )
+    if sitting is None or session.sitting_id not in (None, sitting.id):
+        return None
+    if sitting.code_required and session.sitting_id != sitting.id:
+        return None
+    return sitting.id if await session_is_current(db, session) else None
+
+
+KITCHEN_WINDOW = timedelta(days=14)
+OWN_WINDOW = timedelta(days=1)
+
+
+def _kitchen_orders(restaurant_id: uuid.UUID, since: datetime) -> Select:
+    """(status, when the kitchen got it, bumped_at) of the venue's orders placed since `since`.
+
+    A counter order reaches the kitchen when its bill is settled, a visit's first order when
+    staff approve it, any other order when it is placed."""
+    order_id = AuditLog.payload["order_id"].astext
+    approved = (
+        select(order_id.label("order_id"), func.min(AuditLog.created_at).label("at"))
+        .where(
+            AuditLog.restaurant_id == restaurant_id,
+            AuditLog.event_type == "order_approved",
+            AuditLog.created_at >= since,  # an approval follows its order
+        )
+        .group_by(order_id)
+        .subquery()
+    )
+    return (
+        select(
+            Order.status,
+            func.coalesce(Bill.settled_at, approved.c.at, Order.placed_at),
+            Order.bumped_at,
+        )
+        .outerjoin(Bill, and_(Bill.id == Order.bill_id, Bill.pickup_no.is_not(None)))
+        .outerjoin(approved, approved.c.order_id == cast(Order.id, Text))
+        .where(Order.restaurant_id == restaurant_id, Order.placed_at >= since)
+    )
+
+
+async def kitchen_minutes(db: AsyncSession, restaurant_id: uuid.UUID, now: datetime) -> int | None:
+    rows = await db.execute(
+        _kitchen_orders(restaurant_id, now - KITCHEN_WINDOW).where(
+            Order.status == "bumped",
+            Order.source != "simulated",  # the simulator's kitchen time is made up
+        )
+    )
+    seconds = [(bumped - got).total_seconds() for _, got, bumped in rows]
+    return kitchen_median([s for s in seconds if s >= 0])
+
+
+async def own_orders(
+    db: AsyncSession, session: GuestSession, now: datetime
+) -> list[tuple[str, datetime]]:
+    """The whole party's orders for a seated guest: each scan of the QR is a new session, so the
+    order may be on another phone. Anyone else sees only what this phone ordered."""
+    sitting_id = await seated_at(db, session)
+    mine = Order.sitting_id == sitting_id if sitting_id else Order.guest_session_id == session.id
+    rows = await db.execute(
+        _kitchen_orders(session.restaurant_id, now - OWN_WINDOW).where(
+            mine, Order.voided_at.is_(None)
+        )
+    )
+    return [(status, got) for status, got, _ in rows]
+
+
 LANGUAGE_NAMES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}
 
 
@@ -160,6 +250,7 @@ class WaiterAnswer:
     dishes: list[dict]  # [{"id", "name", "price", "serves", "signature"}]
     source: str  # "model" | "code"
     safety: bool = False
+    private: bool = False  # may hold the Wi-Fi password: kept without words, never sent on
 
 
 def _system_prompt(venue: str, language: str, facts: list[dict], group: dict | None) -> str:
@@ -304,6 +395,17 @@ def _named_dish(message: str, facts: list[dict]) -> dict | None:
     return max(found, key=lambda f: len(f["name"]), default=None)
 
 
+def _sold_out_dish(message: str, sold_out: list[dict], facts: list[dict]) -> dict | None:
+    """The sold-out dish the guest names, unless they also name an available one."""
+    # Over both lists, so an available "Garlic Naan" wins over a sold-out "Naan".
+    gone = _named_dish(message, facts + sold_out)
+    if gone not in sold_out:
+        return None
+    # Without its name, so a sold-out "Garlic Naan" does not count as naming "Naan".
+    rest = message.casefold().replace(gone["name"].casefold(), " ")
+    return gone if _named_dish(rest, facts) is None else None
+
+
 def safety_answer(
     message: str,
     facts: list[dict],
@@ -341,14 +443,16 @@ async def handle_guest_chat(
     result = await _answer(
         inference=inference, db=db, session=session, message=message, history=history
     )
-    # Allergy exchanges keep only their dish ids: the guest's words stay out of memory.
+    # Allergy and Wi-Fi exchanges keep only their dish ids: their words stay out of memory.
+    blank = result.safety or result.private
     await remember(
         str(session.id),
         {
-            "q": "" if result.safety else message,
-            "a": "" if result.safety else result.reply,
+            "q": "" if blank else message,
+            "a": "" if blank else result.reply,
             "ids": [d["id"] for d in result.dishes],
             "safety": result.safety,
+            "private": result.private,
         },
     )
     return result
@@ -386,6 +490,13 @@ async def _answer(
         most_ordered=set(await most_ordered_ids(db, restaurant.id, datetime.now(UTC))),
     )
     cards = {f["id"]: _card(f) for f in facts}
+    # Never in the facts: only their names are matched, for "do you have the ...?".
+    sold_out = [
+        {"id": str(i.id), "name": t.name, "category": i.category}
+        for i in items
+        if not (i.available and can_be_ordered(i))
+        and (t := _translation(i, language, restaurant.default_language))
+    ]
 
     last_ids = next((h["ids"] for h in reversed(history) if h["ids"]), [])
     # "Does the karahi serve 2 people?" is about that dish, not a group.
@@ -412,9 +523,32 @@ async def _answer(
             "code",
         )
 
+    gone = _sold_out_dish(message, sold_out, facts)
     # Allergy questions never reach the model.
     if is_allergy_question(message):
-        return answer(*safety_answer(message, facts, [], language, last_ids), "code", True)
+        # A sold-out dish is not in the facts: with none to pick from, neither the dish discussed
+        # before nor one with a shorter name ("Naan" in "Garlic Naan") can answer for it.
+        known = facts if gone is None else []
+        return answer(*safety_answer(message, known, [], language, last_ids), "code", True)
+    # Nor do Wi-Fi, ready-time and sold-out questions: code fills in the values.
+    if is_wifi_question(message):
+        reply = wifi_text(
+            language,
+            seated=await seated_at(db, session) is not None,
+            name=restaurant.wifi_name,
+            password=restaurant.wifi_password,
+        )
+        return WaiterAnswer(reply, [], "code", private=True)
+    # "How long does the karahi take?" is about the dish; "is my karahi ready?" about their order.
+    if is_ready_question(message) and (
+        asks_own_order(message) or _named_dish(message, facts + sold_out) is None
+    ):
+        now = datetime.now(UTC)
+        orders = await own_orders(db, session, now)
+        usual = await kitchen_minutes(db, restaurant.id, now)
+        return answer(ready_text(language, orders, usual, now), [], "code")
+    if gone is not None:
+        return answer(*sold_out_answer(language, gone, facts), "code")
     if party is not None and not plan:  # nothing to plan from: the model would guess quantities
         return fallback()
     # Spice levels are data: the model never states one.
@@ -438,7 +572,7 @@ async def _answer(
                 *(
                     m
                     for h in history
-                    if not h["safety"]
+                    if not h["safety"] and not h.get("private")  # older entries lack the key
                     for m in (
                         {"role": "user", "content": h["q"]},
                         {"role": "assistant", "content": h["a"]},

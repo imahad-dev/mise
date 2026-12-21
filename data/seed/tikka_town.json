@@ -14,7 +14,8 @@
       "en"
     ],
     "default_language": "en",
-    "active": true
+    "active": true,
+    "wifi": {"name": "TikkaTown-Guests", "password": "tikka-guest-7"}
   },
   "tables": [
     {

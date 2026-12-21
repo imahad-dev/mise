@@ -22,7 +22,8 @@
       "ur"
     ],
     "default_language": "en",
-    "active": true
+    "active": true,
+    "wifi": {"name": "Kehwa-Guest", "password": "crumb-and-chai"}
   },
   "tables": [
     {

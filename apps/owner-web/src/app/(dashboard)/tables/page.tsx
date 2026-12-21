@@ -24,6 +24,9 @@ interface VenueSettingsBody {
   service_extra_label: string | null;
   pickup_prefix: string | null;
   sitting_code_required: boolean;
+  /** Given by the waiter to guests at an open table. */
+  wifi_name: string | null;
+  wifi_password: string | null;
   /** A fraction, "0.1250"; editable only when service_charge_allowed. */
   service_charge_rate: string;
   service_charge_allowed: boolean;
@@ -56,6 +59,8 @@ function VenueSettings({ slug }: { slug: string }) {
       ...Object.fromEntries(PAYMENT_FIELDS.map((f) => [f.key, body.payment_details[f.key] ?? ""])),
       pickup_prefix: body.pickup_prefix ?? "",
       service_extra_label: body.service_extra_label ?? "",
+      wifi_name: body.wifi_name ?? "",
+      wifi_password: body.wifi_password ?? "",
       sitting_code_required: body.sitting_code_required ? "on" : "",
       service_charge_rate: String(ratePercent(body.service_charge_rate)),
     });
@@ -141,14 +146,14 @@ function VenueSettings({ slug }: { slug: string }) {
       )}
     </label>
   );
-  const known = new Set<string>([...PAYMENT_FIELDS.map((f) => f.key), "pickup_prefix", "service_extra_label", ...(loaded.service_charge_allowed ? ["service_charge_rate"] : [])]);
+  const known = new Set<string>([...PAYMENT_FIELDS.map((f) => f.key), "pickup_prefix", "service_extra_label", "wifi_name", "wifi_password", ...(loaded.service_charge_allowed ? ["service_charge_rate"] : [])]);
   const taxLine = taxRuleText(loaded.tax_rule);
   const other = Object.entries(errors).filter(([k]) => !known.has(k));
 
   return (
     <Card className="space-y-4 print:hidden">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold text-ink">Payments and counter</h2>
+        <h2 className="text-lg font-semibold text-ink">Payments, counter and Wi-Fi</h2>
         {loaded.payment_details.sample && <Badge>Sample — demo only</Badge>}
       </div>
       {taxLine && <p className="text-sm text-ink">{taxLine}</p>}
@@ -160,6 +165,10 @@ function VenueSettings({ slug }: { slug: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {field("pickup_prefix", "Pickup prefix", "1–3 capital letters, e.g. K for K-042. Empty uses K.", { maxLength: 3 })}
           {field("service_extra_label", "Extra call reason", "Shown on Call waiter, e.g. Extra naan. Empty removes it.", { maxLength: 40 })}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {field("wifi_name", "Wi-Fi name", "The waiter gives it to guests at an open table. Empty removes it.", { maxLength: 64 })}
+          {field("wifi_password", "Wi-Fi password", "Empty for an open network.", { maxLength: 128 })}
         </div>
         <label className="flex items-start gap-2 text-sm text-ink">
           <input

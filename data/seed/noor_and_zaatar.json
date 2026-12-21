@@ -14,7 +14,8 @@
       "ar"
     ],
     "default_language": "en",
-    "active": true
+    "active": true,
+    "wifi": {"name": "Noor-Guest", "password": "zaatar-2026"}
   },
   "tables": [
     {

@@ -22,7 +22,8 @@
       "ur"
     ],
     "default_language": "en",
-    "active": true
+    "active": true,
+    "wifi": {"name": "Angeethi-Guest", "password": "garam-naan-26"}
   },
   "tables": [
     {

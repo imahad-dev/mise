@@ -9,13 +9,17 @@ from src.services.waiter_text import (
     TEXT,
     allergen_list,
     asks_for_list,
+    asks_own_order,
     has_allergen_claim,
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    is_ready_question,
     is_spice_group,
     is_spice_question,
+    is_wifi_question,
     party_size,
+    say,
     serves_phrase,
     spice_word,
     wants_mild,
@@ -276,3 +280,113 @@ def test_spice_groups(label, translations, kind):
 )
 def test_not_spice_groups(label, translations, kind):
     assert not is_spice_group(label, translations, kind)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "what's the wifi?",
+        "what's the wi fi",
+        "Wi-Fi password please",
+        "is there internet",
+        "وائی فائی کا پاس ورڈ",
+        "ما هي كلمة المرور للواي فاي",
+        "واي فاي؟",
+    ],
+)
+def test_wifi_question(text):
+    assert is_wifi_question(text)
+
+
+@pytest.mark.parametrize("text", ["what's your best dish", "is the karahi spicy", "کراہی"])
+def test_not_wifi(text):
+    assert not is_wifi_question(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "how long for my food?",
+        "is it ready yet",
+        "when will it come",
+        "how long is the wait",
+        "how long?",
+        "is my order ready?",
+        "is it ready?",
+        "is my biryani ready?",
+        "when will our food be here?",
+        "کھانا کب آئے گا",
+        "کتنی دیر لگے گی",
+        "متى يكون جاهز",
+        "كم من الوقت",
+        "کب تک؟",
+        "کیا میرا آرڈر تیار ہے؟",
+        "ہمارا کھانا کب تک آ جائے گا؟",
+        "هل طلبي جاهز؟",
+        "متى سيصل طلبنا إلى الطاولة؟",
+        "كم من الوقت يستغرق الطعام؟",
+        "كم من الوقت سيستغرق ذلك؟",
+    ],
+)
+def test_ready_question(text):
+    assert is_ready_question(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "can I add to my order?",
+        "call the waiter",
+        "سیخ کباب کیسا ہے",
+        "کباب",
+        "best dish",
+        "hot drinks",
+        "is the biryani ready to eat?",
+        "what is quick, I can't wait long?",
+        "how long does the chicken karahi take to cook?",
+        "I'm ready to order",
+        "are you ready to order?",
+        "how long are you open?",
+        "when do you open?",
+        "آپ کب کھلتے ہیں؟",
+        "کب کھلتے ہیں؟",
+        "متى تفتحون؟",
+        "متى يفتح المطعم؟",
+        "یہ کیسے تیار ہوتا ہے؟",
+        "چکن کڑاہی کتنی دیر میں پکتی ہے؟",
+        "كيف يكون البرياني جاهز بسرعة؟",
+    ],
+)
+def test_not_ready(text):
+    assert not is_ready_question(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["is my biryani ready?", "our order", "میرا آرڈر", "هل طلبي جاهز؟", "أين الطلب"]
+)
+def test_own_order(text):
+    assert asks_own_order(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["how long does it take?", "food in no time", "border", "کھانا کب آئے گا", "متى الطعام"]
+)
+def test_not_own_order(text):
+    assert not asks_own_order(text)
+
+
+@pytest.mark.parametrize("lang", ["en", "ur", "ar"])
+def test_extras_sentences_exist(lang):
+    assert "Net" in say(lang, "wifi", name="Net", password="pw")
+    assert "Net" in say(lang, "wifi_open", name="Net")
+    say(lang, "wifi_ask_staff")
+    say(lang, "wifi_none")
+    assert "6" in say(lang, "ready_cooking", n="6", m="15")
+    assert "15" in say(lang, "ready_cooking", n="6", m="15")
+    assert "6" in say(lang, "ready_cooking_plain", n="6")
+    say(lang, "ready_pay")
+    say(lang, "ready_waiting")
+    say(lang, "ready_done")
+    say(lang, "ready_none")
+    assert "Karahi" in say(lang, "sold_out", dish="Karahi")
+    assert "Handi" in say(lang, "sold_out_alts", dishes="Handi")
