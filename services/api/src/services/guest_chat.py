@@ -164,16 +164,22 @@ async def most_ordered_ids(
 
 
 async def is_seated(db: AsyncSession, session: GuestSession) -> bool:
-    """The guest belongs to the party at a table staff have opened and not closed. Counters never
-    have a sitting, so their guests are never seated."""
+    """The guest belongs to the party at a table staff have opened and not closed, by the rules
+    create_order uses: a phone bound to an earlier visit does not, nor, when the table has a
+    code, one that has not entered it. Counters never have a sitting: their guests are never
+    seated."""
     # shortcut: an idle sitting not yet lazily closed still counts; get_open_sitting would
     # close it, and the waiter must not change table state.
-    found = await db.scalar(
-        select(TableSitting.id).where(
+    sitting = await db.scalar(
+        select(TableSitting).where(
             TableSitting.table_id == session.table_id, TableSitting.closed_at.is_(None)
         )
     )
-    return found is not None and await session_is_current(db, session)
+    if sitting is None or session.sitting_id not in (None, sitting.id):
+        return False
+    if sitting.code_required and session.sitting_id != sitting.id:
+        return False
+    return await session_is_current(db, session)
 
 
 KITCHEN_WINDOW = timedelta(days=14)

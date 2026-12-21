@@ -8,6 +8,7 @@ import pytest
 from fastapi import HTTPException
 from scripts.seed import load_seed_data, seed_data
 from sqlalchemy import select
+from tests.helpers import open_table
 
 from src.auth import GUEST_COOKIE_NAME, sign_value
 from src.main import app
@@ -589,6 +590,30 @@ async def test_wifi_refused_to_a_phone_from_the_previous_party(client, db_sessio
     model(FakeModel(error=NO_MODEL))
     out = await _ask(client, "wifi?")
     assert out["reply"] == ASK_STAFF
+
+
+async def test_wifi_at_a_table_with_a_code_needs_the_code_entered(client, db_session, model):
+    r, s, table = await _guest(client, db_session, *ANGEETHI)
+    sitting = await open_table(db_session, table.id, code="4821")
+    model(FakeModel(error=NO_MODEL))
+    assert (await _ask(client, "wifi?"))["reply"] == ASK_STAFF
+    s.sitting_id = sitting.id  # as create_order binds the phone once its code is right
+    await db_session.flush()
+    out = await _ask(client, "wifi?")
+    assert out["reply"] == f"Wi-Fi: {r.wifi_name} · password: {r.wifi_password}"
+
+
+async def test_wifi_refused_to_a_phone_bound_to_an_earlier_visit(client, db_session, model):
+    _, s, table = await _guest(client, db_session, *ANGEETHI)
+    earlier = TableSitting(
+        table_id=table.id, closed_at=datetime.now(UTC), close_reason="staff_closed"
+    )
+    db_session.add(earlier)
+    await db_session.flush()
+    s.sitting_id = earlier.id
+    await _seat(db_session, table)
+    model(FakeModel(error=NO_MODEL))
+    assert (await _ask(client, "wifi?"))["reply"] == ASK_STAFF
 
 
 async def test_private_turns_are_not_sent_to_the_model(client, db_session, model):
