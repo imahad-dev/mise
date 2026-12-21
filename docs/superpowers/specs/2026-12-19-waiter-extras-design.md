@@ -30,18 +30,21 @@ group / spice / model flow. Allergy questions keep first place.
 
 - Migration: `restaurant.wifi_name` and `restaurant.wifi_password`, both nullable `Text`.
 - Seed: each of the four venues gets a made-up network and password.
-- Owner API in `routers/floor.py` (same prefix and `restaurant_access` as the other floor routes,
-  404 to non-members): `GET /wifi` and `PUT /wifi` with body `{name, password}`; both strings or
-  both null (clears it); name ≤ 64 chars, password ≤ 128 chars; each with a `response_model`.
-- Owner app: a small "Wi-Fi" card on the Tables page with the two fields and Save. English only.
+- Owner API: the existing owner-only `PATCH /api/restaurants/{slug}/settings` gains `wifi_name`
+  (1–64 chars) and `wifi_password` (1–128 chars); omitted keeps, null or blank clears.
+  `GET /settings` returns both. Staff cannot read them (owner route).
+- Owner app: two fields, "Wi-Fi name" and "Wi-Fi password", in the Tables page's existing
+  settings form (renamed "Payments, counter and Wi-Fi"). English only.
 
 ## Wi-Fi
 
-- A guest is **seated** when `session.sitting_id` points to a sitting that is still open (table or
-  counter — staff opened it either way).
-- Seated and set: "Wi-Fi: {name} · password: {password}".
+- A guest is **seated** when their session has a table and that table has an open sitting
+  (`closed_at IS NULL`) — tables and counters alike; staff opened it either way.
+- Seated, name and password set: "Wi-Fi: {name} · password: {password}".
+- Seated, name set, no password: "Wi-Fi: {name} — no password needed."
 - Not seated: "Please ask a member of staff for the Wi-Fi."
-- Seated but the venue has none: "This venue hasn't added its Wi-Fi here — please ask staff."
+- Seated but the venue has no Wi-Fi name: "This venue hasn't added its Wi-Fi here — please ask
+  staff."
 - Chat memory stores Wi-Fi turns with `q` and `a` blanked (like allergy turns), so the password
   never enters the history later sent to the model. Memory entries gain a `private` flag; `safety`
   is unchanged.
