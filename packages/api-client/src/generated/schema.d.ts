@@ -949,6 +949,7 @@ export interface paths {
          *     `payment_details` replaces the whole object;
          *     `pickup_prefix: null` clears the prefix (pickup numbers then print K-…);
          *     `service_extra_label: null` or "" clears the extra call reason.
+         *     `wifi_name` / `wifi_password`: null or "" clears.
          */
         patch: operations["patch_settings_api_restaurants__slug__settings_patch"];
         trace?: never;
@@ -1931,6 +1932,8 @@ export interface components {
             serves_min?: number | null;
             /** Serves Max */
             serves_max?: number | null;
+            /** Spice Level */
+            spice_level?: number | null;
             /** Allergen Status */
             allergen_status: string;
             /** Matched Allergens */
@@ -2592,6 +2595,8 @@ export interface components {
             serves_min?: number | null;
             /** Serves Max */
             serves_max?: number | null;
+            /** Spice Level */
+            spice_level?: number | null;
             /**
              * Sizes
              * @default []
@@ -2745,6 +2750,8 @@ export interface components {
             serves_min?: number | null;
             /** Serves Max */
             serves_max?: number | null;
+            /** Spice Level */
+            spice_level?: number | null;
             /** Sizes */
             sizes?: components["schemas"]["SizeServes"][] | null;
         };
@@ -2762,6 +2769,10 @@ export interface components {
             sitting_code_required?: boolean | null;
             /** Service Charge Rate */
             service_charge_rate?: number | string | null;
+            /** Wifi Name */
+            wifi_name?: string | null;
+            /** Wifi Password */
+            wifi_password?: string | null;
         };
         /** PayForwardTotals */
         PayForwardTotals: {
@@ -2930,6 +2941,10 @@ export interface components {
             /** Service Charge Allowed */
             service_charge_allowed: boolean;
             tax_rule: components["schemas"]["TaxRule"] | null;
+            /** Wifi Name */
+            wifi_name: string | null;
+            /** Wifi Password */
+            wifi_password: string | null;
         };
         /** SettleBillRequest */
         SettleBillRequest: {
