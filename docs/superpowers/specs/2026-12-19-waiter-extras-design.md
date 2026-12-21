@@ -55,9 +55,9 @@ group / spice / model flow. Allergy questions keep first place.
   bumped orders placed in the last 14 days, rounded to the nearest 5 minutes (minimum 5). Fewer
   than 10 such orders → `None`.
 - The guest's own orders (`orders.guest_session_id = session.id`, not voided):
-  - any `placed` → "Your order went to the kitchen {n} minutes ago; it usually takes about {m}."
+  - any `placed` → "Your order went to the kitchen {n} min ago; it usually takes about {m} min."
     where `n` is from the oldest open `placed` order (whole minutes, minimum 1). If
-    `kitchen_minutes` is `None`: "Your order went to the kitchen {n} minutes ago." only.
+    `kitchen_minutes` is `None`: "Your order went to the kitchen {n} min ago." only.
   - else any `pending_approval` → "Your first order is waiting for staff to approve it."
   - else any `bumped` in this session → "Your order is ready — it's on its way."
   - else → "You haven't ordered yet."

@@ -36,9 +36,9 @@ TEXT: dict[str, dict[str, str]] = {
         "wifi_open": "Wi-Fi: {name} — no password needed.",
         "wifi_ask_staff": "Please ask a member of staff for the Wi-Fi.",
         "wifi_none": "This venue hasn't added its Wi-Fi here — please ask staff.",
-        "ready_cooking": "Your order went to the kitchen {n} minutes ago; it usually takes "
-        "about {m}.",
-        "ready_cooking_plain": "Your order went to the kitchen {n} minutes ago.",
+        "ready_cooking": "Your order went to the kitchen {n} min ago; it usually takes "
+        "about {m} min.",
+        "ready_cooking_plain": "Your order went to the kitchen {n} min ago.",
         "ready_waiting": "Your first order is waiting for staff to approve it.",
         "ready_done": "Your order is ready — it's on its way.",
         "ready_none": "You haven't ordered yet.",
@@ -357,7 +357,7 @@ def is_best_question(text: str) -> bool:
     return bool(_BEST_EN.search(text)) or any(w in text for w in _BEST_WORDS)
 
 
-_WIFI_EN = re.compile(r"\b(wi-?fi|internet|password)\b", re.IGNORECASE)
+_WIFI_EN = re.compile(r"\b(wi[- ]?fi|internet|password)\b", re.IGNORECASE)
 _WIFI_WORDS = (
     "وائی فائی",
     "انٹرنیٹ",

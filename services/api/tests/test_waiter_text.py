@@ -285,6 +285,7 @@ def test_not_spice_groups(label, translations, kind):
     "text",
     [
         "what's the wifi?",
+        "what's the wi fi",
         "Wi-Fi password please",
         "is there internet",
         "وائی فائی کا پاس ورڈ",
