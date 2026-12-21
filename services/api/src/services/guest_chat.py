@@ -522,9 +522,13 @@ async def _answer(
             "code",
         )
 
+    gone = _sold_out_dish(message, sold_out, facts)
     # Allergy questions never reach the model.
     if is_allergy_question(message):
-        return answer(*safety_answer(message, facts, [], language, last_ids), "code", True)
+        # A sold-out dish is not in the facts: with none to pick from, neither the dish discussed
+        # before nor one with a shorter name ("Naan" in "Garlic Naan") can answer for it.
+        known = facts if gone is None else []
+        return answer(*safety_answer(message, known, [], language, last_ids), "code", True)
     # Nor do Wi-Fi, ready-time and sold-out questions: code fills in the values.
     if is_wifi_question(message):
         reply = wifi_text(
@@ -542,7 +546,6 @@ async def _answer(
         orders = await own_orders(db, session, now)
         usual = await kitchen_minutes(db, restaurant.id, now)
         return answer(ready_text(language, orders, usual, now), [], "code")
-    gone = _sold_out_dish(message, sold_out, facts)
     if gone is not None:
         return answer(*sold_out_answer(language, gone, facts), "code")
     if party is not None and not plan:  # nothing to plan from: the model would guess quantities

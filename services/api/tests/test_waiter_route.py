@@ -858,9 +858,18 @@ async def test_how_long_a_dish_takes_is_a_menu_question(client, db_session, mode
     assert len(fake.calls) == 1
 
 
-async def test_allergy_question_about_a_sold_out_dish_stays_safe(client, db_session, model):
+PLAIN_ALLERGY = "I can't confirm a dish is safe for an allergy. Please check with staff."
+
+
+@pytest.mark.parametrize("gone", ["Chicken Karahi", "Garlic Naan"])  # "Naan" stays available
+async def test_allergy_question_about_a_sold_out_dish_stays_safe(client, db_session, model, gone):
     r, *_ = await _guest(client, db_session, *ANGEETHI)
-    await _sell_out(db_session, r, "Chicken Karahi")
+    await _sell_out(db_session, r, gone)
     model(FakeModel(error=NO_MODEL))
-    out = await _ask(client, "is chicken karahi nut free?")
-    assert out["reply"].startswith("I can't confirm a dish is safe for an allergy.")
+    earlier = await _ask(client, "does the mutton karahi have nuts?")
+    assert [d["name"] for d in earlier["dishes"]] == ["Mutton Karahi"]
+    # A follow-up that names no dish is still about that one.
+    assert await _ask(client, "does it have nuts?") == earlier
+    # Another dish's allergens must not answer for the sold-out one.
+    out = await _ask(client, f"is {gone.lower()} nut free?")
+    assert (out["reply"], out["dishes"]) == (PLAIN_ALLERGY, [])
