@@ -49,6 +49,9 @@ class Restaurant(Base):
     service_charge_rate: Mapped[Decimal] = mapped_column(
         Numeric(4, 4), nullable=False, server_default=text("0")
     )
+    # Given by the waiter only to guests at an open table; never sent to a model.
+    wifi_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    wifi_password: Mapped[str | None] = mapped_column(Text, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     languages: Mapped[list[str]] = mapped_column(
         ARRAY(Text),
