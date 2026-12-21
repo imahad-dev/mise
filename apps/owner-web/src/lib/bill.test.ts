@@ -194,11 +194,13 @@ describe("counter helpers", () => {
     expect(collectedUndoLeft({ ...collected, collected_at: null }, at)).toBe(0);
   });
   it("always sends every settings field; empty clears", () => {
-    expect(settingsBody({ jazzcash: " 03001234567 ", account_title: "Kehwa", pickup_prefix: "", service_extra_label: "  " }, false)).toEqual({
+    expect(settingsBody({ jazzcash: " 03001234567 ", account_title: "Kehwa", pickup_prefix: "", service_extra_label: "  ", wifi_name: " Kehwa-Guest ", wifi_password: "" }, false)).toEqual({
       payment_details: { raast_id: null, jazzcash: "03001234567", easypaisa: null, iban: null, account_title: "Kehwa", sample: false },
       pickup_prefix: null,
       service_extra_label: null,
       sitting_code_required: false,
+      wifi_name: "Kehwa-Guest",
+      wifi_password: null,
     });
     expect(settingsBody({ pickup_prefix: "P", service_extra_label: "Extra naan" }, true)).toMatchObject({
       payment_details: { sample: true },
