@@ -1,7 +1,7 @@
 """The waiter's memory of a visit: the last few exchanges, kept in Redis for 2 hours.
 
-Allergy exchanges are stored without their words (only the dish ids, to resolve "it"), and the
-caller never sends them to the model.
+Allergy and Wi-Fi exchanges are stored without their words (only the dish ids, to resolve "it"),
+and the caller never sends them to the model.
 """
 
 from __future__ import annotations

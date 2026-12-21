@@ -11,10 +11,14 @@ from sqlalchemy import select
 
 from src.auth import GUEST_COOKIE_NAME, sign_value
 from src.main import app
+from src.models.audit import AuditLog
+from src.models.bill import Bill
 from src.models.dining_table import DiningTable
 from src.models.menu import MenuItem, MenuTranslation
+from src.models.order import Order
 from src.models.restaurant import Restaurant
 from src.models.session import GuestSession
+from src.models.sitting import TableSitting
 from src.services import guest_chat
 
 TIKKA = ("data/seed/tikka_town.json", "tikka-town")
@@ -75,11 +79,14 @@ def model():
 async def _guest(client, db_session, seed, slug, language="en", avoid=()):
     await seed_data(load_seed_data(seed), db_session, rotate_qr=False)
     r = (await db_session.execute(select(Restaurant).where(Restaurant.slug == slug))).scalar_one()
+    # An ordinary table: a counter never has a sitting.
     table = (
-        (await db_session.execute(select(DiningTable).where(DiningTable.restaurant_id == r.id)))
-        .scalars()
-        .first()
-    )
+        await db_session.scalars(
+            select(DiningTable)
+            .where(DiningTable.restaurant_id == r.id, DiningTable.kind == "table")
+            .order_by(DiningTable.label)
+        )
+    ).first()
     s = GuestSession(
         restaurant_id=r.id,
         table_id=table.id,
@@ -415,6 +422,7 @@ async def test_earlier_turns_reach_the_model_but_never_allergy_turns(
         "a": "",
         "ids": [first["dishes"][0]["id"]],
         "safety": True,
+        "private": False,
     }
     assert len(fake.calls) == 2  # the allergy question itself never reached the model
     sent = fake.calls[-1]
@@ -514,3 +522,234 @@ async def test_spice_question_without_a_dish_still_reaches_the_model(client, db_
     fake = model(FakeModel(HOT))
     await _ask(client, "how spicy is your food?")
     assert len(fake.calls) == 1
+
+
+NO_MODEL = AssertionError("model must not be called")
+ASK_STAFF = "Please ask a member of staff for the Wi-Fi."
+
+
+async def _seat(db_session, table):
+    db_session.add(TableSitting(table_id=table.id))
+    await db_session.flush()
+
+
+def _order(r, s, status, placed, bumped=None, bill=None):
+    return Order(
+        id=uuid.uuid4(),
+        guest_session_id=s.id,
+        restaurant_id=r.id,
+        status=status,
+        total=0,
+        idempotency_key=uuid.uuid4().hex,
+        payload_hash="x",
+        placed_at=placed,
+        bumped_at=bumped,
+        bill_id=bill.id if bill else None,
+    )
+
+
+def _approved(r, order, at):
+    return AuditLog(
+        restaurant_id=r.id,
+        event_type="order_approved",
+        actor="test",
+        payload={"order_id": str(order.id)},
+        created_at=at,
+    )
+
+
+async def test_wifi_for_a_seated_guest_never_reaches_the_model(
+    client, db_session, model, quiet, caplog
+):
+    caplog.set_level("DEBUG", logger="src")
+    r, s, table = await _guest(client, db_session, *ANGEETHI)
+    await _seat(db_session, table)
+    fake = model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "what's the wifi password?")
+    assert out["reply"] == f"Wi-Fi: {r.wifi_name} · password: {r.wifi_password}"
+    assert out["source"] == "code"
+    assert fake.calls == []
+    # The password is not kept where a later model call could read it, nor logged.
+    kept = quiet[str(s.id)][-1]
+    assert kept["private"] is True and kept["q"] == "" and kept["a"] == ""
+    assert r.wifi_password not in caplog.text
+
+
+async def test_wifi_refused_when_the_table_is_not_open(client, db_session, model):
+    await _guest(client, db_session, *ANGEETHI)
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "wifi?")
+    assert out["reply"] == ASK_STAFF
+
+
+async def test_wifi_refused_to_a_phone_from_the_previous_party(client, db_session, model):
+    _, _, table = await _guest(client, db_session, *ANGEETHI)
+    table.reset_at = datetime.now(UTC) + timedelta(seconds=1)  # after this phone scanned
+    await _seat(db_session, table)  # the next party's sitting
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "wifi?")
+    assert out["reply"] == ASK_STAFF
+
+
+async def test_private_turns_are_not_sent_to_the_model(client, db_session, model):
+    r, _, table = await _guest(client, db_session, *ANGEETHI)
+    await _seat(db_session, table)
+    fake = model(FakeModel({"reply": "Hello!", "dish_ids": [], "topic": "other"}))
+    await _ask(client, "wifi?")
+    await _ask(client, "hello")
+    sent = fake.calls[-1]
+    assert [m["role"] for m in sent] == ["system", "user"]  # no blank turn either
+    assert r.wifi_password not in " ".join(m["content"] for m in sent)
+
+
+async def test_ready_time_from_kitchen_history(client, db_session, model):
+    r, s, _ = await _guest(client, db_session, *ANGEETHI)
+    now = datetime.now(UTC)
+    for i in range(10):  # history: 15 minutes placed-to-done
+        old = now - timedelta(days=2, minutes=i)
+        db_session.add(_order(r, s, "bumped", old, old + timedelta(minutes=15)))
+    db_session.add(_order(r, s, "placed", now - timedelta(minutes=6, seconds=5)))
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "how long for my food?")
+    assert out["reply"] == (
+        "Your order went to the kitchen 6 min ago; it usually takes about 15 min."
+    )
+
+
+async def test_ready_time_counts_from_staff_approval(client, db_session, model):
+    r, s, _ = await _guest(client, db_session, *ANGEETHI)
+    now = datetime.now(UTC)
+    for i in range(10):  # waited 20 minutes for staff, then 10 in the kitchen
+        old = now - timedelta(days=2, minutes=i)
+        done = _order(r, s, "bumped", old, old + timedelta(minutes=30))
+        db_session.add_all([done, _approved(r, done, old + timedelta(minutes=20))])
+    first = _order(r, s, "placed", now - timedelta(minutes=20))
+    db_session.add_all([first, _approved(r, first, now - timedelta(minutes=6, seconds=5))])
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "how long for my food?")
+    assert out["reply"] == (
+        "Your order went to the kitchen 6 min ago; it usually takes about 10 min."
+    )
+
+
+@pytest.mark.parametrize(("pickup_no", "minutes"), [(1, 6), (None, 20)])
+async def test_ready_time_counts_from_payment_only_for_a_counter_order(
+    client, db_session, model, pickup_no, minutes
+):
+    r, s, _ = await _guest(client, db_session, *ANGEETHI)
+    now = datetime.now(UTC)
+    bill = Bill(
+        id=uuid.uuid4(),
+        restaurant_id=r.id,
+        bill_no=1,
+        pickup_no=pickup_no,
+        pickup_day=now.date() if pickup_no else None,
+        status="settled",
+        payment_method="cash",
+        total=0,
+        settled_at=now - timedelta(minutes=6, seconds=5),
+    )
+    db_session.add(bill)
+    await db_session.flush()
+    db_session.add(_order(r, s, "placed", now - timedelta(minutes=20, seconds=5), bill=bill))
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "how long for my food?")
+    assert out["reply"] == f"Your order went to the kitchen {minutes} min ago."
+
+
+async def test_ready_ignores_voided_and_other_guests_orders(client, db_session, model):
+    r, s, table = await _guest(client, db_session, *ANGEETHI)
+    now = datetime.now(UTC)
+    other = GuestSession(
+        restaurant_id=r.id, table_id=table.id, language="en", expires_at=now + timedelta(hours=2)
+    )
+    db_session.add(other)
+    await db_session.flush()
+    voided = _order(r, s, "cancelled", now)
+    voided.voided_at = now
+    db_session.add_all([voided, _order(r, other, "placed", now)])
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "is it ready?")
+    assert out["reply"] == "You haven't ordered yet."
+
+
+@pytest.mark.parametrize(
+    ("status", "reply"),
+    [
+        ("pending_approval", "Your first order is waiting for staff to approve it."),
+        ("awaiting_payment", "Your order goes to the kitchen once staff confirm your payment."),
+    ],
+)
+async def test_ready_before_the_kitchen_has_it(client, db_session, model, status, reply):
+    r, s, _ = await _guest(client, db_session, *ANGEETHI)
+    db_session.add(_order(r, s, status, datetime.now(UTC)))
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "is it ready?")
+    assert out["reply"] == reply
+
+
+async def _sell_out(db_session, r, name):
+    item = (
+        await db_session.execute(
+            select(MenuItem)
+            .join(MenuTranslation, MenuTranslation.menu_item_id == MenuItem.id)
+            .where(
+                MenuItem.restaurant_id == r.id,
+                MenuTranslation.language == "en",
+                MenuTranslation.name == name,
+            )
+        )
+    ).scalar_one()
+    item.available = False
+    await db_session.flush()
+
+
+async def test_sold_out_dish_names_two_from_its_section(client, db_session, model):
+    r, *_ = await _guest(client, db_session, *ANGEETHI)
+    await _sell_out(db_session, r, "Chicken Karahi")
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "do you have chicken karahi?")
+    assert out["reply"] == (
+        "Chicken Karahi is sold out today. From the same section: Mutton Karahi, "
+        "Chicken White Karahi."
+    )
+    assert [d["name"] for d in out["dishes"]] == ["Mutton Karahi", "Chicken White Karahi"]
+
+
+async def test_sold_out_dish_whose_name_contains_an_available_one(client, db_session, model):
+    r, *_ = await _guest(client, db_session, *ANGEETHI)
+    await _sell_out(db_session, r, "Garlic Naan")
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "do you have GARLIC naan?")
+    assert out["reply"].startswith("Garlic Naan is sold out today.")
+
+
+@pytest.mark.parametrize(
+    ("gone", "question"),
+    [
+        ("Naan", "do you have garlic naan?"),  # the available, longer name is the one asked for
+        ("Chicken Karahi", "chicken karahi or mutton karahi?"),
+        ("Garlic Naan", "garlic naan or plain naan?"),
+    ],
+)
+async def test_naming_an_available_dish_goes_on_to_the_model(
+    client, db_session, model, gone, question
+):
+    r, *_ = await _guest(client, db_session, *ANGEETHI)
+    await _sell_out(db_session, r, gone)
+    fake = model(FakeModel({"reply": "Yes, we do.", "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, question)
+    assert (out["reply"], len(fake.calls)) == ("Yes, we do.", 1)
+
+
+async def test_allergy_question_about_a_sold_out_dish_stays_safe(client, db_session, model):
+    r, *_ = await _guest(client, db_session, *ANGEETHI)
+    await _sell_out(db_session, r, "Chicken Karahi")
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "is chicken karahi nut free?")
+    assert out["reply"].startswith("I can't confirm a dish is safe for an allergy.")
