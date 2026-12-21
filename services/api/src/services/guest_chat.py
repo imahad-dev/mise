@@ -163,11 +163,11 @@ async def most_ordered_ids(
     return [r[0] for r in rows.all()]
 
 
-async def is_seated(db: AsyncSession, session: GuestSession) -> bool:
-    """The guest belongs to the party at a table staff have opened and not closed, by the rules
-    create_order uses: a phone bound to an earlier visit does not, nor, when the table has a
-    code, one that has not entered it. Counters never have a sitting: their guests are never
-    seated."""
+async def seated_at(db: AsyncSession, session: GuestSession) -> uuid.UUID | None:
+    """The open sitting whose party this guest belongs to, by the rules create_order uses.
+
+    None at a table staff have not opened, for a phone from an earlier visit, and, when the
+    table has a code, for one that has not entered it. Counters never have a sitting."""
     # shortcut: an idle sitting not yet lazily closed still counts; get_open_sitting would
     # close it, and the waiter must not change table state.
     sitting = await db.scalar(
@@ -176,10 +176,10 @@ async def is_seated(db: AsyncSession, session: GuestSession) -> bool:
         )
     )
     if sitting is None or session.sitting_id not in (None, sitting.id):
-        return False
+        return None
     if sitting.code_required and session.sitting_id != sitting.id:
-        return False
-    return await session_is_current(db, session)
+        return None
+    return sitting.id if await session_is_current(db, session) else None
 
 
 KITCHEN_WINDOW = timedelta(days=14)
@@ -225,9 +225,13 @@ async def kitchen_minutes(db: AsyncSession, restaurant_id: uuid.UUID, now: datet
 async def own_orders(
     db: AsyncSession, session: GuestSession, now: datetime
 ) -> list[tuple[str, datetime]]:
+    """The whole party's orders for a seated guest: each scan of the QR is a new session, so the
+    order may be on another phone. Anyone else sees only what this phone ordered."""
+    sitting_id = await seated_at(db, session)
+    mine = Order.sitting_id == sitting_id if sitting_id else Order.guest_session_id == session.id
     rows = await db.execute(
         _kitchen_orders(session.restaurant_id, now - OWN_WINDOW).where(
-            Order.guest_session_id == session.id, Order.voided_at.is_(None)
+            mine, Order.voided_at.is_(None)
         )
     )
     return [(status, got) for status, got, _ in rows]
@@ -521,7 +525,7 @@ async def _answer(
     if is_wifi_question(message):
         reply = wifi_text(
             language,
-            seated=await is_seated(db, session),
+            seated=await seated_at(db, session) is not None,
             name=restaurant.wifi_name,
             password=restaurant.wifi_password,
         )

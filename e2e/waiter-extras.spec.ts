@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ANGEETHI, GUEST, OWNER, approveOrder, clearDemoLimits, openTable, openTableMenu, placeOrder, resetVenue, skipWelcome, sql, venueTables } from "./helpers";
+import { ANGEETHI, OWNER, approveOrder, clearDemoLimits, openTable, openTableMenu, placeOrder, resetVenue, sql, venueTables } from "./helpers";
 
 // Code answers these three; the mock model is never asked.
 test.beforeEach(() => clearDemoLimits());
@@ -43,9 +43,8 @@ test("Angeethi House: Wi-Fi at an open table, a sold-out dish, ready time", asyn
   await page.getByRole("button", { name: "Add Naan", exact: true }).click();
   await page.getByRole("button", { name: /View order/ }).click();
   const orderId = await placeOrder(page);
-  // Same guest session: scanning the QR again would start a new one, and the order is its owner's.
-  await page.goto(`${GUEST}/en/menu`);
-  await skipWelcome(page);
+  // Scanning the QR again starts a new guest session; the order is still the party's.
+  await openTableMenu(page, table.qr_token, "en");
   const askAgain = await openWaiter(page);
   await askAgain("how long for my food?");
   await expect(page.getByText("Your first order is waiting for staff to approve it.")).toBeVisible();

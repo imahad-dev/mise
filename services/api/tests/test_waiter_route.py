@@ -534,7 +534,7 @@ async def _seat(db_session, table):
     await db_session.flush()
 
 
-def _order(r, s, status, placed, bumped=None, bill=None):
+def _order(r, s, status, placed, bumped=None, bill=None, sitting=None):
     return Order(
         id=uuid.uuid4(),
         guest_session_id=s.id,
@@ -546,6 +546,7 @@ def _order(r, s, status, placed, bumped=None, bill=None):
         placed_at=placed,
         bumped_at=bumped,
         bill_id=bill.id if bill else None,
+        sitting_id=sitting.id if sitting else None,
     )
 
 
@@ -685,21 +686,76 @@ async def test_ready_time_counts_from_payment_only_for_a_counter_order(
     assert out["reply"] == f"Your order went to the kitchen {minutes} min ago."
 
 
-async def test_ready_ignores_voided_and_other_guests_orders(client, db_session, model):
+async def _phone(db_session, r, table):
+    """Another scan of the same QR: every scan starts a new session."""
+    s = GuestSession(
+        restaurant_id=r.id,
+        table_id=table.id,
+        language="en",
+        expires_at=datetime.now(UTC) + timedelta(hours=2),
+    )
+    db_session.add(s)
+    await db_session.flush()
+    return s
+
+
+async def test_ready_counts_the_partys_orders_only(client, db_session, model):
     r, s, table = await _guest(client, db_session, *ANGEETHI)
     now = datetime.now(UTC)
-    other = GuestSession(
-        restaurant_id=r.id, table_id=table.id, language="en", expires_at=now + timedelta(hours=2)
-    )
-    db_session.add(other)
+    ended = now - timedelta(minutes=5)
+    earlier = TableSitting(table_id=table.id, closed_at=ended, close_reason="settled")
+    elsewhere = DiningTable(restaurant_id=r.id, label="Z9", kind="table", qr_token=uuid.uuid4().hex)
+    db_session.add_all([earlier, elsewhere])
     await db_session.flush()
-    voided = _order(r, s, "cancelled", now)
+    sitting = await open_table(db_session, table.id)
+    next_door = await open_table(db_session, elsewhere.id)
+    friend = await _phone(db_session, r, table)
+    voided = _order(r, s, "cancelled", now, sitting=sitting)
     voided.voided_at = now
-    db_session.add_all([voided, _order(r, other, "placed", now)])
+    db_session.add_all(
+        [
+            voided,
+            _order(r, friend, "placed", now - timedelta(minutes=50), sitting=earlier),
+            _order(
+                r,
+                await _phone(db_session, r, elsewhere),
+                "placed",
+                now - timedelta(minutes=40),
+                sitting=next_door,
+            ),
+        ]
+    )
     await db_session.flush()
     model(FakeModel(error=NO_MODEL))
+    assert (await _ask(client, "is it ready?"))["reply"] == "You haven't ordered yet."
+    # A friend's phone, or this one before it scanned again: the same party's order.
+    placed = now - timedelta(minutes=6, seconds=5)
+    db_session.add(_order(r, friend, "placed", placed, sitting=sitting))
+    await db_session.flush()
     out = await _ask(client, "is it ready?")
-    assert out["reply"] == "You haven't ordered yet."
+    assert out["reply"] == "Your order went to the kitchen 6 min ago."
+
+
+@pytest.mark.parametrize("who", ["counter", "no_code", "stale"])
+async def test_ready_for_a_guest_not_seated_is_their_own_orders(client, db_session, model, who):
+    r, s, table = await _guest(client, db_session, *ANGEETHI)
+    now = datetime.now(UTC)
+    sitting = None
+    if who == "counter":
+        table.kind = "counter"
+    else:
+        sitting = await open_table(db_session, table.id, code="4821" if who == "no_code" else None)
+    if who == "stale":
+        table.reset_at = now + timedelta(seconds=1)  # after this phone scanned
+    other = await _phone(db_session, r, table)
+    db_session.add(_order(r, other, "placed", now - timedelta(minutes=30), sitting=sitting))
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    assert (await _ask(client, "is it ready?"))["reply"] == "You haven't ordered yet."
+    db_session.add(_order(r, s, "placed", now - timedelta(minutes=6, seconds=5)))
+    await db_session.flush()
+    out = await _ask(client, "is it ready?")
+    assert out["reply"] == "Your order went to the kitchen 6 min ago."
 
 
 @pytest.mark.parametrize(
