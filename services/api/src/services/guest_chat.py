@@ -35,6 +35,7 @@ from src.services.waiter_text import (
     SPICE_WORDS,
     allergen_list,
     asks_for_list,
+    asks_own_order,
     has_allergen_claim,
     has_spelled_number,
     is_allergy_question,
@@ -533,7 +534,10 @@ async def _answer(
             password=restaurant.wifi_password,
         )
         return WaiterAnswer(reply, [], "code", private=True)
-    if is_ready_question(message):
+    # "How long does the karahi take?" is about the dish; "is my karahi ready?" about their order.
+    if is_ready_question(message) and (
+        asks_own_order(message) or _named_dish(message, facts + sold_out) is None
+    ):
         now = datetime.now(UTC)
         orders = await own_orders(db, session, now)
         usual = await kitchen_minutes(db, restaurant.id, now)

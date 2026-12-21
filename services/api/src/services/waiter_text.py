@@ -375,17 +375,40 @@ def is_wifi_question(text: str) -> bool:
     return bool(_WIFI_EN.search(text)) or any(w in text for w in _WIFI_WORDS)
 
 
-# "wait" as a whole word, so "waiter" never matches; "my order" alone is no wait question.
-_READY_EN = re.compile(r"\b(how long|ready|when will|wait)\b", re.IGNORECASE)
+# "When": a time word alone may be a menu question, so it also needs a cue below. "Ready to" is
+# about ordering or eating, not about the guest's order.
+_READY_EN = re.compile(r"\b(how long|when will|ready(?!\s+to\b))\b", re.IGNORECASE)
 _READY_PHRASES = ("کتنی دیر", "كم من الوقت")
 # Short words match whole words only: "کب" sits inside "کباب" (kebab).
 _READY_TOKENS = {"کب", "تیار", "متى", "جاهز", "جاهزا"}
+# "What": the guest's own order, then the food or the wait ("لگے" / "ستغرق": "it will take").
+_OWN_ORDER = re.compile(
+    r"\b(my|our|order|آرڈر|میرا|میری|میرے|ہمارا|ہماری|ہمارے|(ال|لل|ل)?طلب(ي|نا)?)\b",
+    re.IGNORECASE,
+)
+_FOOD_OR_WAIT = re.compile(
+    r"\b(food|meal|it|wait|کھانا|کھانے|لگے|(ال|لل|ل)?(طعام|[أا]كل)(ي|نا)?|س?[يت]ستغرق)\b",
+    re.IGNORECASE,
+)
+_OPENING_HOURS = ("کھل", "بند", "فتح", "مفتوح", "غلق")  # a short "when do you open?"
+
+
+def asks_own_order(text: str) -> bool:
+    """The guest means an order of their own ("my biryani"), not a dish on the menu."""
+    return bool(_OWN_ORDER.search(text))
 
 
 def is_ready_question(text: str) -> bool:
-    if _READY_EN.search(text) or any(p in text for p in _READY_PHRASES):
+    if not (
+        _READY_EN.search(text)
+        or any(p in text for p in _READY_PHRASES)
+        or _READY_TOKENS & set(re.findall(r"\w+", text))
+    ):
+        return False
+    if asks_own_order(text) or _FOOD_OR_WAIT.search(text):
         return True
-    return bool(_READY_TOKENS & set(re.findall(r"\w+", text)))
+    # "How long?" on its own can only mean their order.
+    return len(text.split()) <= 3 and not any(w in text for w in _OPENING_HOURS)
 
 
 def say(language: str, key: str, **values: str) -> str:

@@ -9,6 +9,7 @@ from src.services.waiter_text import (
     TEXT,
     allergen_list,
     asks_for_list,
+    asks_own_order,
     has_allergen_claim,
     has_spelled_number,
     is_allergy_question,
@@ -309,10 +310,22 @@ def test_not_wifi(text):
         "is it ready yet",
         "when will it come",
         "how long is the wait",
+        "how long?",
+        "is my order ready?",
+        "is it ready?",
+        "is my biryani ready?",
+        "when will our food be here?",
         "کھانا کب آئے گا",
         "کتنی دیر لگے گی",
         "متى يكون جاهز",
         "كم من الوقت",
+        "کب تک؟",
+        "کیا میرا آرڈر تیار ہے؟",
+        "ہمارا کھانا کب تک آ جائے گا؟",
+        "هل طلبي جاهز؟",
+        "متى سيصل طلبنا إلى الطاولة؟",
+        "كم من الوقت يستغرق الطعام؟",
+        "كم من الوقت سيستغرق ذلك؟",
     ],
 )
 def test_ready_question(text):
@@ -328,10 +341,38 @@ def test_ready_question(text):
         "کباب",
         "best dish",
         "hot drinks",
+        "is the biryani ready to eat?",
+        "what is quick, I can't wait long?",
+        "how long does the chicken karahi take to cook?",
+        "I'm ready to order",
+        "are you ready to order?",
+        "how long are you open?",
+        "when do you open?",
+        "آپ کب کھلتے ہیں؟",
+        "کب کھلتے ہیں؟",
+        "متى تفتحون؟",
+        "متى يفتح المطعم؟",
+        "یہ کیسے تیار ہوتا ہے؟",
+        "چکن کڑاہی کتنی دیر میں پکتی ہے؟",
+        "كيف يكون البرياني جاهز بسرعة؟",
     ],
 )
 def test_not_ready(text):
     assert not is_ready_question(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["is my biryani ready?", "our order", "میرا آرڈر", "هل طلبي جاهز؟", "أين الطلب"]
+)
+def test_own_order(text):
+    assert asks_own_order(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["how long does it take?", "food in no time", "border", "کھانا کب آئے گا", "متى الطعام"]
+)
+def test_not_own_order(text):
+    assert not asks_own_order(text)
 
 
 @pytest.mark.parametrize("lang", ["en", "ur", "ar"])

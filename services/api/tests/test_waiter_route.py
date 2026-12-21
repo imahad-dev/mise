@@ -843,6 +843,21 @@ async def test_naming_an_available_dish_goes_on_to_the_model(
     assert (out["reply"], len(fake.calls)) == ("Yes, we do.", 1)
 
 
+async def test_how_long_a_dish_takes_is_a_menu_question(client, db_session, model):
+    r, *_ = await _guest(client, db_session, *ANGEETHI)
+    fake = model(FakeModel({"reply": "It is cooked fresh.", "dish_ids": [], "topic": "menu"}))
+    out = await _ask(client, "how long does it take to cook the chicken karahi?")
+    assert (out["source"], len(fake.calls)) == ("model", 1)
+    # Sold out, it is still the dish they ask about.
+    await _sell_out(db_session, r, "Chicken Karahi")
+    out = await _ask(client, "how long does it take to cook the chicken karahi?")
+    assert out["reply"].startswith("Chicken Karahi is sold out today.")
+    # With "my" it is their own order, whatever dish they name.
+    out = await _ask(client, "is my chicken karahi ready?")
+    assert out["reply"] == "You haven't ordered yet."
+    assert len(fake.calls) == 1
+
+
 async def test_allergy_question_about_a_sold_out_dish_stays_safe(client, db_session, model):
     r, *_ = await _guest(client, db_session, *ANGEETHI)
     await _sell_out(db_session, r, "Chicken Karahi")
