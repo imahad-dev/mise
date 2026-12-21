@@ -13,9 +13,12 @@ from src.services.waiter_text import (
     has_spelled_number,
     is_allergy_question,
     is_best_question,
+    is_ready_question,
     is_spice_group,
     is_spice_question,
+    is_wifi_question,
     party_size,
+    say,
     serves_phrase,
     spice_word,
     wants_mild,
@@ -276,3 +279,71 @@ def test_spice_groups(label, translations, kind):
 )
 def test_not_spice_groups(label, translations, kind):
     assert not is_spice_group(label, translations, kind)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "what's the wifi?",
+        "Wi-Fi password please",
+        "is there internet",
+        "وائی فائی کا پاس ورڈ",
+        "ما هي كلمة المرور للواي فاي",
+        "واي فاي؟",
+    ],
+)
+def test_wifi_question(text):
+    assert is_wifi_question(text)
+
+
+@pytest.mark.parametrize("text", ["what's your best dish", "is the karahi spicy", "کراہی"])
+def test_not_wifi(text):
+    assert not is_wifi_question(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "how long for my food?",
+        "is it ready yet",
+        "when will it come",
+        "how long is the wait",
+        "کھانا کب آئے گا",
+        "کتنی دیر لگے گی",
+        "متى يكون جاهز",
+        "كم من الوقت",
+    ],
+)
+def test_ready_question(text):
+    assert is_ready_question(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "can I add to my order?",
+        "call the waiter",
+        "سیخ کباب کیسا ہے",
+        "کباب",
+        "best dish",
+        "hot drinks",
+    ],
+)
+def test_not_ready(text):
+    assert not is_ready_question(text)
+
+
+@pytest.mark.parametrize("lang", ["en", "ur", "ar"])
+def test_extras_sentences_exist(lang):
+    assert "Net" in say(lang, "wifi", name="Net", password="pw")
+    assert "Net" in say(lang, "wifi_open", name="Net")
+    say(lang, "wifi_ask_staff")
+    say(lang, "wifi_none")
+    assert "6" in say(lang, "ready_cooking", n="6", m="15")
+    assert "15" in say(lang, "ready_cooking", n="6", m="15")
+    assert "6" in say(lang, "ready_cooking_plain", n="6")
+    say(lang, "ready_waiting")
+    say(lang, "ready_done")
+    say(lang, "ready_none")
+    assert "Karahi" in say(lang, "sold_out", dish="Karahi")
+    assert "Handi" in say(lang, "sold_out_alts", dishes="Handi")
