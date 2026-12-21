@@ -216,7 +216,10 @@ def _kitchen_orders(restaurant_id: uuid.UUID, since: datetime) -> Select:
 
 async def kitchen_minutes(db: AsyncSession, restaurant_id: uuid.UUID, now: datetime) -> int | None:
     rows = await db.execute(
-        _kitchen_orders(restaurant_id, now - KITCHEN_WINDOW).where(Order.status == "bumped")
+        _kitchen_orders(restaurant_id, now - KITCHEN_WINDOW).where(
+            Order.status == "bumped",
+            Order.source != "simulated",  # the simulator's kitchen time is made up
+        )
     )
     seconds = [(bumped - got).total_seconds() for _, got, bumped in rows]
     return kitchen_median([s for s in seconds if s >= 0])

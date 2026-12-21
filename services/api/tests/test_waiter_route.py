@@ -643,6 +643,21 @@ async def test_ready_time_from_kitchen_history(client, db_session, model):
     )
 
 
+async def test_simulated_orders_give_no_usual_time(client, db_session, model):
+    r, s, _ = await _guest(client, db_session, *ANGEETHI)
+    now = datetime.now(UTC)
+    for i in range(10):  # the simulator bumps every order after the same made-up time
+        old = now - timedelta(days=2, minutes=i)
+        done = _order(r, s, "bumped", old, old + timedelta(minutes=15))
+        done.source = "simulated"
+        db_session.add(done)
+    db_session.add(_order(r, s, "placed", now - timedelta(minutes=6, seconds=5)))
+    await db_session.flush()
+    model(FakeModel(error=NO_MODEL))
+    out = await _ask(client, "how long for my food?")
+    assert out["reply"] == "Your order went to the kitchen 6 min ago."
+
+
 async def test_ready_time_counts_from_staff_approval(client, db_session, model):
     r, s, _ = await _guest(client, db_session, *ANGEETHI)
     now = datetime.now(UTC)
