@@ -16,11 +16,18 @@ async def a_bill(db, v) -> Bill:
     return bill
 
 
-@pytest.mark.parametrize("bad", [{"stars": 0}, {"stars": 6}, {"stars": 3, "comment": "x" * 501}])
-async def test_the_database_refuses_a_bad_review(db_session, venue, bad):  # noqa: F811
+@pytest.mark.parametrize(
+    ("bad", "constraint"),
+    [
+        ({"stars": 0}, "chk_review_stars"),
+        ({"stars": 6}, "chk_review_stars"),
+        ({"stars": 3, "comment": "x" * 501}, "chk_review_comment"),
+    ],
+)
+async def test_the_database_refuses_a_bad_review(db_session, venue, bad, constraint):  # noqa: F811
     bill = await a_bill(db_session, venue)
     db_session.add(Review(restaurant_id=venue.r.id, bill_id=bill.id, **bad))
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError, match=constraint):
         await db_session.flush()
 
 
@@ -43,5 +50,7 @@ async def test_one_review_per_phone_per_bill_and_it_goes_with_the_bill(db_sessio
         async with db_session.begin_nested():
             db_session.add(Review(**fields))
             await db_session.flush()
+    review_id = first.id
     await db_session.execute(delete(Bill).where(Bill.id == bill.id))
-    assert await db_session.scalar(select(func.count()).select_from(ReviewDish)) == 0
+    left = select(func.count()).select_from(ReviewDish).where(ReviewDish.review_id == review_id)
+    assert await db_session.scalar(left) == 0
