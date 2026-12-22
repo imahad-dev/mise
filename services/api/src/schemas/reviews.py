@@ -1,6 +1,8 @@
 """Guest reviews: what the guest sends and sees, and what the owner reads."""
 
 import uuid
+from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
@@ -42,3 +44,35 @@ class ReviewRequest(BaseModel):
         if len({d.menu_item_id for d in v}) != len(v):
             raise ValueError("A dish is listed twice")
         return v
+
+
+class ReviewSummary(BaseModel):
+    count: int
+    average: Decimal | None
+
+
+class DislikedDish(BaseModel):
+    name: str
+    down: int
+    up: int
+
+
+class ReviewedDish(BaseModel):
+    name: str
+    liked: bool
+
+
+class OwnerReview(BaseModel):
+    stars: int
+    comment: str | None
+    created_at: datetime
+    # The table, or the pickup number of a counter order.
+    table_label: str | None
+    dishes: list[ReviewedDish]
+
+
+class OwnerReviewsResponse(BaseModel):
+    timezone: str
+    summary: ReviewSummary
+    disliked: list[DislikedDish]
+    reviews: list[OwnerReview]

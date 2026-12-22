@@ -1,17 +1,31 @@
 """Guest reviews: who may send one, and saving it. Counting is SQL; nothing goes to a model."""
 
 import uuid
+from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import Row, exists, select
+from sqlalchemy import Row, exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.bill import Bill
+from src.models.dining_table import DiningTable
 from src.models.order import Order, OrderItem
+from src.models.restaurant import Restaurant
 from src.models.review import Review, ReviewDish
 from src.models.session import GuestSession
-from src.schemas.reviews import GuestReview, ReviewDishOption, ReviewRequest
+from src.schemas.reviews import (
+    DislikedDish,
+    GuestReview,
+    OwnerReview,
+    OwnerReviewsResponse,
+    ReviewDishOption,
+    ReviewedDish,
+    ReviewRequest,
+    ReviewSummary,
+)
+from src.services.counter import pickup_label
 
 NOT_YET = "This order can't be reviewed yet"
 ALREADY_SENT = "You have already sent a review"
@@ -94,4 +108,69 @@ async def save_review(
             )
             for d in payload.dishes
         ]
+    )
+
+
+WINDOW = timedelta(days=30)
+LATEST = 50
+TOP_DISLIKED = 5
+
+
+async def owner_reviews(db: AsyncSession, restaurant: Restaurant) -> OwnerReviewsResponse:
+    recent = (Review.restaurant_id == restaurant.id, Review.created_at >= func.now() - WINDOW)
+    count, average = (
+        await db.execute(select(func.count(), func.avg(Review.stars)).where(*recent))
+    ).one()
+
+    down = func.count().filter(ReviewDish.liked.is_(False))
+    up = func.count().filter(ReviewDish.liked.is_(True))
+    name = func.max(ReviewDish.name)  # shortcut: a renamed dish shows one of its names
+    disliked = await db.execute(
+        select(name.label("name"), down.label("down"), up.label("up"))
+        .select_from(ReviewDish)
+        .join(Review, Review.id == ReviewDish.review_id)
+        .where(*recent)
+        .group_by(ReviewDish.menu_item_id)
+        .having(down > 0)
+        .order_by(down.desc(), up, name)
+        .limit(TOP_DISLIKED)
+    )
+
+    latest = (
+        await db.execute(
+            select(Review, DiningTable.label, Bill.pickup_no)
+            .join(Bill, Bill.id == Review.bill_id)
+            .outerjoin(DiningTable, DiningTable.id == Bill.table_id)
+            .where(Review.restaurant_id == restaurant.id)
+            .order_by(Review.created_at.desc(), Review.id)
+            .limit(LATEST)
+        )
+    ).all()
+    dishes: dict[uuid.UUID, list[ReviewedDish]] = {}
+    for d in await db.scalars(
+        select(ReviewDish)
+        .where(ReviewDish.review_id.in_([review.id for review, _, _ in latest]))
+        .order_by(ReviewDish.name)
+    ):
+        dishes.setdefault(d.review_id, []).append(ReviewedDish(name=d.name, liked=d.liked))
+
+    return OwnerReviewsResponse(
+        timezone=restaurant.timezone,
+        summary=ReviewSummary(
+            count=count,
+            average=None if average is None else average.quantize(Decimal("0.1"), ROUND_HALF_UP),
+        ),
+        disliked=[DislikedDish(name=d.name, down=d.down, up=d.up) for d in disliked],
+        reviews=[
+            OwnerReview(
+                stars=review.stars,
+                comment=review.comment,
+                created_at=review.created_at,
+                table_label=(
+                    pickup_label(restaurant.pickup_prefix, pickup_no) if pickup_no else label
+                ),
+                dishes=dishes.get(review.id, []),
+            )
+            for review, label, pickup_no in latest
+        ],
     )
