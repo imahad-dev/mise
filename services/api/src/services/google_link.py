@@ -30,5 +30,5 @@ def is_google_review_link(url: str) -> bool:
         and port is None
         and allowed is not None
         and re.fullmatch(allowed, parts.path) is not None
-        and ".." not in unquote(parts.path)
+        and ".." not in re.split(r"[/;]", unquote(parts.path))
     )

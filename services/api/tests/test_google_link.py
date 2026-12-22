@@ -12,6 +12,7 @@ GOOD = [
     "https://google.com/maps?cid=123",
     "https://maps.google.com/?cid=123",
     "https://maps.google.com/maps/place/x",
+    "https://www.google.com/maps/place/Wait...+What/@25.2,55.3,17z",
 ]
 BAD = [
     "http://g.page/r/abc/review",
@@ -33,6 +34,7 @@ BAD = [
     "https://search.google.com/url?q=https://example.com",
     "https://maps.google.com/url?q=https://example.com",
     "https://www.google.com/maps/a b",
+    "https://www.google.com/maps/a\\b",
     "https://g.page/" + "x" * 500,
 ]
 
