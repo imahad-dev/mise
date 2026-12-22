@@ -28,6 +28,7 @@ from src.models.bill import Bill
 from src.models.order import OrderItem
 from src.models.review import Review, ReviewDish
 from src.models.session import GuestSession
+from src.services.reviews import save_review
 
 
 async def a_bill(db, v) -> Bill:
@@ -99,6 +100,13 @@ async def send(client, session, order_id, **body):
     return await client.post(
         f"/api/guest/bill/review?order_id={order_id}", json={"stars": 5, **body}
     )
+
+
+async def collect(client, r, order_id) -> None:
+    """Staff, already signed in, finish a paid counter order and hand it over."""
+    base = f"/api/restaurants/{r.slug}"
+    assert (await client.post(f"{base}/kitchen/orders/{order_id}/bump")).status_code == 200
+    assert (await client.post(f"{base}/orders/{order_id}/collect")).status_code == 200
 
 
 async def test_review_after_paying(client, db_session, venue):  # noqa: F811
@@ -204,6 +212,19 @@ async def test_a_dish_without_a_default_name_keeps_the_guests(client, db_session
     assert (await db_session.execute(select(ReviewDish.name))).scalar_one() == "Naan"
 
 
+async def test_the_guest_and_the_owner_each_read_their_own_dish_name(client, db_session, venue):  # noqa: F811
+    s = venue.session_t1
+    o = await place(client, s, [(venue.naan, 1)])
+    line = (await db_session.execute(select(OrderItem).where(OrderItem.order_id == o))).scalar_one()
+    line.item_name = "نان"
+    await db_session.flush()
+    await pay(client, db_session, venue.r, o)
+    assert [d["name"] for d in (await review_state(client, s, o))["dishes"]] == ["نان"]
+    naan = [{"menu_item_id": str(venue.naan.id), "liked": True}]
+    assert (await send(client, s, o, dishes=naan)).status_code == 201
+    assert (await db_session.execute(select(ReviewDish.name))).scalar_one() == "Naan"
+
+
 async def test_no_session_is_refused(client):
     resp = await client.post(f"/api/guest/bill/review?order_id={uuid.uuid4()}", json={"stars": 5})
     assert resp.status_code == 401
@@ -230,14 +251,34 @@ async def test_a_counter_order_is_reviewed_once_collected(client, db_session, cv
     assert (await settle(client, cv.r.slug, bill.id)).status_code == 200
     assert await review_state(client, s, o) is None  # paid, but not eaten yet
     assert (await send(client, s, o)).status_code == 409
-    base = f"/api/restaurants/{cv.r.slug}"
-    assert (await client.post(f"{base}/kitchen/orders/{o}/bump")).status_code == 200
-    assert (await client.post(f"{base}/orders/{o}/collect")).status_code == 200
+    await collect(client, cv.r, o)
     assert (await review_state(client, s, o))["sent"] is False
     assert (await send(client, s, o)).status_code == 201
+    undo = await client.post(f"/api/restaurants/{cv.r.slug}/orders/{o}/uncollect")
+    assert undo.status_code == 200, undo.text
+    assert (await review_state(client, s, o))["sent"] is True
 
 
-async def test_parallel_sends_leave_one_review(committed_venue):  # noqa: F811
+async def test_a_review_leaves_the_next_bill_open(client, db_session, cv):  # noqa: F811
+    s = await seat(db_session, cv.counter)
+    orders = [(await counter_order(client, cv, s))["id"] for _ in range(2)]
+    for o in orders:
+        await pay(client, db_session, cv.r, uuid.UUID(o))
+        await collect(client, cv.r, o)
+    assert (await send(client, s, orders[0])).status_code == 201
+    assert (await review_state(client, s, orders[1]))["sent"] is False
+    assert (await send(client, s, orders[1])).status_code == 201
+
+
+async def test_parallel_sends_leave_one_review(committed_venue, monkeypatch):  # noqa: F811
+    # Hold all five after the "already sent?" check, so only the database can refuse the rest.
+    gate = asyncio.Barrier(5)
+
+    async def together(*args):
+        await gate.wait()
+        return await save_review(*args)
+
+    monkeypatch.setattr("src.routers.guest.save_review", together)
     _, slug, item_id, session_id, staff = committed_venue
     async with async_session_factory() as s:
         session = await s.get(GuestSession, session_id)
@@ -251,7 +292,8 @@ async def test_parallel_sends_leave_one_review(committed_venue):  # noqa: F811
             bill_id = await bill_id_of(s, o)
         sign_in(c, staff)
         assert (await settle(c, slug, bill_id)).status_code == 200
-        got = await asyncio.gather(*[send(c, session, o) for _ in range(5)])
+        async with asyncio.timeout(30):
+            got = await asyncio.gather(*[send(c, session, o) for _ in range(5)])
     assert sorted(r.status_code for r in got) == [201, 409, 409, 409, 409]
     assert {r.json()["detail"] for r in got if r.status_code == 409} == {ALREADY}
     async with async_session_factory() as s:
