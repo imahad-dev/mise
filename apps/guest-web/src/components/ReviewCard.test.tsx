@@ -139,7 +139,7 @@ describe("ReviewCard", () => {
     fireEvent.click(star(4));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await thanked();
-    expect(document.activeElement).toBe(screen.getByRole("status"));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("status"))); // the effect runs after the text shows
   });
 
   it("takes no focus on a page that loads already sent", async () => {
