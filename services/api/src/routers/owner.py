@@ -468,6 +468,7 @@ def _settings_response(r: Restaurant) -> SettingsResponse:
         tax_rule=rule,
         wifi_name=r.wifi_name,
         wifi_password=r.wifi_password,
+        google_review_url=r.google_review_url,
     )
 
 
@@ -512,7 +513,7 @@ async def patch_settings(
     `payment_details` replaces the whole object;
     `pickup_prefix: null` clears the prefix (pickup numbers then print K-…);
     `service_extra_label: null` or "" clears the extra call reason.
-    `wifi_name` / `wifi_password`: null or "" clears.
+    `wifi_name` / `wifi_password` / `google_review_url`: null or "" clears.
     """
     restaurant = access.restaurant
     if payload.payment_details is not None:
@@ -542,6 +543,8 @@ async def patch_settings(
         restaurant.wifi_name = payload.wifi_name
     if "wifi_password" in payload.model_fields_set:
         restaurant.wifi_password = payload.wifi_password
+    if "google_review_url" in payload.model_fields_set:
+        restaurant.google_review_url = payload.google_review_url
     rate = payload.service_charge_rate
     if rate is not None:
         j = jurisdiction_of(restaurant.tax_jurisdiction)

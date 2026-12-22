@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from src.schemas.guest import EU14Allergen
+from src.services.google_link import is_google_review_link
 
 
 class OwnerMenuTranslation(BaseModel):
@@ -217,12 +218,25 @@ class PatchSettingsRequest(BaseModel):
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
         | None
     ) = None
+    # Every guest who can review sees it. Omit to keep; null or blank clears.
+    google_review_url: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None
+    ) = None
 
-    @field_validator("service_extra_label", "wifi_name", "wifi_password", mode="before")
+    @field_validator(
+        "service_extra_label", "wifi_name", "wifi_password", "google_review_url", mode="before"
+    )
     @classmethod
     def _blank_label_clears(cls, v: Any) -> Any:
         # null or a blank value clears it (omit the field to keep it).
         return None if isinstance(v, str) and not v.strip() else v
+
+    @field_validator("google_review_url")
+    @classmethod
+    def _google_only(cls, v: str | None) -> str | None:
+        if v is not None and not is_google_review_link(v):
+            raise ValueError("Paste a Google Maps or Google review link that starts with https://")
+        return v
 
 
 class TaxRule(BaseModel):
@@ -241,6 +255,7 @@ class SettingsResponse(BaseModel):
     tax_rule: TaxRule | None
     wifi_name: str | None
     wifi_password: str | None
+    google_review_url: str | None
 
 
 class StatusOkResponse(BaseModel):

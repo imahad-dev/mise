@@ -153,6 +153,7 @@ async def test_owner_saves_and_reads_settings(client: AsyncClient, db_session: A
         "tax_rule": None,
         "wifi_name": None,
         "wifi_password": None,
+        "google_review_url": None,
     }
     got = await client.get(f"/api/restaurants/{r.slug}/settings")
     assert got.json() == resp.json()
