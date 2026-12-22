@@ -26,9 +26,9 @@ export function ReviewCard({ lang, orderId, review }: { lang: string; orderId: s
   const sent = done || review.sent;
   const thanks = useRef<HTMLParagraphElement>(null);
 
-  // Sending removes the form, and focus with it. Not on a page that loads already sent.
+  // Sending removes the form, and focus with it. Not on a page that loads already sent, nor if the guest has moved on.
   useEffect(() => {
-    if (done) thanks.current?.focus();
+    if (done && document.activeElement === document.body) thanks.current?.focus();
   }, [done]);
 
   const send = async (e: React.FormEvent) => {

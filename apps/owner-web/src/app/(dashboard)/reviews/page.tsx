@@ -91,7 +91,7 @@ export default function ReviewsPage() {
                       </span>
                     </div>
                     {r.comment && (
-                      <p dir="auto" className="whitespace-pre-wrap break-words">
+                      <p dir="auto" className="text-start whitespace-pre-wrap break-words">
                         {r.comment}
                       </p>
                     )}

@@ -142,6 +142,19 @@ describe("ReviewCard", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("status"))); // the effect runs after the text shows
   });
 
+  it("leaves focus where the guest moved it while sending", async () => {
+    answer(201);
+    const page = <>{card()}<button>Call waiter</button></>;
+    const { rerender } = render(page);
+    fireEvent.click(star(4));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const elsewhere = screen.getByRole("button", { name: "Call waiter" });
+    elsewhere.focus();
+    await thanked();
+    rerender(page); // runs the pending focus effect first
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it("takes no focus on a page that loads already sent", async () => {
     render(card(review({ sent: true })));
     await thanked();
