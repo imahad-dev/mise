@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from src.schemas.bills import REFERENCE, BillLine, GuestBillResponse, MethodPreview, PaymentClaim
 from src.schemas.orders import LineChoice
+from src.schemas.reviews import GuestReview
 
 NEEDS_REFERENCE = {"wallet", "raast", "bank_transfer"}
 
@@ -65,3 +66,5 @@ class GuestBillDetail(GuestBillResponse):
     total: Decimal | None = None
     pickup_label: str | None = None
     pay_forward_count: int = 0
+    # Set once this order can be reviewed, or has been.
+    review: GuestReview | None = None

@@ -56,6 +56,7 @@ from src.schemas.payments import (
     PaymentDetails,
     VoidedLine,
 )
+from src.schemas.reviews import ReviewRequest
 from src.services.allergen_service import compute_allergen_status
 from src.services.bills import (
     METHOD_REFUSED,
@@ -76,6 +77,7 @@ from src.services.choices import can_be_ordered
 from src.services.counter import order_status as counter_order_status
 from src.services.counter import pickup_label
 from src.services.guest_chat import handle_guest_chat
+from src.services.reviews import ALREADY_SENT, NOT_YET, guest_review, save_review
 from src.services.tax import jurisdiction_of, methods_for, service_charge_for
 from src.services.waiter_text import is_spice_group
 
@@ -651,6 +653,7 @@ async def _bill_detail(
                 )
             )
         ),
+        review=await guest_review(db, session, bill, order_status, restaurant.google_review_url),
     )
 
 
@@ -677,6 +680,39 @@ async def get_guest_bill(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No bill")
     restaurant = await db.get(Restaurant, session.restaurant_id)
     return await _bill_detail(db, session, bill, restaurant)
+
+
+@router.post(
+    "/bill/review",
+    response_model=GuestBillDetail,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {"description": "Unauthenticated or expired session"},
+        404: {"description": "Not an order of this session"},
+        409: {"description": "Not paid (or not collected) yet, or already reviewed"},
+        422: {"description": "Invalid stars, comment or dishes"},
+    },
+)
+async def send_review(
+    payload: ReviewRequest,
+    order_id: uuid.UUID,
+    session: GuestSession = Depends(get_current_guest_session),
+    db: AsyncSession = Depends(get_db),
+) -> GuestBillDetail:
+    """One private review per phone per paid bill; it cannot be changed afterwards."""
+    bill = await _session_bill(db, session, order_id=order_id)
+    if bill is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No bill")
+    restaurant = await db.get(Restaurant, session.restaurant_id)
+    detail = await _bill_detail(db, session, bill, restaurant)
+    if detail.review is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=NOT_YET)
+    if detail.review.sent:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ALREADY_SENT)
+    await save_review(db, session, bill, payload)
+    await db.commit()
+    detail.review.sent = True
+    return detail
 
 
 @router.post(
