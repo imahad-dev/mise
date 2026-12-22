@@ -1,6 +1,6 @@
 """The owner's reviews page: 30-day summary, disliked dishes, latest reviews (reviews spec)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from tests.helpers import as_member
@@ -82,11 +82,12 @@ async def test_disliked_dishes_rank_by_thumbs_down(client, db_session, venue):  
     # A: 2 down, 1 up. B: 2 down. C-F: 1 down each. G: only liked.
     votes = [("A", False), ("A", False), ("A", True), ("B", False), ("B", False), ("G", True)]
     votes += [(n, False) for n in "FEDC"]
-    for name, liked in votes:
-        await add_review(db_session, bill, 3, now, [(items[name], name, liked)])
+    for i, (name, liked) in enumerate(votes):
+        saved = "B old" if i == 3 else name  # B was renamed between its two votes
+        await add_review(db_session, bill, 3, now, [(items[name], saved, liked)])
     got = (await fetch(client, db_session, venue)).json()["disliked"]
     assert [(d["name"], d["down"], d["up"]) for d in got] == [
-        ("B", 2, 0),
+        ("B old", 2, 0),
         ("A", 2, 1),
         ("C", 1, 0),
         ("D", 1, 0),
@@ -96,6 +97,7 @@ async def test_disliked_dishes_rank_by_thumbs_down(client, db_session, venue):  
 
 async def test_the_latest_50_with_table_and_pickup_labels(client, db_session, venue):  # noqa: F811
     now = await db_session.scalar(select(func.now()))
+    venue.r.pickup_prefix = "Q"
     table = await a_bill(db_session, venue)
     counter = await a_bill(db_session, venue, 2, table_id=None, pickup_no=7, pickup_day=now.date())
     for i in range(50):
@@ -107,7 +109,8 @@ async def test_the_latest_50_with_table_and_pickup_labels(client, db_session, ve
     first = reviews[0]
     # The exact fields: nothing that identifies the guest beyond table and time.
     assert set(first) == {"stars", "comment", "created_at", "table_label", "dishes"}
-    assert (first["stars"], first["comment"], first["table_label"]) == (2, "Cold", "K-007")
+    assert (first["stars"], first["comment"], first["table_label"]) == (2, "Cold", "Q-007")
+    assert datetime.fromisoformat(first["created_at"]) == now
     assert first["dishes"] == [
         {"name": "Chicken Karahi", "liked": False},
         {"name": "Naan", "liked": True},
