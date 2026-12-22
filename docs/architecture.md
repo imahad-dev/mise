@@ -304,7 +304,7 @@ A guest's private review of one settled bill.
 #### `review_dish`
 Thumbs up or down per dish of a review.
 - `review_id` (FK → review.id ON DELETE CASCADE) and `menu_item_id` (FK → menu_item.id ON DELETE RESTRICT), together the PK
-- `name` (TEXT) — the order line's `kitchen_name`; `liked` (BOOLEAN)
+- `name` (TEXT) — the order line's `kitchen_name` (the guest's `item_name` when that is empty); `liked` (BOOLEAN)
 
 #### `audit_log`
 Append-only log for critical compliance and operational events.
@@ -503,7 +503,7 @@ unreachable the limits fail open and log a warning.
 - `POST /api/restaurants/{slug}/menu-items/{id}/verify` — Marks allergens and dietary flags verified.
 - `DELETE /api/restaurants/{slug}/menu-items/{id}` — Soft-deletes a menu item.
 - `GET /api/restaurants/{slug}/tables` — Lists dining tables and the counter QR (`kind`) with QR tokens and guest URLs.
-- `GET`, `PATCH /api/restaurants/{slug}/settings` — Payment details, pickup prefix, extra call reason, `sitting_code_required` (ask guests for a table number; tables opened from then on follow it) and `service_charge_rate` (where allowed); `GET` also returns `service_charge_allowed` and the read-only `tax_rule` (name, rate, pricing) (§4 validation; 409 when the prefix changes while counter orders are open).
+- `GET`, `PATCH /api/restaurants/{slug}/settings` — Payment details, pickup prefix, extra call reason, `sitting_code_required` (ask guests for a table number; tables opened from then on follow it), `wifi_name`, `wifi_password`, `google_review_url` (a Google Maps or Google review link, else 422; null or blank clears) and `service_charge_rate` (where allowed); `GET` also returns `service_charge_allowed` and the read-only `tax_rule` (name, rate, pricing) (§4 validation; 409 when the prefix changes while counter orders are open).
 - `POST /api/restaurants/{slug}/menu-items/ingest` — VLM extraction of menu dish data from photograph URLs.
 - `GET /api/restaurants/{slug}/ai/brief` — Deterministic revenue brief: KPIs, menu engineering, pairings, peak hours, backtested 7-day forecast, ranked actions; LLM-written or template summary.
 - `GET /api/restaurants/{slug}/service-report?day=` — Owner only: how service went on one local day (default today) from sitting and order timestamps — tables served, average time per table, busiest and slowest hour, average wait per step, red-alert counts — with a one-line model-written or template summary.

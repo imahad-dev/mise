@@ -36,7 +36,7 @@ One migration (`0026`):
   set null), `stars` (check 1–5), `comment` (nullable, check ≤ 500 characters), `created_at`.
   Unique on (`bill_id`, `guest_session_id`). Index on (`restaurant_id`, `created_at`).
 - `review_dish`: `review_id` (cascade) and `menu_item_id` (restrict, as `order_item`), together the
-  primary key; `name` (the order line's `kitchen_name` snapshot, so the owner page stays English);
+  primary key; `name` (the order line's `kitchen_name` snapshot, or its `item_name` when that is empty, so the owner page stays English);
   `liked` (boolean).
 - `restaurant.google_review_url`: nullable `Text`.
 
