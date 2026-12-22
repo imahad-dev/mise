@@ -201,11 +201,18 @@ describe("counter helpers", () => {
       sitting_code_required: false,
       wifi_name: "Kehwa-Guest",
       wifi_password: null,
+      google_review_url: null,
     });
     expect(settingsBody({ pickup_prefix: "P", service_extra_label: "Extra naan" }, true)).toMatchObject({
       payment_details: { sample: true },
       pickup_prefix: "P",
       service_extra_label: "Extra naan",
+    });
+  });
+  it("sends the Google link and shows its error without the library's prefix", () => {
+    expect(settingsBody({ google_review_url: " https://g.page/r/a/review " }, false).google_review_url).toBe("https://g.page/r/a/review");
+    expect(settingsErrors(422, { detail: [{ loc: ["body", "google_review_url"], msg: "Value error, Paste a Google link" }] })).toEqual({
+      google_review_url: "Paste a Google link",
     });
   });
   it("sends the table-number choice from its checkbox", () => {
