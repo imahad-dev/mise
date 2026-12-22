@@ -359,6 +359,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/guest/bill/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Review
+         * @description One private review per phone per paid bill; it cannot be changed afterwards.
+         */
+        post: operations["send_review_api_guest_bill_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/guest/bill/payment": {
         parameters: {
             query?: never;
@@ -949,7 +969,7 @@ export interface paths {
          *     `payment_details` replaces the whole object;
          *     `pickup_prefix: null` clears the prefix (pickup numbers then print K-…);
          *     `service_extra_label: null` or "" clears the extra call reason.
-         *     `wifi_name` / `wifi_password`: null or "" clears.
+         *     `wifi_name` / `wifi_password` / `google_review_url`: null or "" clears.
          */
         patch: operations["patch_settings_api_restaurants__slug__settings_patch"];
         trace?: never;
@@ -1071,6 +1091,26 @@ export interface paths {
          * @description Re-seed restaurant data and regenerate simulated state. DEMO_MODE only.
          */
         post: operations["reset_demo_data_api_restaurants__slug__demo_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/restaurants/{slug}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reviews
+         * @description The last 30 days in numbers, the dishes guests didn't like, and the latest 50 reviews.
+         */
+        get: operations["get_reviews_api_restaurants__slug__reviews_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1666,6 +1706,25 @@ export interface components {
             /** Table Label */
             table_label: string;
         };
+        /** DishRating */
+        DishRating: {
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Liked */
+            liked: boolean;
+        };
+        /** DislikedDish */
+        DislikedDish: {
+            /** Name */
+            name: string;
+            /** Down */
+            down: number;
+            /** Up */
+            up: number;
+        };
         /** ExtrasSummary */
         ExtrasSummary: {
             /** Attach Rate Pct */
@@ -1837,6 +1896,7 @@ export interface components {
              * @default 0
              */
             pay_forward_count: number;
+            review?: components["schemas"]["GuestReview"] | null;
         };
         /** GuestBillResponse */
         GuestBillResponse: {
@@ -2009,6 +2069,18 @@ export interface components {
              * @default false
              */
             service_included: boolean;
+        };
+        /**
+         * GuestReview
+         * @description On the guest's bill once this order can be reviewed, or has been.
+         */
+        GuestReview: {
+            /** Sent */
+            sent: boolean;
+            /** Dishes */
+            dishes: components["schemas"]["ReviewDishOption"][];
+            /** Google Url */
+            google_url: string | null;
         };
         /** GuestSessionResponse */
         GuestSessionResponse: {
@@ -2621,6 +2693,32 @@ export interface components {
             /** Description */
             description?: string | null;
         };
+        /** OwnerReview */
+        OwnerReview: {
+            /** Stars */
+            stars: number;
+            /** Comment */
+            comment: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Table Label */
+            table_label: string | null;
+            /** Dishes */
+            dishes: components["schemas"]["ReviewedDish"][];
+        };
+        /** OwnerReviewsResponse */
+        OwnerReviewsResponse: {
+            /** Timezone */
+            timezone: string;
+            summary: components["schemas"]["ReviewSummary"];
+            /** Disliked */
+            disliked: components["schemas"]["DislikedDish"][];
+            /** Reviews */
+            reviews: components["schemas"]["OwnerReview"][];
+        };
         /** OwnerSize */
         OwnerSize: {
             /**
@@ -2773,6 +2871,8 @@ export interface components {
             wifi_name?: string | null;
             /** Wifi Password */
             wifi_password?: string | null;
+            /** Google Review Url */
+            google_review_url?: string | null;
         };
         /** PayForwardTotals */
         PayForwardTotals: {
@@ -2866,6 +2966,42 @@ export interface components {
             /** Bill Not Settled */
             bill_not_settled: number;
         };
+        /** ReviewDishOption */
+        ReviewDishOption: {
+            /**
+             * Menu Item Id
+             * Format: uuid
+             */
+            menu_item_id: string;
+            /** Name */
+            name: string;
+        };
+        /** ReviewRequest */
+        ReviewRequest: {
+            /** Stars */
+            stars: number;
+            /**
+             * Dishes
+             * @default []
+             */
+            dishes: components["schemas"]["DishRating"][];
+            /** Comment */
+            comment?: string | null;
+        };
+        /** ReviewSummary */
+        ReviewSummary: {
+            /** Count */
+            count: number;
+            /** Average */
+            average: string | null;
+        };
+        /** ReviewedDish */
+        ReviewedDish: {
+            /** Name */
+            name: string;
+            /** Liked */
+            liked: boolean;
+        };
         /** ServiceCallRequest */
         ServiceCallRequest: {
             /**
@@ -2945,6 +3081,8 @@ export interface components {
             wifi_name: string | null;
             /** Wifi Password */
             wifi_password: string | null;
+            /** Google Review Url */
+            google_review_url: string | null;
         };
         /** SettleBillRequest */
         SettleBillRequest: {
@@ -3790,6 +3928,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    send_review_api_guest_bill_review_post: {
+        parameters: {
+            query: {
+                order_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestBillDetail"];
+                };
+            };
+            /** @description Unauthenticated or expired session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an order of this session */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not paid (or not collected) yet, or already reviewed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid stars, comment or dishes */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5806,6 +5998,58 @@ export interface operations {
                 content?: never;
             };
             /** @description Demo mode disabled or restaurant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reviews_api_restaurants__slug__reviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerReviewsResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized (Owner only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Restaurant not found */
             404: {
                 headers: {
                     [name: string]: unknown;

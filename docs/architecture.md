@@ -112,6 +112,7 @@ Represents an individual restaurant tenant.
 - `pickup_prefix` (TEXT, Nullable) — counter pickup labels print as `<prefix>-042` (1–3 capital letters; `P` Angeethi House, `K` Kehwa & Crumb)
 - `service_extra_label` (TEXT, Nullable) — the venue's third Call waiter reason ("More naan / roti")
 - `payment_details` (JSONB, NOT NULL DEFAULT '{}') — `raast_id`, `jazzcash`, `easypaisa`, `iban`, `account_title`, `sample`; validated on save (§4)
+- `google_review_url` (TEXT, Nullable) — the Google review link offered to guests who can review; validated on save
 - `onboarding` (JSONB) — includes the venue's `simulation` profile for demo data
 - `active` (BOOLEAN, NOT NULL DEFAULT true)
 - `languages` (TEXT[], NOT NULL DEFAULT '{en}')
@@ -293,6 +294,18 @@ Ledger of pay-it-forward chai. Balance = Σ `bought` − Σ `given`, never below
 - `idempotency_key` (TEXT, Nullable) — on `given` rows; *Constraint*: `UNIQUE (restaurant_id, idempotency_key)`
 - `created_at` (TIMESTAMPTZ)
 
+#### `review`
+A guest's private review of one settled bill.
+- `id` (UUID, PK), `restaurant_id` (FK), `bill_id` (FK → bills.id ON DELETE CASCADE)
+- `guest_session_id` (FK → guest_session.id ON DELETE SET NULL, Nullable) — only to allow one review per phone; never returned by the API
+- `stars` (INTEGER, 1–5), `comment` (TEXT, Nullable, at most 500 characters), `created_at` (TIMESTAMPTZ)
+*Constraint*: `UNIQUE (bill_id, guest_session_id)`
+
+#### `review_dish`
+Thumbs up or down per dish of a review.
+- `review_id` (FK → review.id ON DELETE CASCADE) and `menu_item_id` (FK → menu_item.id ON DELETE RESTRICT), together the PK
+- `name` (TEXT) — the order line's `kitchen_name`; `liked` (BOOLEAN)
+
 #### `audit_log`
 Append-only log for critical compliance and operational events.
 - `id` (UUID, PK)
@@ -458,6 +471,7 @@ unreachable the limits fail open and log a warning.
 - `POST /api/guest/bill-request` — Asks for the table's open bill (idempotent; 404 when there is none).
 - `GET /api/guest/bill?order_id=` — The order's bill (else the table's open bill or the session's latest): lines, per-method previews, payment details with the `sample` flag, the current claim, voided lines, pickup label and order status, pay-it-forward count once settled.
 - `POST /api/guest/bill/payment?order_id=` — `{method, reference?, service_included?}`: records the guest's payment claim (§4); only the venue's methods.
+- `POST /api/guest/bill/review?order_id=` — `{stars, dishes: [{menu_item_id, liked}], comment?}`: one review per phone per bill, once `GET /bill` returns `review`; 409 before that or when already sent.
 - `POST /api/guest/service-calls` — `{reason: help|water|extra}`: Call waiter (tables only).
 - `GET /api/guest/service-calls/current` — The open call (if any), whether a waiter can be called, the extra reason and `server_time`.
 
@@ -493,6 +507,7 @@ unreachable the limits fail open and log a warning.
 - `POST /api/restaurants/{slug}/menu-items/ingest` — VLM extraction of menu dish data from photograph URLs.
 - `GET /api/restaurants/{slug}/ai/brief` — Deterministic revenue brief: KPIs, menu engineering, pairings, peak hours, backtested 7-day forecast, ranked actions; LLM-written or template summary.
 - `GET /api/restaurants/{slug}/service-report?day=` — Owner only: how service went on one local day (default today) from sitting and order timestamps — tables served, average time per table, busiest and slowest hour, average wait per step, red-alert counts — with a one-line model-written or template summary.
+- `GET /api/restaurants/{slug}/reviews` — Owner only: the last 30 days' review count and average, the five most disliked dishes, and the latest 50 reviews.
 - `POST /api/restaurants/{slug}/ai/simulate` — Deterministic what-if (price change, promotion, demand surge) with listed assumptions.
 - `POST /api/restaurants/{slug}/demo/simulate-orders` — Replaces simulated demo orders and bills with a seeded synthetic history from the venue's simulation profile; returns `bills_created` (`DEMO_MODE` and a configured demo venue only; 404 otherwise).
 - `POST /api/restaurants/{slug}/demo/reset` — Re-seeds the demo menu and tables (`DEMO_MODE` and a configured demo venue only; 404 otherwise).
