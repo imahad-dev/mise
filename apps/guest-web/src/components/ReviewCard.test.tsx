@@ -132,4 +132,27 @@ describe("ReviewCard", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("moves focus to the thank you once sent", async () => {
+    answer(201);
+    render(card());
+    fireEvent.click(star(4));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await thanked();
+    expect(document.activeElement).toBe(screen.getByRole("status"));
+  });
+
+  it("takes no focus on a page that loads already sent", async () => {
+    render(card(review({ sent: true })));
+    await thanked();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("lets an empty comment follow the page direction", () => {
+    render(card());
+    fireEvent.click(star(3));
+    expect(comment().hasAttribute("dir")).toBe(false);
+    fireEvent.change(comment(), { target: { value: "Good" } });
+    expect(comment().getAttribute("dir")).toBe("auto");
+  });
 });

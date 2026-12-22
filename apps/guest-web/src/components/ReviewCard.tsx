@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Button } from "ui";
 import { getDictionary } from "../i18n";
 import type { GuestReview } from "../lib/pay";
@@ -24,6 +24,12 @@ export function ReviewCard({ lang, orderId, review }: { lang: string; orderId: s
   const [failed, setFailed] = useState(false);
   const [done, setDone] = useState(false);
   const sent = done || review.sent;
+  const thanks = useRef<HTMLParagraphElement>(null);
+
+  // Sending removes the form, and focus with it. Not on a page that loads already sent.
+  useEffect(() => {
+    if (done) thanks.current?.focus();
+  }, [done]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,7 +123,7 @@ export function ReviewCard({ lang, orderId, review }: { lang: string; orderId: s
                   onChange={(e) => setComment(e.target.value)}
                   maxLength={500}
                   rows={3}
-                  dir="auto"
+                  dir={comment ? "auto" : undefined} // empty "auto" is left-to-right even on an RTL page
                   className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-base"
                 />
               </label>
@@ -135,7 +141,7 @@ export function ReviewCard({ lang, orderId, review }: { lang: string; orderId: s
         </form>
       )}
       {/* Always mounted, so a screen reader hears it change. */}
-      <p role="status" className={sent ? "text-lg font-semibold" : "sr-only"}>
+      <p ref={thanks} tabIndex={-1} role="status" className={sent ? "text-lg font-semibold outline-none" : "sr-only"}>
         {sent ? dict.thanks : ""}
       </p>
       {review.google_url && (
