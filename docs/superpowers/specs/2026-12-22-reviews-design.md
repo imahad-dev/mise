@@ -1,6 +1,6 @@
 # Reviews — design
 
-Date: 2026-12-22. Status: approved in conversation, awaiting written review. The last piece of the
+Date: 2026-12-22. Plan: `docs/superpowers/plans/2026-12-22-reviews.md`. The last piece of the
 waiter reel, left out of the waiter extras spec (2026-12-19).
 
 ## Goal
@@ -97,12 +97,20 @@ that is also how long a guest has to review.
     and `up` counts; only dishes with at least one down. Ties: fewer ups first, then name.
   - `reviews`: the latest 50 of any age, newest first: `stars`, `comment`, `created_at`,
     `table_label` (a counter order shows its pickup label), and each dish's `name` and `liked`.
+- `timezone`: the venue's, so times show in local time.
 - The response carries no session id, allergens, preferences or bill total.
 - `GET` and `PATCH /settings` gain `google_review_url` (≤ 500 characters; omitted keeps, null or
-  blank clears). It must be `https`, with no username or port, and its host must be exactly one of
-  `g.page`, `maps.app.goo.gl`, `search.google.com`, `www.google.com`, `google.com` or
-  `maps.google.com`. For `www.google.com` and `google.com`, the path must start with `/maps`, since
-  other paths there can redirect elsewhere. Anything else is a 422.
+  blank clears). It must be `https`, with no username, port, backslash or `..`, and one of these,
+  since other paths on Google's sites can forward guests elsewhere:
+
+  | Host | Path |
+  |---|---|
+  | `g.page`, `maps.app.goo.gl` | any, not empty |
+  | `search.google.com` | under `/local/` |
+  | `www.google.com`, `google.com` | `/maps` or under it |
+  | `maps.google.com` | `/`, `/maps` or under it |
+
+  Anything else is a 422.
 
 ## Owner app
 
@@ -127,7 +135,7 @@ No venue gets a Google link: the demo venues are made up and have no Google list
   50; staff refused, non-member 404; one venue never sees another's reviews; no private fields in
   the response.
 - **Settings:** each allowed host accepted; `http`, a look-alike host (`google.com.example.com`),
-  a username, a port and `google.com/url?…` refused; omit keeps and blank clears.
+  a username, a port, `google.com/url?…` and `/maps/../url` refused; omit keeps and blank clears.
 - **Web (Vitest):** card states, thumb toggling, a refresh keeping a half-filled form, a failed
   send, and the Google link present for a 1-star and a 5-star review alike.
 - **Browser (`e2e/reviews.spec.ts`):** order, settle, review in English, and the owner sees it; the
