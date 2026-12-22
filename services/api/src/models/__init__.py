@@ -15,6 +15,7 @@ from src.models.metrics import MetricsSample
 from src.models.order import Order, OrderItem
 from src.models.pay_forward import PayForward
 from src.models.restaurant import Restaurant
+from src.models.review import Review, ReviewDish
 from src.models.service_call import ServiceCall
 from src.models.session import GuestSession
 from src.models.sitting import TableSitting
@@ -37,6 +38,8 @@ __all__ = [
     "OrderItem",
     "PayForward",
     "Restaurant",
+    "Review",
+    "ReviewDish",
     "ServiceCall",
     "TableSitting",
     "User",
