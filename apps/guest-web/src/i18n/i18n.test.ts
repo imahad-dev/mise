@@ -68,6 +68,7 @@ describe.each([["ur", ur], ["ar", ar]] as const)("%s dictionary", (code, dict) =
   });
 
   it("serves its dictionary for its code and English for an unknown locale", () => {
+    expect(getDictionary(code)).toEqual(dict); // every block, or the page reads undefined
     expect(getDictionary(code).allergenStatus.contains).toBe(dict.allergenStatus.contains);
     expect(getDictionary("it")).toBe(en);
     expect(translate("it", "allergenStatus.contains")).toBe("Contains");

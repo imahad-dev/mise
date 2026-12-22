@@ -227,4 +227,22 @@ export interface TranslationDict {
     soldOut: string;
     failed: string;
   };
+  /** After paying: stars, thumbs per dish and a comment, private to the venue. */
+  review: {
+    title: string;
+    /** Contains {n}. */
+    star: string;
+    dishes: string;
+    /** Contains {dish}. */
+    liked: string;
+    /** Contains {dish}. */
+    disliked: string;
+    comment: string;
+    private: string;
+    send: string;
+    sending: string;
+    thanks: string;
+    failed: string;
+    google: string;
+  };
 }
