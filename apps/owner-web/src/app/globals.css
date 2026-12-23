@@ -1,2 +1,141 @@
 @import "tailwindcss";
 @import "ui/theme.css";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* The owner app's own look. Same token names as the shared theme, so shared classes keep working
+   and guest pages, which do not load this file, cannot change. `terracotta` carries plum here. */
+@theme {
+  --color-paper: #ffffff;
+  --color-paper-2: #f5eff3;
+  --color-card: #ffffff;
+  --color-ink: #2a1426;
+  --color-ink-muted: #6a5163;
+  --color-line: #e6dbe3;
+  --color-field: #8d7186;
+  --color-terracotta: #381932;
+  --color-terracotta-strong: #5b2f53;
+  --color-cream: #ffffff;
+  --color-olive: #1f6b3b;
+  --color-rail: #eedfe9; /* links on the plum side menu */
+  --color-rail-2: #4a2543; /* venue switcher and hover on plum */
+
+  --color-busy: #e0cbda;
+  --color-now: #cf2f1b;
+  --color-soon: #ffb52e;
+  --color-soon-ink: #2f1c00;
+  --color-good: #1f6b3b;
+
+  --color-danger-bg: #fbe3df;
+  --color-danger-fg: #9c1f10;
+  --color-warn-bg: #ffebc2;
+  --color-warn-fg: #6b4300;
+  --color-safe-bg: #ddeee2;
+  --color-safe-fg: #1f6b3b;
+
+  --color-espresso: #220d1e;
+  --color-kds-card: #3a1c34;
+  --color-kds-muted: #d3bccb;
+
+  --font-sans: "Archivo Variable", Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Archivo Variable", Archivo, system-ui, sans-serif;
+}
+
+/* Table names and money: Archivo's narrow width, digits that keep their place. */
+@utility narrow {
+  font-stretch: 78%;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  body {
+    font-size: 0.9375rem;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 650;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-soon);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-terracotta); /* keeps the ring visible on white */
+  }
+}
+
+@layer components {
+  .btn-primary,
+  .btn-ghost,
+  .btn-dark,
+  .btn-danger {
+    border-radius: 5px;
+  }
+  .btn-ghost {
+    border-color: var(--color-field);
+  }
+  /* The one action on a coloured table tile. */
+  .btn-tile {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 5px;
+    background: #fff;
+    color: var(--color-ink);
+    font-weight: 650;
+  }
+  .btn-tile:disabled {
+    opacity: 0.6;
+  }
+  .btn-quiet {
+    min-height: 44px;
+    font-weight: 600;
+    color: var(--color-terracotta);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .mise-card {
+    border-radius: 8px;
+  }
+  .stat-tile {
+    border: 0;
+    border-radius: 8px;
+    background: var(--color-paper-2);
+  }
+  .chip {
+    border-radius: 4px;
+  }
+  .chip-neutral {
+    color: var(--color-ink-muted);
+  }
+  .sheet {
+    border-radius: 8px 8px 0 0;
+  }
+  @media (min-width: 640px) {
+    .sheet {
+      border-radius: 8px;
+    }
+  }
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-field);
+    border-radius: 5px;
+    background: #fff;
+    color: var(--color-ink);
+  }
+
+  /* The printed bill belongs to the venue, not to this redesign: it keeps its old look. */
+  .sample-bill {
+    --color-ink: #2b2118;
+    --color-ink-muted: #6b5a48;
+    --color-terracotta: #b5462b;
+    --color-terracotta-strong: #9a3518;
+    --color-cream: #fff8ef;
+  }
+  .sample-bill .btn-primary {
+    border-radius: 9999px;
+  }
+  body:has(.sample-bill) {
+    background: #f6f0e6;
+  }
+}

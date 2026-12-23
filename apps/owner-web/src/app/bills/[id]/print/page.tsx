@@ -54,7 +54,7 @@ function PrintBill({ id, venueParam }: { id: string; venueParam: string | undefi
   const p = sampleBillPieces(bill);
   const brand = slug ? venueBrand(slug) : null;
   return (
-    <main className="mx-auto w-full max-w-[80mm] space-y-3 p-2 font-mono text-sm text-ink">
+    <main className="sample-bill mx-auto w-full max-w-[80mm] space-y-3 p-2 font-mono text-sm text-ink">
       <div className="space-y-0.5 text-center">
         {brand && <Image src={`/venues/${slug}/mark.svg`} alt={brand.name} width={48} height={48} className="mx-auto" />}
         {p.header.map((line, i) => (
