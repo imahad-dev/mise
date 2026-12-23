@@ -1117,6 +1117,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/restaurants/{slug}/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today
+         * @description What has been paid today, bill by bill, against a usual day of the same weekday.
+         */
+        get: operations["get_today_api_restaurants__slug__today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/restaurants/{slug}/menu-items/{item_id}/choice-groups": {
         parameters: {
             query?: never;
@@ -2759,6 +2779,23 @@ export interface components {
              */
             kind: "table" | "counter";
         };
+        /** PaidBill */
+        PaidBill: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+            /** Amount */
+            amount: string;
+            /**
+             * Settled At
+             * Format: date-time
+             */
+            settled_at: string;
+        };
         /** Pairing */
         Pairing: {
             /** A */
@@ -3240,12 +3277,51 @@ export interface components {
              */
             pricing: "on_top" | "included";
         };
+        /** TodayResponse */
+        TodayResponse: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Weekday */
+            weekday: string;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /** Timezone */
+            timezone: string;
+            /** Paid Total */
+            paid_total: string;
+            /** Bills */
+            bills: components["schemas"]["PaidBill"][];
+            /** Hourly */
+            hourly: string[];
+            usual: components["schemas"]["UsualDay"] | null;
+            /** Includes Simulated */
+            includes_simulated: boolean;
+            /** Prices Include Tax */
+            prices_include_tax: boolean;
+        };
         /** TopExtra */
         TopExtra: {
             /** Label */
             label: string;
             /** Count */
             count: number;
+        };
+        /** UsualDay */
+        UsualDay: {
+            /** Days */
+            days: number;
+            /** By Now */
+            by_now: string;
+            /** Full Day */
+            full_day: string;
+            /** Hourly */
+            hourly: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -6033,6 +6109,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerReviewsResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized (Owner only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Restaurant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_today_api_restaurants__slug__today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayResponse"];
                 };
             };
             /** @description Unauthenticated */
