@@ -59,7 +59,8 @@
   :focus-visible {
     outline: 3px solid var(--color-soon);
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px var(--color-terracotta); /* keeps the ring visible on white */
+    /* Amber alone is too pale on white. Important, or any shadow or ring utility would remove it. */
+    box-shadow: 0 0 0 2px var(--color-terracotta) !important;
   }
 }
 
@@ -73,20 +74,28 @@
   .btn-ghost {
     border-color: var(--color-field);
   }
+  .btn-ghost:hover {
+    background: var(--color-busy);
+  }
   /* The one action on a coloured table tile. */
   .btn-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 44px;
+    cursor: pointer;
     padding: 0.5rem 0.75rem;
     border-radius: 5px;
     background: #fff;
     color: var(--color-ink);
     font-weight: 650;
   }
-  .btn-tile:disabled {
-    opacity: 0.6;
-  }
   .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 44px;
+    cursor: pointer;
     font-weight: 600;
     color: var(--color-terracotta);
     text-decoration: underline;
@@ -122,6 +131,12 @@
     border-radius: 5px;
     background: #fff;
     color: var(--color-ink);
+  }
+  .btn-tile:disabled,
+  .btn-quiet:disabled,
+  .field:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   /* The printed bill belongs to the venue, not to this redesign: it keeps its old look. */

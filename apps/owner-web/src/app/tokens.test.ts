@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { contrast } from "ui";
 
-const css = readFileSync(fileURLToPath(new URL("./globals.css", import.meta.url)), "utf8");
+const css = readFileSync(fileURLToPath(new URL("./globals.css", import.meta.url)), "utf8").split("@layer base")[0]; // the theme only: .sample-bill repeats some names
 const token = (name: string) => {
   const m = css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`));
   if (!m) throw new Error(`no --color-${name} in globals.css`);
