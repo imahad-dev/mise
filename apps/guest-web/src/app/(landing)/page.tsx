@@ -105,15 +105,14 @@ export default function HomePage() {
     return (
       <main className="min-h-screen bg-paper text-ink flex flex-col items-center justify-center p-6 text-center">
         <div className="mise-card p-8 sm:p-12 max-w-md w-full space-y-6">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mise-card p-3 mx-auto">
-            <Image
-              src="/brand/logo-mark.svg"
-              alt="Mise Logo"
-              width={48}
-              height={48}
-              priority
-            />
-          </div>
+          <Image
+            src="/brand/logo-mark.svg"
+            alt="Mise Logo"
+            width={64}
+            height={64}
+            className="mx-auto"
+            priority
+          />
           <div className="space-y-2">
             <h1 className="text-2xl font-extrabold tracking-tight">
               Welcome to <span className="text-terracotta">Mise</span>
@@ -201,7 +200,6 @@ export default function HomePage() {
                   width={160}
                   height={160}
                   priority
-                  className="opacity-90"
                 />
               </div>
             </div>
