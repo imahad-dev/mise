@@ -1,86 +1,125 @@
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
+import { Sheet } from "./sheet";
 
 export interface NavItem {
   href: string;
   label: React.ReactNode;
 }
 
-export interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
 export interface AppShellProps {
   brand: React.ReactNode;
-  groups: NavGroup[];
+  /** Venue name or picker. Shown in the side menu, and in More on small screens. */
+  switcher?: React.ReactNode;
+  /** Links in groups, separated by space. */
+  groups: NavItem[][];
+  /** How many of the first links become phone tabs; the rest go under More. */
+  tabCount: number;
   currentPath: string;
   /** Link component, e.g. next/link. Defaults to a plain anchor. */
   linkAs?: React.ElementType;
   banner?: React.ReactNode;
-  sidebarFooter?: React.ReactNode;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
-/** Owner layout: grouped sidebar from 768px, horizontally scrolling tab bar below. */
+/** Owner layout: plum side menu from 1024px; below it a top bar and fixed tabs with a More sheet. */
 export function AppShell({
   brand,
+  switcher,
   groups,
+  tabCount,
   currentPath,
   linkAs: Link = "a",
   banner,
-  sidebarFooter,
+  footer,
   children,
 }: AppShellProps) {
-  const link = (item: NavItem, className: string) => {
-    const current = item.href === currentPath;
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        aria-current={current ? "page" : undefined}
-        className={`${className} ${current ? "bg-ink text-paper" : "text-ink hover:bg-paper"}`}
-      >
-        {item.label}
-      </Link>
-    );
-  };
+  const [more, setMore] = useState(false);
+  const items = groups.flat();
+  const rest = items.slice(tabCount);
+  const isCurrent = (href: string) => href === currentPath || (href !== "/" && currentPath.startsWith(`${href}/`));
+  const current = (href: string) => (isCurrent(href) ? "page" : undefined);
+  // The focus ring goes inside: tabs touch the screen edges, which would cut an outer one off.
+  const tab = (on: boolean) =>
+    `flex min-h-[60px] items-center justify-center gap-1.5 border-t-[3px] text-sm focus-visible:-outline-offset-4 focus-visible:outline-terracotta ${
+      on ? "border-terracotta font-bold text-terracotta" : "border-transparent font-medium"
+    }`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper text-ink">
-      {banner}
-      <header className="flex items-center justify-between gap-3 border-b border-line bg-paper-2 px-4 py-3 md:hidden">
-        {brand}
-        {sidebarFooter}
-      </header>
+    <div className="flex min-h-dvh flex-col bg-paper text-ink">
+      <header className="bg-terracotta px-4 py-2 text-cream lg:hidden">{brand}</header>
       <div className="flex flex-1">
-        <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-paper-2 px-4 py-5 md:flex">
-          {brand}
-          <nav aria-label="Main" className="mt-4 flex-1 space-y-4">
+        <aside className="sticky top-0 hidden h-dvh w-[200px] shrink-0 flex-col scroll-pb-16 overflow-y-auto bg-terracotta px-3 py-4 text-rail lg:flex">
+          <div className="px-2.5 text-cream">{brand}</div>
+          <div className="mb-5 mt-2">{switcher}</div>
+          <nav aria-label="Main" className="flex-1 space-y-5">
             {groups.map((group) => (
-              <div key={group.label}>
-                <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
-                  {group.label}
-                </p>
-                <div className="space-y-0.5">
-                  {group.items.map((item) =>
-                    link(item, "block rounded-lg px-2 py-2 text-sm font-medium"),
-                  )}
-                </div>
+              <div key={group[0].href}>
+                {group.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={current(item.href)}
+                    className={`flex min-h-11 items-center justify-between rounded-[5px] px-2.5 ${
+                      isCurrent(item.href) ? "bg-cream font-semibold text-terracotta" : "font-medium hover:bg-rail-2"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
               </div>
             ))}
           </nav>
-          {sidebarFooter}
+          {/* Stays in view when a short window makes the menu scroll. */}
+          <div className="sticky bottom-0 bg-terracotta px-2.5">{footer}</div>
         </aside>
-        <main className="min-w-0 flex-1 px-4 pb-24 pt-6 sm:px-8 md:pb-8">{children}</main>
+        <div className="min-w-0 flex-1">
+          {/* Beside the side menu, not above it: a full-height menu under a banner would hide Sign out. */}
+          {banner}
+          <main className="px-4 pb-24 pt-5 sm:px-8 lg:pb-8">{children}</main>
+        </div>
       </div>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 flex gap-1 overflow-x-auto border-t border-line bg-paper-2 px-2 py-2 md:hidden"
+        style={{ gridTemplateColumns: `repeat(${tabCount + 1}, minmax(0, 1fr))` }}
+        className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {groups.flatMap((group) => group.items).map((item) =>
-          link(item, "whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold"),
-        )}
+        {items.slice(0, tabCount).map((item) => (
+          <Link key={item.href} href={item.href} aria-current={current(item.href)} className={tab(isCurrent(item.href))}>
+            {item.label}
+          </Link>
+        ))}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setMore(true)}
+          className={tab(rest.some((i) => isCurrent(i.href)))}
+        >
+          More
+        </button>
       </nav>
+      <Sheet open={more} onClose={() => setMore(false)} title="More">
+        {switcher}
+        {rest.length > 0 && (
+          <ul>
+            {rest.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={current(item.href)}
+                  onClick={() => setMore(false)}
+                  className={`flex min-h-12 items-center border-b border-line ${isCurrent(item.href) ? "font-bold" : "font-medium"}`}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {footer}
+      </Sheet>
     </div>
   );
 }

@@ -1,40 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AppShell, Card, type AppShellProps, type NavGroup } from "ui";
+import { AppShell, Card, type AppShellProps } from "ui";
+import { Logo } from "../../components/Logo";
+import { navFor } from "../../lib/nav";
 import { VenueProvider, useVenue, useSlugRef } from "../../lib/venue";
 import type { FloorResponse } from "../../lib/floor";
-
-const navGroups = (floorLabel: React.ReactNode): NavGroup[] => [
-  {
-    label: "Service",
-    items: [
-      { href: "/floor", label: floorLabel },
-      { href: "/bills", label: "Bills" },
-      { href: "/", label: "Live orders" },
-      { href: "/kitchen", label: "Kitchen display ↗" },
-    ],
-  },
-  {
-    label: "Insights",
-    items: [
-      { href: "/brief", label: "Revenue Brief" },
-      { href: "/reviews", label: "Reviews" },
-      { href: "/ai", label: "What-if" },
-    ],
-  },
-  {
-    label: "Menu",
-    items: [
-      { href: "/menu", label: "Menu & allergens" },
-      { href: "/menu/ingest", label: "Import from photo" },
-    ],
-  },
-  { label: "Setup", items: [{ href: "/tables", label: "Tables & QR" }] },
-];
 
 /** Red + amber floor tiles for the current venue, polled every 30 s; null until known. */
 function useFloorCount(): number | null {
@@ -69,21 +42,42 @@ function useFloorCount(): number | null {
   return count;
 }
 
-/** AppShell with the "Floor (n)" badge; polls once for both the sidebar and the phone tab bar. */
-function DashboardShell(props: Omit<AppShellProps, "groups">) {
+/** AppShell with the Floor count; polls once for both the side menu and the phone tabs. */
+function DashboardShell(props: Omit<AppShellProps, "groups" | "tabCount">) {
   const count = useFloorCount();
-  const floor = (
-    <span className="flex items-center justify-between gap-2">
-      Floor
-      {count ? (
-        <span className="chip chip-contains">
-          <span aria-hidden="true">{count}</span>
-          <span className="sr-only">{count} tables need attention</span>
-        </span>
-      ) : null}
-    </span>
+  const { venue } = useVenue();
+  // Until the venue is known the staff menu shows, so an owner link never flashes for staff.
+  const groups = navFor(venue?.role ?? "staff").map((group) =>
+    group.map((item) =>
+      item.href === "/floor" && count
+        ? {
+            ...item,
+            label: (
+              <>
+                {item.label}
+                <span className="narrow min-w-[22px] rounded bg-now px-1 text-center text-[13px] text-cream">
+                  <span aria-hidden="true">{count}</span>
+                  <span className="sr-only">{count === 1 ? "1 table needs someone" : `${count} tables need someone`}</span>
+                </span>
+              </>
+            ),
+          }
+        : item,
+    ),
   );
-  return <AppShell groups={navGroups(floor)} {...props} />;
+  return <AppShell groups={groups} tabCount={4} {...props} />;
+}
+
+/** The mark with Mise beside it; the phone top bar has no switcher, so it names the venue instead. */
+function Brand() {
+  const { venue } = useVenue();
+  return (
+    <Link href="/" className="flex min-h-11 items-center gap-3 font-bold">
+      <Logo className="h-6 shrink-0" />
+      <span className="hidden text-[22px] lg:inline">Mise</span>
+      <span className="truncate text-[17px] lg:hidden">{venue?.name ?? "Mise"}</span>
+    </Link>
+  );
 }
 
 function VenueSwitcher() {
@@ -96,7 +90,7 @@ function VenueSwitcher() {
         aria-label="Venue"
         value={venue.slug}
         onChange={(e) => select(e.target.value)}
-        className="mt-1 w-full rounded-lg border border-line bg-paper px-2 py-1 text-sm text-ink-muted focus:outline-none focus:border-terracotta focus:ring-1 focus:ring-terracotta"
+        className="min-h-11 w-full truncate rounded-[5px] border-0 bg-rail-2 px-1.5 text-cream"
       >
         {venues.map((v) => (
           <option key={v.slug} value={v.slug}>
@@ -106,7 +100,7 @@ function VenueSwitcher() {
       </select>
     );
   }
-  return <span className="mt-1 block px-2 text-sm text-ink-muted">{label(venue)}</span>;
+  return <span className="block rounded-[5px] bg-rail-2 px-2.5 py-2.5 text-cream">{label(venue)}</span>;
 }
 
 function VenueGate({ children, onSignOut }: { children: React.ReactNode; onSignOut: () => void }) {
@@ -167,19 +161,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           )
         }
-        brand={
-          <div>
-            <Link href="/" className="flex items-center gap-3 px-2">
-              <Image src="/brand/logo-mark.svg" alt="" width={32} height={32} priority />
-              <span>
-                <span className="block font-serif text-lg font-bold leading-tight">Mise</span>
-              </span>
-            </Link>
-            <VenueSwitcher />
-          </div>
-        }
-        sidebarFooter={
-          <button onClick={handleLogout} className="btn-ghost md:mt-4 md:w-full">
+        brand={<Brand />}
+        switcher={<VenueSwitcher />}
+        footer={
+          <button onClick={handleLogout} className="min-h-11 w-full text-left font-medium">
             Sign out
           </button>
         }
