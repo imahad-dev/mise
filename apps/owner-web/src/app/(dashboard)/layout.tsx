@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AppShell, Card, type AppShellProps } from "ui";
 import { Logo } from "../../components/Logo";
 import { navFor } from "../../lib/nav";
-import { VenueProvider, useVenue, useSlugRef } from "../../lib/venue";
+import { VenueProvider, useVenue, useSlugRef, venueLabel } from "../../lib/venue";
 import type { FloorResponse } from "../../lib/floor";
 
 /** Red + amber floor tiles for the current venue, polled every 30 s; null until known. */
@@ -83,7 +83,6 @@ function Brand() {
 function VenueSwitcher() {
   const { venues, venue, select } = useVenue();
   if (!venue) return null;
-  const label = (v: { name: string; city: string | null }) => (v.city ? `${v.name} · ${v.city}` : v.name);
   if (venues.length > 1) {
     return (
       <select
@@ -94,13 +93,13 @@ function VenueSwitcher() {
       >
         {venues.map((v) => (
           <option key={v.slug} value={v.slug}>
-            {label(v)}
+            {venueLabel(v, venues)}
           </option>
         ))}
       </select>
     );
   }
-  return <span className="block rounded-[5px] bg-rail-2 px-2.5 py-2.5 text-cream">{label(venue)}</span>;
+  return <span className="block rounded-[5px] bg-rail-2 px-2.5 py-2.5 text-cream">{venue.name}</span>;
 }
 
 function VenueGate({ children, onSignOut }: { children: React.ReactNode; onSignOut: () => void }) {

@@ -48,6 +48,12 @@
 }
 
 @layer base {
+  /* Keeps a focused control clear of the fixed phone tabs (61px) and its own ring. */
+  @media (width < 64rem) {
+    html {
+      scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+  }
   body {
     font-size: 0.9375rem;
   }

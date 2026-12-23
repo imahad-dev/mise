@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { landingPath, pickVenue, readStoredSlug, storeSlug, venueError } from "./venue";
+import { landingPath, pickVenue, readStoredSlug, storeSlug, venueError, venueLabel } from "./venue";
 
 const venues = [
   { slug: "angeethi-house", name: "Angeethi House", city: "Lahore", currency: "PKR", role: "owner" as const },
@@ -38,6 +38,21 @@ describe("venue error state", () => {
     expect(venueError(500, [])).toBe("failed");
     expect(venueError(503, [])).toBe("failed");
     expect(venueError(null, [])).toBe("failed");
+  });
+});
+
+describe("venue label", () => {
+  it("is the name alone while names differ", () => {
+    expect(venues.map((v) => venueLabel(v, venues))).toEqual(["Angeethi House", "Kehwa & Crumb"]);
+  });
+  it("adds the city only to venues that share a name", () => {
+    const branches = [...venues, { ...venues[0], slug: "angeethi-karachi", city: "Karachi" }, { ...venues[0], slug: "angeethi-new", city: null }];
+    expect(branches.map((v) => venueLabel(v, branches))).toEqual([
+      "Angeethi House · Lahore",
+      "Kehwa & Crumb",
+      "Angeethi House · Karachi",
+      "Angeethi House",
+    ]);
   });
 });
 

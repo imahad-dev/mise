@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Sheet } from "./sheet";
 
 export interface NavItem {
@@ -37,6 +37,14 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [more, setMore] = useState(false);
+  const side = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // The side menu takes over at 1024px (Tailwind's lg), so More must not stay open above it.
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const close = () => setMore(false);
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, []);
   const items = groups.flat();
   const rest = items.slice(tabCount);
   const isCurrent = (href: string) => href === currentPath || (href !== "/" && currentPath.startsWith(`${href}/`));
@@ -48,10 +56,13 @@ export function AppShell({
     }`;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <header className="bg-terracotta px-4 py-2 text-cream lg:hidden">{brand}</header>
+    <div className="flex min-h-dvh flex-col bg-paper text-ink print:min-h-0">
+      <header className="bg-terracotta px-4 py-2 text-cream lg:hidden print:hidden">{brand}</header>
       <div className="flex flex-1">
-        <aside className="sticky top-0 hidden h-dvh w-[200px] shrink-0 flex-col scroll-pb-16 overflow-y-auto bg-terracotta px-3 py-4 text-rail lg:flex">
+        <aside
+          ref={side}
+          className="sticky top-0 hidden h-dvh w-[200px] shrink-0 flex-col scroll-pb-16 overflow-y-auto bg-terracotta px-3 py-4 text-rail lg:flex print:hidden"
+        >
           <div className="px-2.5 text-cream">{brand}</div>
           <div className="mb-5 mt-2">{switcher}</div>
           <nav aria-label="Main" className="flex-1 space-y-5">
@@ -77,14 +88,14 @@ export function AppShell({
         </aside>
         <div className="min-w-0 flex-1">
           {/* Beside the side menu, not above it: a full-height menu under a banner would hide Sign out. */}
-          {banner}
-          <main className="px-4 pb-24 pt-5 sm:px-8 lg:pb-8">{children}</main>
+          <div className="print:hidden">{banner}</div>
+          <main className="px-4 pb-24 pt-5 sm:px-8 lg:pb-8 print:pb-0">{children}</main>
         </div>
       </div>
       <nav
         aria-label="Main"
         style={{ gridTemplateColumns: `repeat(${tabCount + 1}, minmax(0, 1fr))` }}
-        className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >
         {items.slice(0, tabCount).map((item) => (
           <Link key={item.href} href={item.href} aria-current={current(item.href)} className={tab(isCurrent(item.href))}>
@@ -100,7 +111,15 @@ export function AppShell({
           More
         </button>
       </nav>
-      <Sheet open={more} onClose={() => setMore(false)} title="More">
+      <Sheet
+        open={more}
+        onClose={() => {
+          setMore(false);
+          // Focus normally returns to More; once the window is wide, More is hidden, so use the side menu.
+          if (document.activeElement === document.body) side.current?.querySelector("a")?.focus();
+        }}
+        title="More"
+      >
         {switcher}
         {rest.length > 0 && (
           <ul>
