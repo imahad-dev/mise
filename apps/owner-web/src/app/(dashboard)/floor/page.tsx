@@ -3,9 +3,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Card, PageHeader, formatPrice } from "ui";
-import { useVenue, useSlugRef } from "../../../lib/venue";
+import { useVenue } from "../../../lib/venue";
+import { useFloorActions } from "../../../hooks/use-floor-actions";
 import { useSse } from "../../../hooks/use-sse";
 import { apiError } from "../../../lib/bill";
+import { FloorNotices } from "../../../components/FloorNotices";
 import { PayForwardTile } from "../../../components/PayForwardTile";
 import {
   elapsed,
@@ -22,9 +24,6 @@ import {
   type FloorTile,
 } from "../../../lib/floor";
 
-// The one refusal that clearing anyway (force) may override; an open bill must be settled first.
-const NEW_GUESTS = "New guests are already seated";
-
 interface Loaded {
   floor: FloorResponse;
   loadedAt: number;
@@ -33,14 +32,7 @@ interface Loaded {
 export default function FloorPage() {
   const { venue } = useVenue();
   const slug = venue?.slug;
-  const slugRef = useSlugRef(slug);
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  // A refused "Mark cleared": the server's reason, and whether clearing anyway is allowed.
-  const [refusedClear, setRefusedClear] = useState<{ table: FloorTile; message: string } | null>(null);
-  // Table codes from "Open table", by table id. The server returns a code only once, so it lives here until "Done".
-  const [codes, setCodes] = useState<Record<string, string>>({});
 
   const fetchFloor = useCallback(async (): Promise<Loaded> => {
     const res = await fetch(`/api/restaurants/${slug}/floor`);
@@ -66,73 +58,7 @@ export default function FloorPage() {
     return () => clearInterval(tick);
   }, []);
 
-  useEffect(() => {
-    setActionError(null);
-    setRefusedClear(null);
-    setCodes({});
-  }, [slug]);
-
-  /** POST (or DELETE) and wait for the reload; null when the venue changed meanwhile or the network failed. */
-  const post = async (key: string, path: string, body?: object, method = "POST"): Promise<Response | null> => {
-    const forSlug = slug;
-    setBusy(key);
-    setActionError(null);
-    setRefusedClear(null);
-    try {
-      const res = await fetch(`/api/restaurants/${forSlug}${path}`, {
-        method,
-        ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
-      });
-      if (slugRef.current !== forSlug) return null;
-      await refetch(); // keep the buttons disabled until the Floor shows the result
-      return res;
-    } catch {
-      if (slugRef.current === forSlug) setActionError("Network error. Try again.");
-      return null;
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const resolve = async (t: FloorTile) => {
-    const res = await post(t.table_id, `/service-calls/${t.call_id}/resolve`);
-    // 409: someone else already resolved it, which is what this tap wanted.
-    if (res && !res.ok && res.status !== 409) setActionError(await apiError(res));
-  };
-
-  const clear = async (t: FloorTile, force = false) => {
-    const res = await post(t.table_id, `/tables/${t.table_id}/clear`, force ? { force: true } : undefined);
-    if (!res || res.ok) return;
-    if (res.status === 409) setRefusedClear({ table: t, message: await apiError(res) });
-    else setActionError(await apiError(res));
-  };
-
-  const openTable = async (t: FloorTile) => {
-    const res = await post(t.table_id, `/tables/${t.table_id}/sitting`);
-    if (!res) return;
-    if (!res.ok) return setActionError(`${t.label}: ${await apiError(res)}`);
-    const { code } = (await res.json()) as { code: string | null };
-    if (code) setCodes((c) => ({ ...c, [t.table_id]: code }));
-  };
-
-  const closeTable = async (t: FloorTile) => {
-    const res = await post(t.table_id, `/tables/${t.table_id}/sitting`, undefined, "DELETE");
-    if (res && !res.ok) setActionError(`${t.label}: ${await apiError(res)}`);
-  };
-
-  // 409 means the order changed or someone else handled it: the server's words, and post() already reloads.
-  const answerOrder = async (t: FloorTile, answer: "approve" | "decline") => {
-    const res = await post(t.table_id, `/tables/${t.table_id}/${answer}`, { order_ids: t.pending_order_ids });
-    if (res && !res.ok) setActionError(`${t.label}: ${await apiError(res)}`);
-  };
-
-  const dismissCode = (tableId: string) =>
-    setCodes((c) => {
-      const next = { ...c };
-      delete next[tableId];
-      return next;
-    });
-
+  const actions = useFloorActions(slug, refetch);
   const currency = venue?.currency ?? "PKR";
   const tiles = data ? sortTiles(data.floor.tiles) : [];
   const ageMs = data ? now - data.loadedAt : 0;
@@ -155,26 +81,7 @@ export default function FloorPage() {
           {error.message}
         </p>
       )}
-      {actionError && (
-        <p role="alert" className="rounded-xl border border-danger-fg bg-danger-bg p-3 text-xs text-danger-fg">
-          {actionError}
-        </p>
-      )}
-      {refusedClear && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn-fg bg-warn-bg p-3 text-sm text-warn-fg">
-          <span className="font-semibold">
-            {refusedClear.table.label}: {refusedClear.message}
-          </span>
-          {refusedClear.message === NEW_GUESTS && (
-            <Button disabled={busy !== null} onClick={() => clear(refusedClear.table, true)}>
-              Clear anyway
-            </Button>
-          )}
-          <button type="button" className="btn-ghost" onClick={() => setRefusedClear(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      <FloorNotices actions={actions} tiles={tiles} />
 
       <PayForwardTile
         slug={slug}
@@ -212,21 +119,6 @@ export default function FloorPage() {
                       {orderSummary(t.pending_order_items, formatPrice(Number(t.pending_order_total), currency))}
                     </p>
                   )}
-                  {codes[t.table_id] && (
-                    <div role="status" className="rounded-xl border border-line bg-paper-2 p-3 text-ink">
-                      <p className="text-sm">Table code</p>
-                      <p className="font-mono text-4xl font-bold tracking-widest">{codes[t.table_id]}</p>
-                      <p className="text-sm">Tell the guests at this table.</p>
-                      <Button
-                        variant="outline"
-                        className="mt-2"
-                        aria-label={`Done with code, ${t.label}`}
-                        onClick={() => dismissCode(t.table_id)}
-                      >
-                        Done
-                      </Button>
-                    </div>
-                  )}
                   {t.reason_label && <p className="text-sm">{t.reason_label}</p>}
                   {t.running_total !== null && (
                     <p className="text-sm">{formatPrice(Number(t.running_total), currency)}</p>
@@ -236,8 +128,8 @@ export default function FloorPage() {
                       <Button
                         aria-label={`Open table, ${t.label}`}
                         className="w-full text-base"
-                        disabled={busy !== null}
-                        onClick={() => openTable(t)}
+                        disabled={actions.busy !== null}
+                        onClick={() => actions.openTable(t)}
                       >
                         Open table
                       </Button>
@@ -246,16 +138,16 @@ export default function FloorPage() {
                       <>
                         <Button
                           aria-label={`Approve, ${t.label}`}
-                          disabled={busy !== null}
-                          onClick={() => answerOrder(t, "approve")}
+                          disabled={actions.busy !== null}
+                          onClick={() => actions.answerOrder(t, "approve")}
                         >
                           Approve
                         </Button>
                         <Button
                           variant="outline"
                           aria-label={`Not now, ${t.label}`}
-                          disabled={busy !== null}
-                          onClick={() => answerOrder(t, "decline")}
+                          disabled={actions.busy !== null}
+                          onClick={() => actions.answerOrder(t, "decline")}
                         >
                           Not now
                         </Button>
@@ -264,8 +156,8 @@ export default function FloorPage() {
                     {t.state === "called" && t.call_id && (
                       <Button
                         aria-label={`Done, ${t.label}`}
-                        disabled={busy !== null}
-                        onClick={() => resolve(t)}
+                        disabled={actions.busy !== null}
+                        onClick={() => actions.resolve(t)}
                       >
                         Done
                       </Button>
@@ -273,8 +165,8 @@ export default function FloorPage() {
                     {t.state === "needs_clearing" && (
                       <Button
                         aria-label={`Mark cleared, ${t.label}`}
-                        disabled={busy !== null}
-                        onClick={() => clear(t)}
+                        disabled={actions.busy !== null}
+                        onClick={() => actions.clear(t)}
                       >
                         Mark cleared
                       </Button>
@@ -289,8 +181,8 @@ export default function FloorPage() {
                         variant="outline"
                         aria-label={`Close table, ${t.label}`}
                         aria-describedby={t.bill_id ? `close-hint-${t.table_id}` : undefined}
-                        disabled={busy !== null || t.bill_id !== null}
-                        onClick={() => closeTable(t)}
+                        disabled={actions.busy !== null || t.bill_id !== null}
+                        onClick={() => actions.closeTable(t)}
                       >
                         Close table
                       </Button>

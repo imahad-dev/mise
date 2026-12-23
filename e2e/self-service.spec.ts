@@ -684,10 +684,10 @@ test.describe.serial("13. A venue that asks for the table number", () => {
     const staff = await staffBrowser(browser, ANGEETHI, "/floor");
     const tile = floorTile(staff, "T4");
     await tile.getByRole("button", { name: "Open table, T4" }).click();
-    const panel = tile.getByRole("status").filter({ hasText: "Table code" });
+    const panel = staff.getByRole("status").filter({ hasText: "Table code for T4" });
     await expect(panel).toBeVisible();
-    const code = (await panel.textContent())!.match(/\d{4}/)![0];
-    await tile.getByRole("button", { name: "Done with code, T4" }).click();
+    const code = (await panel.locator("strong").textContent())!.match(/^\d{4}$/)![0];
+    await panel.getByRole("button", { name: "Done with code, T4" }).click();
     await expect(panel).toHaveCount(0);
 
     const guest = await phoneAt(browser, "T4");
