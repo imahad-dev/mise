@@ -22,6 +22,7 @@ const navGroups = (floorLabel: React.ReactNode): NavGroup[] => [
     label: "Insights",
     items: [
       { href: "/brief", label: "Revenue Brief" },
+      { href: "/reviews", label: "Reviews" },
       { href: "/ai", label: "What-if" },
     ],
   },

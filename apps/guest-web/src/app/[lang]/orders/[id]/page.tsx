@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CallWaiter } from "../../../../components/CallWaiter";
 import { useVenue } from "../../../../components/BrandShell";
 import { PaySheet } from "../../../../components/PaySheet";
+import { ReviewCard } from "../../../../components/ReviewCard";
 import { ChatPanel } from "../../../../components/chat-panel";
 import { useSse } from "../../../../hooks/use-sse";
 import { getDictionary } from "../../../../i18n";
@@ -319,6 +320,7 @@ export default function OrderStatusPage({
                 }}
               />
             )}
+            {bill?.review && <ReviewCard key={id} lang={lang} orderId={id} review={bill.review} />}
 
             {/* Items List */}
             <div className="rounded-2xl bg-card border border-line p-5 space-y-3">

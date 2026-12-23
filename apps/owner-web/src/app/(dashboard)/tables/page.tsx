@@ -27,6 +27,7 @@ interface VenueSettingsBody {
   /** Given by the waiter to guests at an open table. */
   wifi_name: string | null;
   wifi_password: string | null;
+  google_review_url: string | null;
   /** A fraction, "0.1250"; editable only when service_charge_allowed. */
   service_charge_rate: string;
   service_charge_allowed: boolean;
@@ -61,6 +62,7 @@ function VenueSettings({ slug }: { slug: string }) {
       service_extra_label: body.service_extra_label ?? "",
       wifi_name: body.wifi_name ?? "",
       wifi_password: body.wifi_password ?? "",
+      google_review_url: body.google_review_url ?? "",
       sitting_code_required: body.sitting_code_required ? "on" : "",
       service_charge_rate: String(ratePercent(body.service_charge_rate)),
     });
@@ -146,14 +148,14 @@ function VenueSettings({ slug }: { slug: string }) {
       )}
     </label>
   );
-  const known = new Set<string>([...PAYMENT_FIELDS.map((f) => f.key), "pickup_prefix", "service_extra_label", "wifi_name", "wifi_password", ...(loaded.service_charge_allowed ? ["service_charge_rate"] : [])]);
+  const known = new Set<string>([...PAYMENT_FIELDS.map((f) => f.key), "pickup_prefix", "service_extra_label", "wifi_name", "wifi_password", "google_review_url", ...(loaded.service_charge_allowed ? ["service_charge_rate"] : [])]);
   const taxLine = taxRuleText(loaded.tax_rule);
   const other = Object.entries(errors).filter(([k]) => !known.has(k));
 
   return (
     <Card className="space-y-4 print:hidden">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold text-ink">Payments, counter and Wi-Fi</h2>
+        <h2 className="text-lg font-semibold text-ink">Payments, counter, Wi-Fi and reviews</h2>
         {loaded.payment_details.sample && <Badge>Sample — demo only</Badge>}
       </div>
       {taxLine && <p className="text-sm text-ink">{taxLine}</p>}
@@ -170,6 +172,7 @@ function VenueSettings({ slug }: { slug: string }) {
           {field("wifi_name", "Wi-Fi name", "The waiter gives it to guests at an open table. Empty removes it.", { maxLength: 64 })}
           {field("wifi_password", "Wi-Fi password", "Empty for an open network.", { maxLength: 128 })}
         </div>
+        {field("google_review_url", "Google review link", "Offered to every guest after they pay. In your Google Business Profile, choose Ask for reviews and copy the link. Empty removes it.", { type: "url", maxLength: 500 })}
         <label className="flex items-start gap-2 text-sm text-ink">
           <input
             type="checkbox"

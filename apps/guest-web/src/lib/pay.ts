@@ -33,6 +33,13 @@ export interface PaymentDetails {
   sample: boolean;
 }
 
+/** Mirrors GuestReview in services/api/src/schemas/reviews.py. */
+export interface GuestReview {
+  sent: boolean;
+  dishes: { menu_item_id: string; name: string }[];
+  google_url: string | null;
+}
+
 export interface GuestBill {
   bill_no: number | null;
   status: "open" | "settled" | "cancelled" | string;
@@ -58,6 +65,8 @@ export interface GuestBill {
   pickup_label?: string | null;
   /** Pay-it-forward chai on this bill once settled. */
   pay_forward_count?: number;
+  /** Set once this order can be reviewed, or has been. */
+  review?: GuestReview | null;
 }
 
 /** The API's 409 detail for a stale guest session (services/api/src/services/bills.py). */

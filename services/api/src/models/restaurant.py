@@ -52,6 +52,8 @@ class Restaurant(Base):
     # Given by the waiter only to guests at an open table; never sent to a model.
     wifi_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     wifi_password: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Shown to every guest who can review, whatever they rate.
+    google_review_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     languages: Mapped[list[str]] = mapped_column(
         ARRAY(Text),

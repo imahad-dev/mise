@@ -104,6 +104,10 @@ export function getDictionary(locale: string | undefined | null): TranslationDic
       ...en.order,
       ...(raw.order || {}),
     },
+    review: {
+      ...en.review,
+      ...(raw.review || {}),
+    },
   };
 }
 

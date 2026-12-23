@@ -282,6 +282,7 @@ export function settingsBody(form: Record<string, string | undefined>, sample: b
     sitting_code_required: form.sitting_code_required === "on",
     wifi_name: value("wifi_name"),
     wifi_password: value("wifi_password"),
+    google_review_url: value("google_review_url"),
     ...(serviceAllowed ? { service_charge_rate: serviceRateFraction(form.service_charge_rate ?? "") } : {}),
   };
 }
@@ -311,7 +312,7 @@ export function settingsErrors(status: number, body: unknown): Record<string, st
     const out: Record<string, string> = {};
     for (const d of detail as { loc?: unknown[]; msg?: string }[]) {
       const field = String(d.loc?.[1] ?? "form");
-      out[field] ??= d.msg ?? "Invalid value";
+      out[field] ??= (d.msg ?? "Invalid value").replace(/^Value error, /, "");
     }
     return out;
   }

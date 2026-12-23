@@ -213,4 +213,18 @@ export const en: TranslationDict = {
     soldOut: "Sorry, sold out today: {names}. We took it off your order.",
     failed: "Your order didn't go through. Please try again or call a waiter.",
   },
+  review: {
+    title: "How was your visit?",
+    star: "{n} out of 5 stars",
+    dishes: "How were the dishes?",
+    liked: "Liked {dish}",
+    disliked: "Didn't like {dish}",
+    comment: "Anything to add? (optional)",
+    private: "Only the restaurant sees this.",
+    send: "Send",
+    sending: "Sending…",
+    thanks: "Thank you for your feedback!",
+    failed: "Your review didn't go through. Please try again.",
+    google: "Review us on Google",
+  },
 };

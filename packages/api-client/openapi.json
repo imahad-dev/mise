@@ -573,6 +573,62 @@
         }
       }
     },
+    "/api/guest/bill/review": {
+      "post": {
+        "tags": [
+          "guest"
+        ],
+        "summary": "Send Review",
+        "description": "One private review per phone per paid bill; it cannot be changed afterwards.",
+        "operationId": "send_review_api_guest_bill_review_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestBillDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated or expired session"
+          },
+          "404": {
+            "description": "Not an order of this session"
+          },
+          "409": {
+            "description": "Not paid (or not collected) yet, or already reviewed"
+          },
+          "422": {
+            "description": "Invalid stars, comment or dishes"
+          }
+        }
+      }
+    },
     "/api/guest/bill/payment": {
       "post": {
         "tags": [
@@ -2445,7 +2501,7 @@
           "owner"
         ],
         "summary": "Patch Settings",
-        "description": "Update payment details, the extra call reason, the pickup prefix and whether guests are\nasked for a table number.\n\nOmitted (or null) `payment_details` and `sitting_code_required` stay as they are; a given\n`payment_details` replaces the whole object;\n`pickup_prefix: null` clears the prefix (pickup numbers then print K-\u2026);\n`service_extra_label: null` or \"\" clears the extra call reason.\n`wifi_name` / `wifi_password`: null or \"\" clears.",
+        "description": "Update payment details, the extra call reason, the pickup prefix and whether guests are\nasked for a table number.\n\nOmitted (or null) `payment_details` and `sitting_code_required` stay as they are; a given\n`payment_details` replaces the whole object;\n`pickup_prefix: null` clears the prefix (pickup numbers then print K-\u2026);\n`service_extra_label: null` or \"\" clears the extra call reason.\n`wifi_name` / `wifi_password` / `google_review_url`: null or \"\" clears.",
         "operationId": "patch_settings_api_restaurants__slug__settings_patch",
         "parameters": [
           {
@@ -2834,6 +2890,58 @@
           },
           "404": {
             "description": "Demo mode disabled or restaurant not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restaurants/{slug}/reviews": {
+      "get": {
+        "tags": [
+          "owner"
+        ],
+        "summary": "Get Reviews",
+        "description": "The last 30 days in numbers, the dishes guests didn't like, and the latest 50 reviews.",
+        "operationId": "get_reviews_api_restaurants__slug__reviews_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerReviewsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Unauthorized (Owner only)"
+          },
+          "404": {
+            "description": "Restaurant not found"
           },
           "422": {
             "description": "Validation Error",
@@ -4768,6 +4876,48 @@
         ],
         "title": "DemoVenueInfo"
       },
+      "DishRating": {
+        "properties": {
+          "menu_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Menu Item Id"
+          },
+          "liked": {
+            "type": "boolean",
+            "title": "Liked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "menu_item_id",
+          "liked"
+        ],
+        "title": "DishRating"
+      },
+      "DislikedDish": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "down": {
+            "type": "integer",
+            "title": "Down"
+          },
+          "up": {
+            "type": "integer",
+            "title": "Up"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "down",
+          "up"
+        ],
+        "title": "DislikedDish"
+      },
       "ExtrasSummary": {
         "properties": {
           "attach_rate_pct": {
@@ -5293,6 +5443,16 @@
             "type": "integer",
             "title": "Pay Forward Count",
             "default": 0
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuestReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5812,6 +5972,40 @@
           "method"
         ],
         "title": "GuestPaymentRequest"
+      },
+      "GuestReview": {
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "title": "Sent"
+          },
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewDishOption"
+            },
+            "type": "array",
+            "title": "Dishes"
+          },
+          "google_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent",
+          "dishes",
+          "google_url"
+        ],
+        "title": "GuestReview",
+        "description": "On the guest's bill once this order can be reviewed, or has been."
       },
       "GuestSessionResponse": {
         "properties": {
@@ -7360,6 +7554,90 @@
         ],
         "title": "OwnerMenuTranslation"
       },
+      "OwnerReview": {
+        "properties": {
+          "stars": {
+            "type": "integer",
+            "title": "Stars"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "table_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Table Label"
+          },
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedDish"
+            },
+            "type": "array",
+            "title": "Dishes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stars",
+          "comment",
+          "created_at",
+          "table_label",
+          "dishes"
+        ],
+        "title": "OwnerReview"
+      },
+      "OwnerReviewsResponse": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ReviewSummary"
+          },
+          "disliked": {
+            "items": {
+              "$ref": "#/components/schemas/DislikedDish"
+            },
+            "type": "array",
+            "title": "Disliked"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerReview"
+            },
+            "type": "array",
+            "title": "Reviews"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "summary",
+          "disliked",
+          "reviews"
+        ],
+        "title": "OwnerReviewsResponse"
+      },
       "OwnerSize": {
         "properties": {
           "id": {
@@ -8046,6 +8324,18 @@
               }
             ],
             "title": "Wifi Password"
+          },
+          "google_review_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Review Url"
           }
         },
         "type": "object",
@@ -8298,6 +8588,104 @@
         ],
         "title": "RedAlerts"
       },
+      "ReviewDishOption": {
+        "properties": {
+          "menu_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Menu Item Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "menu_item_id",
+          "name"
+        ],
+        "title": "ReviewDishOption"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "stars": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Stars"
+          },
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/DishRating"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Dishes",
+            "default": []
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stars"
+        ],
+        "title": "ReviewRequest"
+      },
+      "ReviewSummary": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "average": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "average"
+        ],
+        "title": "ReviewSummary"
+      },
+      "ReviewedDish": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "liked": {
+            "type": "boolean",
+            "title": "Liked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "liked"
+        ],
+        "title": "ReviewedDish"
+      },
       "ServiceCallRequest": {
         "properties": {
           "reason": {
@@ -8518,6 +8906,17 @@
               }
             ],
             "title": "Wifi Password"
+          },
+          "google_review_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Review Url"
           }
         },
         "type": "object",
@@ -8530,7 +8929,8 @@
           "service_charge_allowed",
           "tax_rule",
           "wifi_name",
-          "wifi_password"
+          "wifi_password",
+          "google_review_url"
         ],
         "title": "SettingsResponse"
       },
