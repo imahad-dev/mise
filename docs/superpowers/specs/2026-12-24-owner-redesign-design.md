@@ -224,7 +224,8 @@ does not request them. Staff-only accounts still land on Kitchen after signing i
 ## Other pages
 
 - **Floor:** the same tiles and colours, with every action it has now. "Open" becomes a quiet button,
-  so red is only for tables that need someone. Table codes, declining, closing, the shared-chai tile
+  so red is only for tables that need someone. Table codes (now at the top of
+  the screen instead of inside the tile), declining, closing, the shared-chai tile
   and the stale warning stay.
 - **Bills:** the same sections, counter columns and sheet, restyled. A bill a guest has asked for
   comes first and is marked in amber or red with its waiting time. The printed bill keeps the venue's
@@ -238,12 +239,12 @@ does not request them. Staff-only accounts still land on Kitchen after signing i
   to earn more" and "Sold most, last 28 days" from the existing report; then the existing service
   report.
 - **Sales (Last 28 days tab):** everything else the brief holds now: revenue, average order, margin,
-  service charge, extras, the summary and its source mark, the menu chart, pairings, busy hours,
+  service charge, extras, the summary and its source mark, the menu chart,
   payments and tax, the forecast, shared chai and "Generate demo data".
 - **Reviews:** the same figures and lists. Low ratings are in ink, not red.
 - **What-if:** the same calculator and results, with plain labels.
 - **Menu:** one table row per dish: English name with the local name beside it, section, price, cost,
-  what you keep, allergens, on the menu or sold out. Prices use the venue's currency. For a dish with
+  price less cost (UK and Dubai prices include VAT, so it is not called what you keep), allergens, on the menu or sold out. Prices use the venue's currency. For a dish with
   sizes, the row shows "from" the lowest price and that size's cost (the owner menu
   response gains `unit_cost` per size; it is stored already). Search, section and status
   filters work on the loaded list. Opening a row shows the existing serves, spice and choice editors,
