@@ -3100,7 +3100,7 @@ One Naan is Rs 150 in the demo menu (`data/seed/angeethi_house.json`). The refus
 
 - [ ] **Step 1: Guest pages did not change.** Build `main` in a separate worktree and compare full-page screenshots of the guest menu, dish page, order page and landing for all four venues, in each language, before and after. Only the landing logo may differ. Also compare `/bills/{id}/print` and the QR print view.
 
-- [ ] **Step 2: Look at every owner page** at 1440, 768 and 390 px with real demo data, plus these states: no tables, nothing paid today, first day of a venue (no usual), 80 paid bills, a table of each state, a long Urdu dish name, API stopped for a minute. Fix what looks wrong; judge the picture, not the code.
+- [ ] **Step 2: Look at every owner page** at 1440, 768 and 390 px with real demo data, plus these states: no tables, nothing paid today, first day of a venue (no usual), 80 paid bills, a table of each state, a long Urdu dish name, API stopped for a minute. Fix what looks wrong in the picture, whatever the code says.
 
 - [ ] **Step 3: Run both design checkers** (from a scratch folder, so no working files land in the repo) on Today, Floor, Bills, Kitchen, Sales, Menu and sign-in: taste-skill `inspect.mjs <url> --app` with 0 FAIL, and `impeccable detect`. Write down any warning kept, and why.
 
