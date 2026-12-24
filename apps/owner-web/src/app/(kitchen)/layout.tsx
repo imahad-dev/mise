@@ -32,7 +32,9 @@ export default function KitchenLayout({
           Demo environment: synthetic data
         </div>
       )}
-      <VenueProvider>{children}</VenueProvider>
+      <main className="flex flex-1 flex-col">
+        <VenueProvider>{children}</VenueProvider>
+      </main>
     </div>
   );
 }
