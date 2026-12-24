@@ -58,7 +58,7 @@ export function TableTile({ tile: t, currency, wait, busy, onAction, nameHref, c
     <div data-table={t.label} className={`flex h-full min-h-[178px] flex-col p-3 transition-colors duration-200 ${tileColour(t)}`}>
       <div className="flex items-start justify-between gap-2">
         {nameHref ? (
-          <Link href={nameHref} className={name}>
+          <Link href={nameHref} className={`${name} min-h-11 min-w-11`}>
             {t.label}
           </Link>
         ) : (
