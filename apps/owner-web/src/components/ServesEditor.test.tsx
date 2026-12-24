@@ -33,8 +33,8 @@ describe("ServesEditor", () => {
     const fetchMock = vi.fn(async () => new Response("{}"));
     vi.stubGlobal("fetch", fetchMock);
     const sizes = [
-      { id: "s1", label: "Half", price: "900", serves_min: 1, serves_max: 2 },
-      { id: "s2", label: "Full", price: "1700", serves_min: null, serves_max: null },
+      { id: "s1", label: "Half", price: "900", unit_cost: "300", serves_min: 1, serves_max: 2 },
+      { id: "s2", label: "Full", price: "1700", unit_cost: "600", serves_min: null, serves_max: null },
     ];
     render(<ServesEditor slug="v" itemId="d1" servesMin={null} servesMax={null} sizes={sizes} onSaved={() => {}} />);
     fireEvent.change(screen.getByLabelText("Full serves from"), { target: { value: "3" } });

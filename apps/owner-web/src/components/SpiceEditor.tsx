@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import type { OwnerMenuItem } from "../lib/menu";
 
 const LEVELS = ["None", "Mild", "Medium", "Hot"];
 
@@ -8,7 +9,7 @@ interface SpiceEditorProps {
   slug: string;
   itemId: string;
   level: number | null;
-  onSaved: () => void;
+  onSaved: (updated: OwnerMenuItem) => void;
 }
 
 /** How hot a dish is; the waiter repeats it and never guesses when it is not set. */
@@ -28,7 +29,7 @@ export function SpiceEditor({ slug, itemId, level, onSaved }: SpiceEditorProps) 
       setError("Spice level not saved. Try again.");
       return;
     }
-    onSaved();
+    onSaved(await res.json());
   };
 
   return (

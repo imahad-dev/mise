@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import type { OwnerMenuItem } from "../lib/menu";
 
 export interface OwnerSize {
   id: string;
   label: string;
   price: string | number;
+  unit_cost: string | number;
   serves_min: number | null;
   serves_max: number | null;
 }
@@ -16,7 +18,7 @@ interface ServesEditorProps {
   servesMin: number | null;
   servesMax: number | null;
   sizes: OwnerSize[];
-  onSaved: () => void;
+  onSaved: (updated: OwnerMenuItem) => void;
 }
 
 interface Row {
@@ -61,7 +63,7 @@ export function ServesEditor({ slug, itemId, servesMin, servesMax, sizes, onSave
             : `Could not save serves (${res.status})`,
         );
       }
-      onSaved();
+      onSaved(await res.json());
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
