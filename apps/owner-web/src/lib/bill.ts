@@ -264,11 +264,11 @@ export const isExpiredUnpaid = (b: Pick<BillSummary, "status" | "cancel_reason" 
 
 /** Collected can be undone for 60 s (server clock). */
 export const UNDO_MS = 60_000;
-export const undoSecondsLeft = (startedAt: number, now: number) => Math.max(0, Math.ceil((startedAt + UNDO_MS - now) / 1000));
+export const undoSecondsLeft = (startedAt: number, now: number) => Math.min(UNDO_MS / 1000, Math.max(0, Math.ceil((startedAt + UNDO_MS - now) / 1000)));
 
 /**
  * Seconds of undo left on a "Just collected" queue row, 0 when it is not one.
- * shortcut: counts collected_at (server clock) on the device clock, so a skewed device shows a shifted countdown; the server still decides.
+ * `now` is the server's time, as `collected_at` is.
  */
 export const collectedUndoLeft = (row: Pick<BillSummary, "pickup_label" | "collected_at">, now: number) =>
   row.pickup_label && row.collected_at ? undoSecondsLeft(Date.parse(row.collected_at), now) : 0;

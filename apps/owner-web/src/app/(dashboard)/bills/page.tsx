@@ -33,8 +33,8 @@ const COLUMNS: { key: CounterColumn; title: string }[] = [
 ];
 // pay_forward_balance: loaded with the counter queue only.
 type BillList = { bills: BillSummary[]; restaurant_timezone: string; pay_forward_balance?: number };
-/** `clockGap`: the server's clock minus this device's, so a request ages here exactly as on the Floor. */
-type Loaded = BillList & { loadedAt: number; clockGap: number };
+/** `clockGap`: the server's clock minus this device's, so a request ages here exactly as on the Floor. `tab`: whose bills these are. */
+type Loaded = BillList & { loadedAt: number; clockGap: number; tab: string };
 
 const LEVEL = { none: "bg-busy text-terracotta", amber: "bg-soon text-soon-ink", red: "bg-now text-cream" };
 
@@ -69,13 +69,14 @@ export default function BillsPage() {
   const [announce, setAnnounce] = useState("");
   const [now, setNow] = useState(() => Date.now());
 
+  const tab = `${kind} ${view}`;
   const fetchBills = useCallback(async (): Promise<Loaded> => {
     const get = async (query: string): Promise<Loaded> => {
       const res = await fetch(`/api/restaurants/${slug}/bills?status=${query}&kind=${kind}`);
       if (!res.ok) throw new Error(await apiError(res));
       const loadedAt = Date.now();
       const clockGap = Date.parse(res.headers.get("date") ?? "") - loadedAt || 0;
-      return { ...((await res.json()) as BillList), loadedAt, clockGap };
+      return { ...((await res.json()) as BillList), loadedAt, clockGap, tab };
     };
     if (kind === "table" || view === "cancelled") return get(view);
     // Counter queue: unpaid bills are open; paid ones (preparing, ready, just collected) come
@@ -91,9 +92,9 @@ export default function BillsPage() {
     };
     const [open, settled, payForward] = await Promise.all([get("open"), get("settled&queue=true"), floor()]);
     return { ...open, bills: [...open.bills, ...settled.bills], pay_forward_balance: payForward };
-  }, [slug, view, kind]);
+  }, [slug, view, kind, tab]);
 
-  const { data, error: listError, refetch } = useSse<Loaded>({
+  const { data: loaded, error: listError, refetch } = useSse<Loaded>({
     url: slug ? `/api/restaurants/${slug}/kitchen/stream` : null,
     enabled: Boolean(slug),
     fetchState: fetchBills,
@@ -102,6 +103,9 @@ export default function BillsPage() {
       if (isBillEvent(e.data)) setBillVersion((v) => v + 1);
     },
   });
+
+  // Another tab's bills are still held until this tab's arrive.
+  const data = loaded?.tab === tab ? loaded : null;
 
   // useSse keeps the latest fetchState in a ref; switching tabs reloads with the new filter.
   useEffect(() => {
@@ -179,11 +183,11 @@ export default function BillsPage() {
   };
 
   const bills = data?.bills ?? [];
-  const justCollected = kind === "counter" && view === "open" ? bills.filter((b) => collectedUndoLeft(b, now) > 0) : [];
   const currency = venue?.currency ?? "PKR";
   const timeZone = data?.restaurant_timezone ?? "UTC";
   // The one-second tick can be behind a fresh load.
   const serverNow = data ? Math.max(now, data.loadedAt) + data.clockGap : now;
+  const justCollected = kind === "counter" && view === "open" ? bills.filter((b) => collectedUndoLeft(b, serverNow) > 0) : [];
   const pickup = (b: BillSummary) => pickupText(b, timeZone, serverNow);
 
   return (
@@ -218,7 +222,9 @@ export default function BillsPage() {
         <PayForwardTile slug={slug} balance={data?.pay_forward_balance ?? null} onChanged={() => void refetch()} />
       )}
 
-      {kind === "counter" && view === "open" ? (
+      {!data ? (
+        !listError && <p className="text-ink-muted">Loading…</p>
+      ) : kind === "counter" && view === "open" ? (
         <div className="grid gap-x-6 gap-y-8 md:grid-cols-3">
           {COLUMNS.map((col) => {
             const rows = bills.filter((b) => counterColumn(b) === col.key);
@@ -281,7 +287,7 @@ export default function BillsPage() {
                             disabled={!b.order_id || inFlight.includes(b.order_id)}
                             onClick={() => b.order_id && void collect(b.order_id, pickup(b), true)}
                           >
-                            Undo <span aria-hidden="true">({collectedUndoLeft(b, now)} s)</span>
+                            Undo <span aria-hidden="true">({collectedUndoLeft(b, serverNow)} s)</span>
                           </Button>
                         </li>
                       ))}
@@ -292,7 +298,7 @@ export default function BillsPage() {
             );
           })}
         </div>
-      ) : data && bills.length === 0 ? (
+      ) : bills.length === 0 ? (
         <p className="border-t border-line py-4 text-ink-muted">
           {view === "open" ? "No open bills right now." : "No cancelled bills."}
         </p>

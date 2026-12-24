@@ -75,3 +75,31 @@ it("does not age a cancelled bill", async () => {
   expect(within(row("T1")).getByText("Bill requested").parentElement!.className).toContain("bg-busy");
   expect(row("T1").textContent).not.toMatch(/\d min/);
 });
+
+it("never shows one tab's bills, or an empty queue, under another tab that did not load", async () => {
+  await show([bill("T1")]);
+  let answer: (r: Response) => void = () => {};
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => (answer = r))));
+  fireEvent.click(screen.getByRole("tab", { name: "Cancelled" }));
+  expect(screen.queryByRole("button", { name: /^Table T1/ })).toBeNull();
+  expect(screen.getByText("Loading…", { ignore: "dialog *" })).toBeTruthy();
+  await act(async () => { answer(Response.json({ detail: "Down for a moment" }, { status: 500 })); });
+  expect(screen.getByRole("alert").textContent).toBe("Down for a moment");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+  fireEvent.click(screen.getByRole("tab", { name: "Open" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Counter" }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.queryByText("None")).toBeNull();
+  expect(screen.getByRole("alert")).toBeTruthy();
+});
+
+it("counts the undo down by the server's clock", async () => {
+  // This tablet runs 4 minutes slow: collected 10 seconds ago looks almost 4 minutes in the future to it.
+  const collected = new Date(DEVICE + 4 * 60_000 - 10_000).toISOString();
+  await show([bill("", { pickup_label: "K-001", table_label: null, order_id: "o1", order_status: "bumped", collected_at: collected })], 4);
+  fireEvent.click(screen.getByRole("tab", { name: "Counter" }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("button", { name: "Undo K-001 collected" }).textContent).toBe("Undo (50 s)");
+  await act(() => vi.advanceTimersByTimeAsync(51_000));
+  expect(screen.queryByRole("button", { name: "Undo K-001 collected" })).toBeNull();
+});
