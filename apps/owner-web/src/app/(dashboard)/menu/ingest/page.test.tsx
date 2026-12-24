@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import MenuIngestPage from "./page";
+
+const { venueValue } = vi.hoisted(() => ({ venueValue: { venue: { slug: "v", currency: "PKR" } } }));
+vi.mock("../../../../lib/venue", () => ({ useVenue: () => venueValue, useSlugRef: (slug: string) => ({ current: slug }) }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const dish = (over: object = {}) => ({
+  id: "1", category: "Mains", price: "450", unit_cost: "0", allergens: ["milk", "tree_nuts"], allergen_verified: false, dietary_verified: false,
+  translations: [{ language: "en", name: "Korma", description: "Slow cooked" }], ...over,
+});
+const read = async (reply: () => Response | Promise<Response>) => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => reply());
+  vi.stubGlobal("fetch", fetch);
+  render(<MenuIngestPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Read the menu" }));
+  return fetch;
+};
+
+describe("Add from a photo", () => {
+  it("sends the same request and says it is reading", async () => {
+    const fetch = await read(() => new Promise<Response>(() => undefined));
+    expect(fetch.mock.calls.map(([url, init]) => [url, JSON.parse(String(init?.body))])).toEqual([
+      ["/api/restaurants/v/menu-items/ingest", { image_url: "https://example.com/menu.jpg", language: "en" }],
+    ]);
+    expect((screen.getByRole("button", { name: "Reading the photo…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("3 photos an hour in the demo")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/VLM|ingest|extract|IP\b/i);
+  });
+
+  it("shows what it read as not checked, and that guests can already see it", async () => {
+    await read(() => Response.json({
+      created_count: 2,
+      items: [dish(), dish({ id: "2", allergens: [], translations: [{ language: "ur", name: "کڑاہی", description: "" }] })],
+    }));
+    expect(await screen.findByRole("heading", { name: "Check these now" })).toBeTruthy();
+    // The server puts read dishes on the menu at once, so the page must not say guests are waiting.
+    expect(screen.getByRole("status").textContent).toBe(
+      "2 dishes added. Guests can already see them, and nobody has checked their allergens. Check names, prices and allergens in Menu.",
+    );
+    expect(screen.getByText("Contains milk, tree nuts")).toBeTruthy();
+    expect(screen.getByText("No allergens listed")).toBeTruthy();
+    expect(screen.getAllByText("Not checked")).toHaveLength(2); // also the dish with no allergens read
+    expect(screen.getByText("کڑاہی").getAttribute("dir")).toBe("auto");
+    expect(screen.getByRole("link", { name: "Check in Menu" }).getAttribute("href")).toBe("/menu");
+  });
+
+  it("says when the photo held no dishes", async () => {
+    await read(() => Response.json({ created_count: 0, items: [] }));
+    expect((await screen.findByRole("status")).textContent).toBe("No dishes found in this photo. Nothing was added.");
+  });
+
+  it("names the demo limit only when that is what stopped it", async () => {
+    await read(() => Response.json({ detail: "Demo limit reached: maximum 3 menu ingestions per hour per IP" }, { status: 429 }));
+    expect((await screen.findByRole("alert")).textContent).toBe("That was 3 photos in an hour, the most the demo allows. Try again later.");
+    cleanup();
+    await read(() => Response.json({ detail: "ai_unavailable" }, { status: 429 }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't read the photo (429). Try again later.");
+    cleanup();
+    await read(() => Promise.reject(new TypeError("Failed to fetch")));
+    expect((await screen.findByRole("alert")).textContent).toBe("Network error. Try again.");
+  });
+});
