@@ -86,6 +86,8 @@ export const dayText = (day: string, parts: Intl.DateTimeFormatOptions = { weekd
 
 export const clock = (ms: number, timeZone?: string) => new Date(ms).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
 
+export const hourText = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
+
 export const minutesText = (ms: number) => `${Math.floor(ms / 60_000)} min`;
 
 /** Bill amounts before what goes on top: the tax too, where menu prices leave it out. */

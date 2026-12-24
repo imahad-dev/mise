@@ -1,3 +1,5 @@
+import { hourText } from "./today";
+
 /** Mirrors services/api/src/schemas/service_report.py. Durations are whole seconds, null without data. */
 export type Stage = "first_order" | "approval" | "kitchen" | "bill";
 
@@ -37,6 +39,6 @@ export function formatDuration(seconds: number | null): string {
   return `${m} ${m === 1 ? "minute" : "minutes"}`;
 }
 
-/** A local hour as its one-hour span, e.g. 18 -> "18:00–19:00". */
+/** A local hour as its one-hour span, e.g. 18 -> "6 pm–7 pm". */
 export const hourSpan = (hour: number) =>
-  `${String(hour).padStart(2, "0")}:00–${String((hour + 1) % 24).padStart(2, "0")}:00`;
+  `${hourText(hour)}–${hourText(hour + 1)}`;

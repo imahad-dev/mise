@@ -3,7 +3,7 @@
 import React from "react";
 import { formatPrice } from "ui";
 import { useWidth } from "../hooks/use-width";
-import { paidWords, type TodaySales } from "../lib/today";
+import { hourText, paidWords, type TodaySales } from "../lib/today";
 
 type Point = [hour: number, total: number];
 
@@ -37,7 +37,6 @@ export function moneyTicks(max: number): number[] {
 const LEFT = 44; // room for the amounts
 const RIGHT = 8;
 const TOP = 28; // room for a name above the highest point
-const hourText = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
 const short = new Intl.NumberFormat("en", { notation: "compact" });
 /** A white edge keeps a name readable where a line runs behind it. */
 const NAME = "stroke-paper stroke-4 [paint-order:stroke]";
