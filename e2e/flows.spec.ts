@@ -140,13 +140,14 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
 
     await page.goto(`${OWNER}/brief`);
     await expect(switcher).toHaveValue(KEHWA);
-    await expect(page.getByRole("heading", { name: /Revenue Brief/ })).toBeVisible();
-    // The first brief after fresh demo data fits and backtests the forecast: seconds, not instant.
-    await expect(page.getByText("Crunching order history…")).toBeHidden({ timeout: 60_000 });
+    await expect(page).toHaveURL(/\/sales$/);
+    await expect(page.getByRole("heading", { name: "Sales", exact: true })).toBeVisible();
+    // The first report after fresh demo data fits and tests the forecast: seconds, not instant.
+    await expect(page.getByRole("heading", { name: "Ways to earn more" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("tab", { name: "Last 28 days" }).click();
     await expect(page.getByRole("heading", { name: "Payments and tax" })).toBeVisible();
     await expect(page.getByText("Average order value")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Ranked actions" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "7-day demand forecast" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What next week may bring" })).toBeVisible();
     await page.screenshot({ path: "test-results/screens/owner-brief-desktop.png", fullPage: true });
 
     await page.goto(`${OWNER}/ai`);

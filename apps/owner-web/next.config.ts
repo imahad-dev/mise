@@ -8,9 +8,9 @@ const nextConfig: NextConfig = {
   transpilePackages: ["ui"],
   outputFileTracingRoot: path.join(process.cwd(), "../../"),
 
-  // Until the Sales page exists, its menu link opens the revenue brief.
+  // Sales was the revenue brief; old links still open it.
   async redirects() {
-    return [{ source: "/sales", destination: "/brief", permanent: false }];
+    return [{ source: "/brief", destination: "/sales", permanent: false }];
   },
 
   async rewrites() {

@@ -1,5 +1,6 @@
 // Types and pure helpers for the analytics brief and what-if pages.
 import { formatPrice } from "ui";
+import { dayText } from "./today";
 
 export type MenuClass = "star" | "plowhorse" | "puzzle" | "dog";
 
@@ -98,17 +99,19 @@ export interface DailyBrief {
   summary_source: "llm" | "template";
 }
 
+/** Text colours; the chart's dots take them as currentColor. */
 export const CLASS_COLORS: Record<MenuClass, string> = {
-  star: "#4A5D3A",
-  plowhorse: "#6B5A48",
-  puzzle: "#B5462B",
-  dog: "#8A1C12",
+  star: "text-good",
+  plowhorse: "text-ink-muted",
+  puzzle: "text-terracotta",
+  dog: "text-field",
 };
 
-export const METHOD_LABELS: Record<string, string> = {
-  seasonal_naive: "Seasonal naive",
-  trailing_4w_mean: "4-week mean",
-  hgb: "Gradient boosting",
+export const CLASS_WORDS: Record<MenuClass, string> = {
+  star: "Sells well, earns well",
+  plowhorse: "Sells well, earns little",
+  puzzle: "Earns well, sells little",
+  dog: "Sells little, earns little",
 };
 
 /** "Revenue (excl. VAT)" where menu prices include VAT: these figures are net of it. */
@@ -123,8 +126,91 @@ export function sharePct(v: number): string {
   return `${(v * 100).toFixed(1)}%`;
 }
 
-export function wapePct(v: number | null | undefined): string {
-  return v == null ? "n/a" : `${(v * 100).toFixed(1)}%`;
+/** How the forecast did on weeks already past. Never claims a test that was not done. */
+export function testedText(f: DailyBrief["forecast"]): string {
+  if (f.low_confidence || !f.backtest.length) return `Too little history to test (${f.history_days} days).`;
+  const off = (method: string | null) => f.backtest.find((b) => b.method === method)?.wape ?? null;
+  const mine = off(f.method);
+  if (mine === null) return "Could not be tested: nothing sold in the test weeks.";
+  const pct = (wape: number) => `${Math.round(wape * 100)}%`;
+  const naive = f.method === "seasonal_naive" ? null : off("seasonal_naive");
+  return `Tested on past weeks: off by about ${pct(mine)}.${naive === null ? "" : ` Repeating the week before was off by about ${pct(naive)}.`}`;
+}
+
+/** "Karahi — 1 kg" reads "Karahi (1 kg)" inside a sentence. Only a size row has an option. */
+export const dishName = (name: string, optionId: string | null) => (optionId ? name.replace(/ — ([^—]+)$/, " ($1)") : name);
+
+/** Weekly averages are quarters (28 days / 4), too fine for a sentence. */
+const perWeek = (n: number) => (Number.isInteger(n) ? `${n}` : `about ${n >= 10 ? Math.round(n) : n.toFixed(1)}`);
+
+// Mirrors REPRICE_PCT in services/api/src/services/brief.py; "4% fewer" below is its elasticity of -0.8.
+const REPRICE = 1.05;
+
+/** A suggestion in an owner's words. Every number comes from the server's evidence. */
+export function actionWords(a: BriefAction, currency: string, pricesIncludeTax: boolean): { title: string; why: string; how: string } {
+  const dish = dishName(a.item, a.option_id);
+  const n = (key: string) => Number(a.evidence[key]);
+  const net = (v: number) => exVat(money(v, currency), pricesIncludeTax);
+  const week = perWeek(n("weekly_units"));
+  switch (a.type) {
+    case "promote_puzzle":
+      return {
+        title: `Put ${dish} where guests see it first`,
+        why: `You keep ${net(n("unit_margin"))} on each one, but sell only ${week} a week.`,
+        how: `Estimated as if a fifth more sold each week. Your typical dish sold ${n("median_units")} in the 28 days.`,
+      };
+    case "reprice_plowhorse":
+      return {
+        // Where menu prices include VAT the evidence is net of it: a price no guest ever sees.
+        title: pricesIncludeTax
+          ? `Raise the price of ${dish} by 5%`
+          : `Raise ${dish} from ${money(n("price"), currency)} to ${money(n("price") * REPRICE, currency)}`,
+        why: `You sell ${week} a week, but each one has earned you less than your typical dish.`,
+        how:
+          "Estimated with a price 5% higher and 4% fewer sold. " +
+          `It sells for ${net(n("price"))} and its ingredients cost ${money(n("unit_cost"), currency)}; on a typical dish you keep ${net(n("median_unit_margin"))}.`,
+      };
+    case "review_dog": {
+      const margin = n("unit_margin");
+      return {
+        title: `Rework, reprice or replace ${dish}`,
+        why: `You sell only ${week} a week, and ${margin < 0 ? "lose" : "keep"} ${net(Math.abs(margin))} on each one.`,
+        how: `Estimated as if those sales went to a typical dish instead, where you keep ${net(n("median_unit_margin"))}.`,
+      };
+    }
+    case "prep_target": {
+      const day = /\d{4}-\d{2}-\d{2}/.exec(a.title)?.[0];
+      // {"Naan forecast / prep": "15.2 / 26"}
+      const dishes = Object.entries(a.evidence).map(([key, v]) => [key.replace(/ forecast \/ prep$/, ""), ...String(v).split(" / ")]);
+      return {
+        title: day ? `Get ready for ${dayText(day)}` : "Get ready",
+        why: `Have enough for ${dishes.map(([name, , prep]) => `${prep} ${name}`).join(", ")}.`,
+        how: `Estimated sales: ${dishes.map(([name, sales]) => `${sales} ${name}`).join(", ")}. The amounts to have ready are the top of the likely range, rounded up.`,
+      };
+    }
+  }
+}
+
+/** "+Rs 101", "-Rs 101", or plain zero. */
+export function impactText(v: number, currency: string): string {
+  const amount = money(Math.abs(v), currency);
+  return /[1-9]/.test(amount) ? `${v > 0 ? "+" : "-"}${amount}` : amount;
+}
+
+/** Whole dishes by units sold: the sizes of one dish count together. */
+export function bestSellers(items: MenuEngineeringItem[], count = 5): { id: string; name: string; weekly: number; margin: number }[] {
+  const dishes = new Map<string, { name: string; units: number; weekly: number; kept: number }>();
+  for (const i of items) {
+    const d = dishes.get(i.item_id) ?? { name: i.option_id ? i.name.replace(/ — [^—]+$/, "") : i.name, units: 0, weekly: 0, kept: 0 };
+    d.units += i.units;
+    d.weekly += i.weekly_units;
+    d.kept += i.contribution;
+    dishes.set(i.item_id, d);
+  }
+  return [...dishes]
+    .sort(([, a], [, b]) => b.units - a.units)
+    .slice(0, count)
+    .map(([id, d]) => ({ id, name: d.name, weekly: d.weekly, margin: d.kept / d.units }));
 }
 
 export interface QuadrantPoint {
@@ -152,6 +238,33 @@ export function quadrantLayout(
     medianX: sx(thresholds.median_units),
     medianY: sy(thresholds.median_unit_margin),
   };
+}
+
+export interface DotName {
+  text: string;
+  x: number;
+  y: number;
+  anchor: "start" | "end";
+}
+
+/** Names beside the dots, most sold first, wherever one fits without touching a dot or another name. */
+export function placeNames(points: QuadrantPoint[], left: number, right: number): DotName[] {
+  const taken = points.map((p) => ({ l: p.x - 6, r: p.x + 6, t: p.y - 6, b: p.y + 6 }));
+  const names: DotName[] = [];
+  for (const p of points) {
+    const text = dishName(p.item.name, p.item.option_id);
+    const width = text.length * 6.5; // 12px Archivo
+    for (const anchor of ["start", "end"] as const) {
+      const x = anchor === "start" ? p.x + 10 : p.x - 10;
+      const l = anchor === "start" ? x : x - width;
+      const box = { l, r: l + width, t: p.y - 7, b: p.y + 7 };
+      if (box.l < left || box.r > right || taken.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t)) continue;
+      taken.push(box);
+      names.push({ text, x, y: p.y + 4, anchor });
+      break;
+    }
+  }
+  return names;
 }
 
 export interface ForecastRow {
