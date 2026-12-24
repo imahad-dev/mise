@@ -1,5 +1,7 @@
 """API tests: simulated demo orders, deterministic brief, forecast_run storage and what-if."""
 
+import json
+import re
 import uuid
 from datetime import date, timedelta
 from unittest.mock import patch
@@ -20,7 +22,7 @@ from src.models.order import Order, OrderItem
 from src.models.restaurant import Restaurant
 from src.redis_client import redis_client
 from src.services.analytics import Window
-from src.services.brief import fmt_money
+from src.services.brief import compute_brief, fmt_money
 from src.services.narrative import numbers_grounded
 
 
@@ -211,6 +213,24 @@ async def test_simulated_orders_feed_brief_and_forecast(
         )
     ).scalar_one()
     assert runs == 1
+
+    # The model is sent plain names only, so it has no jargon to repeat to the owner.
+    sent: list[str] = []
+
+    class Capture:
+        async def chat(self, messages, **kwargs):
+            sent.extend(m["content"] for m in messages)
+            raise RuntimeError("captured")
+
+    await compute_brief(db_session, seeded_restaurant, Capture())
+    _, user = sent
+    jargon = r"margin|lift|wape|backtest|median|method|forecast|plowhorse|puzzle|elastic|aov|kpi"
+    assert re.findall(jargon, user, re.I) == []
+    facts = json.loads(user)
+    assert facts["totals"]["kept_after_ingredients"] == k["contribution_margin"]
+    assert facts["totals"]["revenue"] == k["revenue"]
+    assert len(facts["ways_to_earn_more"]) == len(brief["actions"])
+    assert numbers_grounded(again["summary"], facts)
 
     # What-if: demand surge is exact arithmetic on the same baseline
     resp = await client.post(

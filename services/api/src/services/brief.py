@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import re
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -325,18 +326,82 @@ def fmt_money(currency: str, amount: float | Decimal) -> str:
     return f"{sign}{_SYMBOLS.get(currency, currency + ' ')}{value:,.2f}"
 
 
+def _day(iso: str) -> str:
+    """2026-12-23 becomes "23 December", as the Sales page writes it."""
+    d = date.fromisoformat(iso)
+    return f"{d.day} {d:%B}"
+
+
+def plain_title(a: dict) -> str:
+    """An action as the Sales page names it (actionWords in owner-web's lib/analytics.ts)."""
+    item = a["item"]
+    if a["option_id"]:
+        item = re.sub(r" — ([^—]+)$", r" (\1)", item)
+    match a["type"]:
+        case "promote_puzzle":
+            return f"Put {item} where guests see it first"
+        case "reprice_plowhorse":
+            return f"Raise the price of {item} by {REPRICE_PCT:g}%"
+        case "review_dog":
+            return f"Rework, reprice or replace {item}"
+    iso = a["title"].rsplit(" ", 1)[-1]  # "Prep targets for 2026-12-24"
+    return f"Get ready for {date.fromisoformat(iso):%A} {_day(iso)}"
+
+
+_MODEL_NAMES = {
+    "aov": "average_order_value",
+    "contribution_margin": "kept_after_ingredients",
+    "margin_pct": "kept_percent_of_revenue",
+    "weekly_units": "sold_a_week",
+    "unit_margin": "kept_on_each",
+    "median_units": "typical_dish_sold_in_the_period",
+    "median_unit_margin": "typical_dish_kept_on_each",
+    "unit_cost": "ingredients_cost_of_each",
+}
+
+
+def model_facts(facts: dict) -> dict:
+    """The summary's facts under plain names: a model repeats the words it is given.
+
+    No figure is changed or added, so the numbers guard allows nothing new.
+    """
+
+    def plain(d: dict) -> dict:
+        return {
+            _MODEL_NAMES.get(k, k.replace("forecast / prep", "likely sales / have ready")): v
+            for k, v in d.items()
+        }
+
+    rest = {k: v for k, v in facts.items() if k not in ("window", "kpis", "actions")}
+    w = facts["window"]
+    return {
+        **rest,
+        "period": {"start": _day(w["start"]), "end": _day(w["end"]), "days": w["days"]},
+        "totals": plain(facts["kpis"]),
+        "ways_to_earn_more": [
+            {
+                "rank": a["rank"],
+                "title": a["title"],
+                "figures": plain(a["evidence"]),
+                "estimated_change_a_week": a["estimated_impact_per_week"],
+            }
+            for a in facts["actions"]
+        ],
+    }
+
+
 def template_summary(facts: dict) -> str:
     k, w = facts["kpis"], facts["window"]
     if not k["orders"]:
         return (
-            f"No orders between {w['start']} and {w['end']}. "
+            f"No orders between {_day(w['start'])} and {_day(w['end'])}. "
             "Generate demo data or take live orders to see analytics."
         )
     cur = facts["currency"]
     vat = facts.get("figures_exclude_vat")
     net, net_sep = (" (excl. VAT)", " (excl. VAT; ") if vat else ("", " (")
     text = (
-        f"In the {w['days']} days to {w['end']}: {k['orders']} orders, revenue "
+        f"In the {w['days']} days to {_day(w['end'])}: {k['orders']} orders, revenue "
         f"{fmt_money(cur, k['revenue'])}{net}, average order {fmt_money(cur, k['aov'])}{net}, "
         f"and after ingredients you keep {fmt_money(cur, k['contribution_margin'])}{net_sep}"
         f"{round(k['margin_pct'], 1)}% of revenue)."
@@ -344,8 +409,8 @@ def template_summary(facts: dict) -> str:
     money = [a for a in facts["actions"] if a["estimated_impact_per_week"] is not None]
     if money:
         text += (
-            f" Top action: {money[0]['title']} "
-            f"(estimated {fmt_money(cur, money[0]['estimated_impact_per_week'])} per week)."
+            f" Best way to earn more: {money[0]['title']} "
+            f"(estimated {fmt_money(cur, money[0]['estimated_impact_per_week'])} a week)."
         )
     pm = facts.get("payment_mix")
     if pm and (pm["bills"]["standard"] or pm["bills"]["digital"]):
@@ -400,12 +465,15 @@ async def compute_brief(
         "data_sources": sources,
         "kpis": kpis,
         "actions": [
-            {k: a[k] for k in ("rank", "title", "evidence", "estimated_impact_per_week")}
+            {
+                "rank": a["rank"],
+                "title": plain_title(a),
+                "evidence": a["evidence"],
+                "estimated_impact_per_week": a["estimated_impact_per_week"],
+            }
             for a in actions
         ],
-        "top_pairings": [
-            {"items": f"{p['a_name']} + {p['b_name']}", "lift": p["lift"]} for p in pairings
-        ],
+        "often_ordered_together": [f"{p['a_name']} + {p['b_name']}" for p in pairings],
         "peak_hours": peaks,
         # Only where cash and digital carry different rates does the mix mean something.
         # Decimals as strings: the number guard reads numbers inside strings.
@@ -425,14 +493,9 @@ async def compute_brief(
             if splits_by_method(restaurant.tax_jurisdiction)
             else {}
         ),
-        "forecast": {
-            "method": fc.get("method"),
-            "low_confidence": fc.get("low_confidence"),
-            "backtest_wape": {m: v["wape"] for m, v in backtest.items()},
-        },
     }
     summary, source = await narrate(
-        inference, db, facts, template_summary(facts), task="daily brief summary"
+        inference, db, model_facts(facts), template_summary(facts), task="daily brief summary"
     )
 
     menu = [

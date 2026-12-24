@@ -14,6 +14,8 @@ from src.services.brief import (
     build_actions,
     fmt_money,
     item_baselines,
+    model_facts,
+    plain_title,
     row_names,
     template_summary,
 )
@@ -633,6 +635,90 @@ def test_template_summary_no_top_action_without_impact():
             "margin_pct": 50.0,
         },
         "data_sources": {"live": 3, "simulated": 0},
-        "actions": [{"title": "Prep", "estimated_impact_per_week": None}],
+        "actions": [{"title": "Get ready for Friday", "estimated_impact_per_week": None}],
     }
-    assert "Top action" not in template_summary(facts)
+    text = template_summary(facts)
+    assert "Best way to earn more" not in text and "Friday" not in text
+
+
+def test_template_summary_reads_like_the_sales_page():
+    facts = {
+        **FACTS,
+        "currency": "PKR",
+        "kpis": {
+            "orders": 3,
+            "revenue": 100.0,
+            "aov": 33.0,
+            "contribution_margin": 50.0,
+            "margin_pct": 50.0,
+        },
+        "data_sources": {"live": 3, "simulated": 0},
+        "actions": [
+            {"title": "Put Naan where guests see it first", "estimated_impact_per_week": 6.0}
+        ],
+    }
+    text = template_summary(facts)
+    assert text.startswith("In the 28 days to 19 October: 3 orders")
+    assert text.endswith(
+        "Best way to earn more: Put Naan where guests see it first (estimated Rs 6 a week)."
+    )
+    empty = template_summary({**facts, "kpis": {"orders": 0}})
+    assert empty.startswith("No orders between 22 September and 19 October.")
+
+
+def _action(kind: str, item: str = "Naan", option_id: str | None = None) -> dict:
+    return {
+        "type": kind,
+        "item": item,
+        "option_id": option_id,
+        "title": "Prep targets for 2026-12-24",
+    }
+
+
+def test_plain_title_says_what_the_sales_page_says():
+    assert plain_title(_action("promote_puzzle", "Karahi — 1 kg", "o")) == (
+        "Put Karahi (1 kg) where guests see it first"
+    )
+    # Only a size row has an option: a dish's own dash stays.
+    assert plain_title(_action("review_dog", "Fish — of the day")) == (
+        "Rework, reprice or replace Fish — of the day"
+    )
+    assert plain_title(_action("reprice_plowhorse")) == "Raise the price of Naan by 5%"
+    assert plain_title(_action("prep_target")) == "Get ready for Thursday 24 December"
+
+
+def test_model_facts_rename_every_figure_and_change_none():
+    evidence = {
+        "weekly_units": 12.5,
+        "unit_margin": 51.0,
+        "median_units": 94,
+        "price": 60.0,
+        "unit_cost": 9.0,
+        "median_unit_margin": 370.0,
+        "Naan forecast / prep": "15.2 / 26",
+    }
+    facts = {
+        **FACTS,
+        "kpis": {
+            "orders": 3,
+            "revenue": 100.0,
+            "aov": 33.0,
+            "contribution_margin": 50.0,
+            "margin_pct": 50.0,
+        },
+        "actions": [
+            {"rank": 1, "title": "T", "evidence": evidence, "estimated_impact_per_week": 101.5}
+        ],
+    }
+    sent = model_facts(facts)
+    assert sent["period"] == {"start": "22 September", "end": "19 October", "days": 28}
+    assert sent["totals"] == {
+        "orders": 3,
+        "revenue": 100.0,
+        "average_order_value": 33.0,
+        "kept_after_ingredients": 50.0,
+        "kept_percent_of_revenue": 50.0,
+    }
+    [action] = sent["ways_to_earn_more"]
+    assert action["estimated_change_a_week"] == 101.5
+    assert list(action["figures"].values()) == list(evidence.values())
