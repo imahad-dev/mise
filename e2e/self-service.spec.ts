@@ -270,7 +270,7 @@ test.describe.serial("5. An unpaid counter order expires after 30 minutes", () =
     await expect(awaiting.getByText("None")).toBeVisible();
     await expect(awaiting.getByText(label, { exact: true })).toHaveCount(0);
     await staff.getByRole("tab", { name: "Cancelled" }).click();
-    await expect(staff.getByRole("button", { name: `Take late payment for ${label}` })).toBeVisible();
+    await expect(staff.getByRole("button", { name: `Take late payment for ${label}`, exact: true })).toBeVisible();
 
     await guest.reload();
     await expect(guest.getByText("This order was cancelled — please ask at the counter")).toBeVisible();
