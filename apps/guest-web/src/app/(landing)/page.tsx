@@ -313,7 +313,7 @@ export default function HomePage() {
                   Owner dashboard
                 </h3>
                 <p className="text-xs text-ink-muted leading-relaxed">
-                  Tonight's sales and tables, a 28-day report with a menu chart and a tested forecast, a what-if calculator, and dishes added from a photo.
+                  Today&apos;s sales and tables, a 28-day report with a menu chart and a tested forecast, a what-if calculator, and dishes added from a photo.
                 </p>
 
                 <div className="space-y-2">
