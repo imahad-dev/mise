@@ -216,9 +216,9 @@ test.describe.serial("4. Kehwa counter: pay first, then collect", () => {
     await guest.keyboard.press("Escape");
 
     const kitchen = await staffBrowser(browser, KEHWA, "/kitchen");
-    await expect(kitchen.getByText("0 ORDERS ACTIVE")).toBeVisible();
+    await expect(kitchen.getByText("0 orders", { exact: true })).toBeVisible();
     await expect(kitchen.getByRole("heading", { name: `PICKUP ${label}` })).toHaveCount(0);
-    await expect(kitchen.getByRole("button", { name: "BUMP" })).toHaveCount(0);
+    await expect(kitchen.getByRole("button", { name: /^Ready, / })).toHaveCount(0);
 
     const staff = await staffBrowser(browser, KEHWA, "/bills");
     await staff.getByRole("tab", { name: "Counter" }).click();
@@ -234,8 +234,8 @@ test.describe.serial("4. Kehwa counter: pay first, then collect", () => {
     await expect(guest.getByText("Paid — preparing your order")).toBeVisible(POLL);
 
     await expect(kitchen.getByRole("heading", { name: `PICKUP ${label}` })).toBeVisible();
-    await expect(kitchen.getByText("1 ORDER ACTIVE")).toBeVisible();
-    await kitchen.getByRole("button", { name: "BUMP" }).click();
+    await expect(kitchen.getByText("1 order", { exact: true })).toBeVisible();
+    await kitchen.getByRole("button", { name: /^Ready, / }).click();
     await expect(guest.getByText(`Ready — collect ${label} at the counter`)).toBeVisible(POLL);
 
     const ready = staff.getByRole("region", { name: "Ready" });
@@ -565,7 +565,7 @@ test.describe.serial("10. A table opens, its first order is approved, the visit 
     expect(sql(`SELECT status FROM orders WHERE id = '${second}'`)).toBe("placed");
 
     const kitchen = await staffBrowser(browser, ANGEETHI, "/kitchen");
-    await expect(kitchen.getByRole("button", { name: "BUMP" })).toHaveCount(2);
+    await expect(kitchen.getByRole("button", { name: /^Ready, / })).toHaveCount(2);
     await expect(kitchen.getByText("Naan", { exact: true })).toBeVisible();
     await expect(kitchen.getByText("Raita", { exact: true })).toBeVisible();
 

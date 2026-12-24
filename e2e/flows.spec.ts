@@ -75,7 +75,7 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
     await page.getByRole("button", { name: "Open kitchen display (demo staff)" }).click();
     await expect(page).toHaveURL(/\/kitchen$/);
 
-    const bump = page.getByRole("button", { name: "BUMP" });
+    const bump = page.getByRole("button", { name: /^Ready, / });
     await expect(bump).toHaveCount(1);
     await expect(page.getByText("1 kg")).toBeVisible();
     await page.screenshot({ path: "test-results/screens/kitchen-desktop.png", fullPage: true });
@@ -169,7 +169,7 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
     const kds = await kitchen.newPage();
     await staffPage(kds, KEHWA);
     await kds.goto(`${OWNER}/kitchen`);
-    await expect(kds.getByRole("button", { name: "BUMP" })).toHaveCount(1);
+    await expect(kds.getByRole("button", { name: /^Ready, / })).toHaveCount(1);
     await expect(kds.getByText("Cappuccino")).toBeVisible();
     await expect(kds.getByText("Regular")).toBeVisible();
     await kitchen.close();

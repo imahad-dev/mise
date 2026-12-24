@@ -21,7 +21,7 @@ describe("KitchenChoices", () => {
     expect(screen.getByText("Extra milk")).toBeTruthy();
     const no = screen.getByText("NO Onions");
     expect(no.className).toContain("uppercase");
-    expect(no.className).toContain("text-kds-warn");
+    expect(no.className).toContain("text-danger-fg");
   });
   it("renders nothing without choices", () => {
     const { container } = render(<KitchenChoices />);

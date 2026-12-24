@@ -1,14 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { activeLabel, keepUnits } from "./kitchen";
+import { activeLabel, allergenWords, keepUnits, ticketAge } from "./kitchen";
 
 const N = "\u00a0";
 
 describe("activeLabel", () => {
   it("is singular only for exactly one", () => {
-    expect(activeLabel(0)).toBe("0 ORDERS ACTIVE");
-    expect(activeLabel(1)).toBe("1 ORDER ACTIVE");
-    expect(activeLabel(2)).toBe("2 ORDERS ACTIVE");
-    expect(activeLabel(100)).toBe("100 ORDERS ACTIVE");
+    expect(activeLabel(0)).toBe("0 orders");
+    expect(activeLabel(1)).toBe("1 order");
+    expect(activeLabel(2)).toBe("2 orders");
+    expect(activeLabel(100)).toBe("100 orders");
+  });
+});
+
+describe("ticketAge", () => {
+  it("ages a ticket at 10 and 20 minutes", () => {
+    expect(ticketAge(9)).toBe("bg-busy text-terracotta");
+    expect(ticketAge(10)).toBe("bg-soon text-soon-ink");
+    expect(ticketAge(19)).toBe("bg-soon text-soon-ink");
+    expect(ticketAge(20)).toBe("bg-now text-cream");
+  });
+});
+
+describe("allergenWords", () => {
+  it("names every allergy, in words", () => {
+    expect(allergenWords(["milk", "tree_nuts", "sesame"])).toBe("milk, tree nuts, sesame");
   });
 });
 

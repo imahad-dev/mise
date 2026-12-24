@@ -5,14 +5,14 @@ import type { LineChoice } from "ui";
 export function KitchenChoices({ choices }: { choices?: LineChoice[] }) {
   if (!choices || choices.length === 0) return null;
   return (
-    <ul className="mt-1.5 space-y-0.5 text-right text-sm">
+    <ul className="mt-1 space-y-0.5 text-xl font-semibold">
       {choices.map((c) =>
         c.kind === "leave_out" ? (
-          <li key={c.choice_id ?? c.label} className="font-black uppercase text-kds-warn">
+          <li key={c.choice_id ?? c.label} className="font-black uppercase text-danger-fg">
             NO {c.label}
           </li>
         ) : (
-          <li key={c.choice_id ?? c.label} className="text-cream">
+          <li key={c.choice_id ?? c.label} className="text-danger-fg">
             {c.kind === "pick" && c.group ? `${c.group}: ${c.label}` : c.label}
           </li>
         ),

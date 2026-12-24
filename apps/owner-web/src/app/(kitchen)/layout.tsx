@@ -28,8 +28,8 @@ export default function KitchenLayout({
   return (
     <div className="min-h-screen bg-espresso text-cream flex flex-col font-sans select-none antialiased">
       {demoMode && (
-        <div className="bg-kds-warn/15 border-b border-kds-warn text-kds-warn px-4 py-1.5 text-center text-xs font-semibold backdrop-blur-md sticky top-0 z-50">
-          ⚠️ Demo environment: synthetic data
+        <div className="sticky top-0 z-50 bg-warn-bg px-4 py-1.5 text-center text-xs font-semibold text-warn-fg">
+          Demo environment: synthetic data
         </div>
       )}
       <VenueProvider>{children}</VenueProvider>

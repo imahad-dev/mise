@@ -1,7 +1,12 @@
-/** Header count on the kitchen screen: "1 ORDER ACTIVE", "3 ORDERS ACTIVE". */
-export function activeLabel(n: number): string {
-  return `${n} ${n === 1 ? "ORDER" : "ORDERS"} ACTIVE`;
-}
+/** Header count on the kitchen screen: "1 order", "3 orders". */
+export const activeLabel = (n: number) => `${n} ${n === 1 ? "order" : "orders"}`;
+
+/** The ticket's top band: amber from 10 minutes, red from 20. The minutes are always written on it too. */
+export const ticketAge = (minutes: number) =>
+  minutes >= 20 ? "bg-now text-cream" : minutes >= 10 ? "bg-soon text-soon-ink" : "bg-busy text-terracotta";
+
+/** ["milk", "tree_nuts"] as "milk, tree nuts". */
+export const allergenWords = (allergens: string[]) => allergens.join(", ").replaceAll("_", " ");
 
 /** Keeps "1 kg" on one line: a non-breaking space (U+00A0) between a number and its unit. */
 export function keepUnits(text: string): string {
