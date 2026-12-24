@@ -412,3 +412,22 @@ export async function apiError(res: Response): Promise<string> {
   }
   return `Request failed (${res.status})`;
 }
+
+const RELOAD_EVENTS = new Set([
+  "bill_opened",
+  "bill_requested",
+  "bill_settled",
+  "bill_cancelled",
+  "order_placed",
+  "order_voided",
+  "payment_claimed",
+]);
+
+/** A kitchen-stream message that can change an open bill. Keepalives are not JSON. */
+export function isBillEvent(data: string): boolean {
+  try {
+    return RELOAD_EVENTS.has(JSON.parse(data).event);
+  } catch {
+    return false;
+  }
+}

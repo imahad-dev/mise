@@ -5,7 +5,7 @@ import { formatPrice } from "ui";
 import {
   PAYMENT_METHODS, SAMPLE_BILL_FOOTER, amountDueText, billNo, claimChip, claimSummary, claimWarning, previewFor, sampleBillPieces, sampleBillText,
   nextFormState, serviceChangeKey, settlePayload, taxLabel, voidReason, warningKey, billFooter, ratePercent, serviceRateFraction, taxRuleText,
-  collectedUndoLeft, counterColumn, isExpiredUnpaid, pickupText, settingsBody, settingsErrors, undoSecondsLeft,
+  collectedUndoLeft, counterColumn, isBillEvent, isExpiredUnpaid, pickupText, settingsBody, settingsErrors, undoSecondsLeft,
 } from "./bill";
 
 describe("sample bill", () => {
@@ -376,5 +376,13 @@ describe("the staff sheet follows the guest's service choice", () => {
   it("does nothing when the claim is unchanged", () => {
     expect(nextFormState(card(true), { ...card(true), claimed_at: "later" }, false)).toEqual({ apply: null, notice: null });
     expect(nextFormState(card(true), card(true), true)).toEqual({ apply: null, notice: null });
+  });
+});
+
+describe("bill events", () => {
+  it("spots messages that can change a bill", () => {
+    expect(isBillEvent('{"event":"bill_settled"}')).toBe(true);
+    expect(isBillEvent('{"event":"heartbeat"}')).toBe(false);
+    expect(isBillEvent("ping")).toBe(false);
   });
 });
