@@ -299,4 +299,32 @@ describe("BillSheet", () => {
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
     expect(calls[0].body).toMatchObject({ service_included: false, acknowledge_service_change: true, expected_total: "69.60" });
   });
+
+  it("prices every method row as it would be charged with the service choice on screen", async () => {
+    const withService = bill("14.95", { currency: "GBP", service_charge_rate: "0.1", service_charge_amount: "1.50" });
+    const { onSettled, calls } = open(json({}), {}, () => json(withService));
+    await confirmButton();
+    const rows = () => screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent?.match(/£[\d.]+/)?.[0]);
+    expect(rows()).toEqual(["£16.45", "£16.45"]);
+    fireEvent.click(screen.getByRole("switch"));
+    expect(rows()).toEqual(["£14.95", "£14.95"]);
+    fireEvent.click(await confirmButton());
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(calls[0].body).toMatchObject({ expected_total: "14.95", service_included: false });
+  });
+
+  it.each([
+    [true, "15.95", "3.03", "Guest sent £15.95 · bill is now £18.98 with service · £3.03 still due"],
+    [false, "14.50", "2.75", "Guest sent £14.50 · bill is now £17.25 without service · £2.75 still due"],
+  ])("adds up the claim on the guest's own service choice (%s), whatever staff choose", async (service_included, sent, due, text) => {
+    const changed = bill("17.25", {
+      currency: "GBP", service_charge_rate: "0.1", service_charge_amount: "1.73", amount_due_after_claim: due,
+      claim: claim({ total: sent, service_included }),
+    });
+    open(json({}), {}, () => json(changed));
+    await confirmButton();
+    expect(screen.getByText(/^Guest sent/).textContent).toBe(text);
+    fireEvent.click(screen.getByRole("switch"));
+    expect(screen.getByText(/^Guest sent/).textContent).toBe(text);
+  });
 });

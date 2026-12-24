@@ -279,7 +279,8 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
   const selected = detail ? previewFor(detail, method) : null;
   const hasService = Number(detail?.service_charge_amount ?? 0) > 0;
   // What staff confirm: the method's total plus the optional service when on.
-  const toPay = selected ? Number(selected.total) + (hasService && serviceOn ? Number(detail?.service_charge_amount) : 0) : 0;
+  const withService = (total: string, on: boolean) => Number(total) + (hasService && on ? Number(detail?.service_charge_amount) : 0);
+  const toPay = selected ? withService(selected.total, serviceOn) : 0;
   // VAT-included bills list subtotal, VAT inside, service and total: the settled snapshot, or the selected method while open.
   const includedRows =
     detail?.status === "settled"
@@ -298,7 +299,9 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
             service_charge_amount: serviceOn ? detail.service_charge_amount : "0",
           })
         : null;
+  // Same basis as the claim and amount_due_after_claim: the guest's method and service choice, not staff's.
   const claimNow = detail?.claim ? previewFor(detail, detail.claim.method) : null;
+  const claimService = Boolean(detail?.claim?.service_included);
   const due = detail ? amountDueText(detail.amount_due_after_claim, detail.currency) : null;
   const ref = method === "cash" ? "" : reference.trim();
   const reusedWarnings = detail
@@ -377,7 +380,8 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
             {payable && detail.claim && due && (
               <p className="rounded-[5px] bg-danger-bg p-3 text-sm font-semibold text-danger-fg">
                 Guest sent {formatPrice(Number(detail.claim.total), detail.currency)} · bill is now{" "}
-                {claimNow ? formatPrice(Number(claimNow.total), detail.currency) : "—"} · {due}
+                {claimNow ? formatPrice(withService(claimNow.total, claimService), detail.currency) : "—"}
+                {hasService && (claimService ? " with service" : " without service")} · {due}
               </p>
             )}
 
@@ -388,12 +392,12 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                     {w}
                   </p>
                 ))}
-                <label className="flex items-center gap-2 font-semibold">
+                <label className="flex min-h-11 items-center gap-3 font-semibold">
                   <input
                     type="checkbox"
                     checked={acknowledged}
                     onChange={(e) => setAcknowledged(e.target.checked)}
-                    className="accent-terracotta"
+                    className="h-5 w-5 shrink-0 accent-terracotta"
                   />
                   I&apos;ve checked — confirm anyway
                 </label>
@@ -485,12 +489,12 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
             )}
 
             {serviceChange !== null && (
-              <label className="flex items-center gap-2 rounded-[5px] bg-danger-bg p-3 text-sm font-semibold text-danger-fg">
+              <label className="flex min-h-11 items-center gap-3 rounded-[5px] bg-danger-bg p-3 text-sm font-semibold text-danger-fg">
                 <input
                   type="checkbox"
                   checked={serviceAcked}
                   onChange={(e) => setServiceAckKey(e.target.checked ? serviceChange : null)}
-                  className="accent-terracotta"
+                  className="h-5 w-5 shrink-0 accent-terracotta"
                 />
                 The guest chose {detail.claim?.service_included ? "to add" : "not to add"} the optional service — confirm
                 the change
@@ -516,14 +520,14 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
               </p>
             ) : payable ? (
               <>
-                <fieldset className="space-y-2">
+                <fieldset>
                   <legend className="text-sm font-semibold text-ink">Payment method</legend>
                   {/* Only the methods this venue takes (UK and Dubai: cash and card). */}
                   {PAYMENT_METHODS.filter((m) => detail.methods.some((p) => p.method === m.value)).map((m) => {
                     const p = previewFor(detail, m.value);
                     return (
-                      <label key={m.value} className="flex items-center justify-between gap-2 text-sm text-ink">
-                        <span className="flex items-center gap-2">
+                      <label key={m.value} className="flex min-h-11 items-center justify-between gap-2 text-sm text-ink">
+                        <span className="flex items-center gap-3">
                           <input
                             type="radio"
                             name="payment_method"
@@ -534,7 +538,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                               setMethod(m.value);
                               setNotice(null);
                             }}
-                            className="accent-terracotta"
+                            className="h-5 w-5 shrink-0 accent-terracotta"
                           />
                           {m.label}
                           {p && (
@@ -543,7 +547,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                             </span>
                           )}
                         </span>
-                        <span className="font-semibold">{p ? formatPrice(Number(p.total), detail.currency) : "—"}</span>
+                        <span className="font-semibold">{p ? formatPrice(withService(p.total, serviceOn), detail.currency) : "—"}</span>
                       </label>
                     );
                   })}
