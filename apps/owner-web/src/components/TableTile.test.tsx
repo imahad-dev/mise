@@ -18,6 +18,7 @@ describe("TableTile", () => {
     render(<TableTile tile={base} currency="PKR" wait="6 min" busy={false} onAction={onAction} />);
     expect(screen.getByText("Wants to pay")).toBeTruthy();
     expect(screen.getByText("6 min")).toBeTruthy();
+    expect(screen.getByText("Needs someone now")).toBeTruthy(); // never colour alone
     expect(screen.getByText(/7,180/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Settle bill, T6" }));
     expect(onAction).toHaveBeenCalledWith("settle", base);

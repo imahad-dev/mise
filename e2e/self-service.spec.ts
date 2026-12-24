@@ -95,7 +95,7 @@ test.describe.serial("1. Angeethi family: order, water, Raast, confirm, print, c
 
     const staff = await staffBrowser(browser, ANGEETHI, "/floor");
     const tile = floorTile(staff, "T1");
-    await expect(tile.getByText("Waiter called")).toBeVisible();
+    await expect(tile.getByText("Needs someone now")).toBeAttached(); // red, said for screen readers
     await expect(tile.getByText("Water, please")).toBeVisible();
     await tile.getByRole("button", { name: "Done, T1" }).click();
     await expect(tile.getByText("In the kitchen")).toBeVisible();

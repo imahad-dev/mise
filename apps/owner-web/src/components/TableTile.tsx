@@ -62,6 +62,8 @@ export function TableTile({ tile: t, currency, wait, busy, onAction, nameHref, c
         )}
         {wait && <span className="whitespace-nowrap">{wait}</span>}
       </div>
+      {/* The colour's meaning, for screen readers. */}
+      {t.level !== "none" && <span className="sr-only">{t.level === "red" ? "Needs someone now" : "Needs someone soon"}</span>}
       <p className="mt-1.5 font-medium">{tileWords(t)}</p>
       <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
         {money && <span className="narrow text-[19px]">{money}</span>}
