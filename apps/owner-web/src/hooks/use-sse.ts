@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface UseSseOptions<T> {
   url: string | null;
+  /** Memoize it: when it changes (another tab or filter), replies to the old one are dropped. */
   fetchState: () => Promise<T>;
   onMessage?: (event: MessageEvent) => void;
   pollingIntervalMs?: number;
@@ -15,6 +16,19 @@ export interface UseSseReturn<T> {
   error: Error | null;
   refetch: () => Promise<void>;
 }
+
+/** A safety net on every page: a change whose message was lost still shows, and levels age on the server. */
+const RELOAD_MS = 30_000;
+/** Messages this close together cause one load. */
+const BURST_MS = 250;
+
+const isHeartbeat = (data: unknown): boolean => {
+  try {
+    return (JSON.parse(String(data)) as { event?: string } | null)?.event === "heartbeat";
+  } catch {
+    return false;
+  }
+};
 
 export function useSse<T>({
   url,
@@ -36,17 +50,25 @@ export function useSse<T>({
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
 
+  // Loads may overlap. A reply is dropped only when a newer one is already on screen: dropping it
+  // because a newer one had started would show nothing while loads are slower than messages.
   const fetchSeqRef = useRef(0);
+  const shownSeqRef = useRef(0);
+  const failedSeqRef = useRef(0);
 
   const executeFetch = useCallback(async () => {
     const seq = ++fetchSeqRef.current;
+    const asked = fetchStateRef.current;
+    const outdated = () => seq < shownSeqRef.current || asked !== fetchStateRef.current;
     try {
-      const res = await fetchStateRef.current();
-      if (seq !== fetchSeqRef.current) return;
+      const res = await asked();
+      if (outdated()) return;
+      shownSeqRef.current = seq;
       setData(res);
       setError(null);
     } catch (err: unknown) {
-      if (seq !== fetchSeqRef.current) return;
+      if (outdated()) return;
+      failedSeqRef.current = Math.max(failedSeqRef.current, seq);
       setError(err instanceof Error ? err : new Error(String(err)));
     }
   }, []);
@@ -69,7 +91,7 @@ export function useSse<T>({
 
   useEffect(() => {
     // New stream (e.g. venue switch): drop the old data and ignore in-flight responses.
-    fetchSeqRef.current++;
+    shownSeqRef.current = ++fetchSeqRef.current;
     setData(null);
     setError(null);
     setIsConnected(false);
@@ -81,6 +103,14 @@ export function useSse<T>({
 
     // Initial state fetch
     void executeFetch();
+    const reload = setInterval(() => void executeFetch(), RELOAD_MS);
+    let burst: ReturnType<typeof setTimeout> | null = null;
+    const loadSoon = () => {
+      burst ??= setTimeout(() => {
+        burst = null;
+        void executeFetch();
+      }, BURST_MS);
+    };
 
     let es: EventSource | null = null;
     try {
@@ -97,13 +127,14 @@ export function useSse<T>({
           setIsReconnecting(false);
           stopPolling();
           // Re-fetch full state on every connect and reconnect
-          void executeFetch();
+          loadSoon();
         };
 
         es.onmessage = (event: MessageEvent) => {
           onMessageRef.current?.(event);
-          // Re-fetch state on change signals
-          void executeFetch();
+          // A heartbeat changes nothing; it only retries when the latest load failed.
+          if (isHeartbeat(event.data) && failedSeqRef.current <= shownSeqRef.current) return;
+          loadSoon();
         };
 
         es.onerror = () => {
@@ -127,6 +158,8 @@ export function useSse<T>({
 
     return () => {
       stopPolling();
+      clearInterval(reload);
+      if (burst) clearTimeout(burst);
       if (es) {
         es.close();
       }

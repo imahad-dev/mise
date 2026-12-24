@@ -31,18 +31,12 @@ export default function FloorPage() {
     return { floor: (await res.json()) as FloorResponse, loadedAt: Date.now() };
   }, [slug]);
 
-  // useSse reloads on every kitchen-stream message (calls, clears, orders, bills) and drops stale responses.
+  // useSse reloads on kitchen-stream messages (calls, clears, orders, bills) and every 30 seconds.
   const { data, error, refetch } = useSse<Loaded>({
     url: slug ? `/api/restaurants/${slug}/kitchen/stream` : null,
     enabled: Boolean(slug),
     fetchState: fetchFloor,
   });
-
-  useEffect(() => {
-    if (!slug) return;
-    const reload = setInterval(() => void refetch(), 30_000);
-    return () => clearInterval(reload);
-  }, [slug, refetch]);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);

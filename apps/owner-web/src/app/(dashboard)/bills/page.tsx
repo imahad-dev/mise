@@ -115,7 +115,7 @@ export default function BillsPage() {
     url: slug ? `/api/restaurants/${slug}/kitchen/stream` : null,
     enabled: Boolean(slug),
     fetchState: fetchBills,
-    // useSse already reloads the list on every stream message; bill events also refresh the open sheet.
+    // useSse already reloads the list on stream messages; bill events also refresh the open sheet.
     onMessage: (e) => {
       if (isBillEvent(e.data)) setBillVersion((v) => v + 1);
     },
