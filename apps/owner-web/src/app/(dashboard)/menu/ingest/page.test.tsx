@@ -75,6 +75,13 @@ describe("Add from a photo", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Couldn't read the photo (429). Try again later.");
     cleanup();
     await read(() => Promise.reject(new TypeError("Failed to fetch")));
-    expect((await screen.findByRole("alert")).textContent).toBe("Network error. Try again.");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Connection lost. Dishes may already have been added: check Menu before you try again.",
+    );
+    cleanup();
+    await read(() => new Response("Internal Server Error", { status: 500 })); // the proxy, when the API's answer is lost
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn't finish reading the photo (500). Dishes may already have been added: check Menu before you try again.",
+    );
   });
 });

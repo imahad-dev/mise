@@ -8,6 +8,9 @@ import { allergenWords } from "../../../../lib/kitchen";
 import { dishNames, missingCheck, type OwnerMenuItem } from "../../../../lib/menu";
 import { useSlugRef, useVenue } from "../../../../lib/venue";
 
+/** The answer was lost, not always the work: a second try could add every dish twice. */
+const MAYBE_ADDED = "Dishes may already have been added: check Menu before you try again.";
+
 export default function MenuIngestPage() {
   const { venue } = useVenue();
   const slug = venue?.slug;
@@ -45,7 +48,9 @@ export default function MenuIngestPage() {
         throw new Error(
           (await apiError(res)).startsWith("Demo limit")
             ? "That was 3 photos in an hour, the most the demo allows. Try again later."
-            : `Couldn't read the photo (${res.status}). Try again later.`,
+            : [500, 502, 504].includes(res.status)
+              ? `Couldn't finish reading the photo (${res.status}). ${MAYBE_ADDED}`
+              : `Couldn't read the photo (${res.status}). Try again later.`,
         );
       }
 
@@ -55,7 +60,7 @@ export default function MenuIngestPage() {
       setItems(data.items || []);
     } catch (err: unknown) {
       // fetch rejects with a TypeError when there is no answer at all.
-      if (slugRef.current === slug) setError(err instanceof Error && !(err instanceof TypeError) ? err.message : "Network error. Try again.");
+      if (slugRef.current === slug) setError(err instanceof Error && !(err instanceof TypeError) ? err.message : `Connection lost. ${MAYBE_ADDED}`);
     } finally {
       if (slugRef.current === slug) setLoading(false);
     }
