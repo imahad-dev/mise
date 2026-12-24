@@ -61,6 +61,16 @@ const group = (id: string, label: string, sort_order: number, choices: OwnerChoi
 const choice = (id: string, label: string, sort_order: number): OwnerChoice => ({ ...CHOICE, id, label, sort_order });
 
 describe("ChoiceEditor", () => {
+  it("is a section like its neighbours, with drawn arrows and plain allergen names", () => {
+    const nuts = { ...CHOICE, allergens: ["tree_nuts"] };
+    const { container } = render(editor([{ ...GROUP, choices: [nuts] }]));
+    expect(screen.getByRole("heading", { level: 3, name: "Choices" })).toBeTruthy();
+    expect(screen.getByLabelText("Move Extras up").querySelector("svg[aria-hidden]")).toBeTruthy();
+    expect(screen.getByText(/Allergens: tree nuts/)).toBeTruthy();
+    expect(screen.getByLabelText("tree nuts in Extra milk")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/[↑↓_]/);
+  });
+
   it("lists groups and their choices with prices, cost and allergens", () => {
     render(editor([GROUP]));
     expect(screen.getByText(/Extras · Add extras/)).toBeTruthy();

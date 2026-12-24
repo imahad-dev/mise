@@ -34,12 +34,12 @@ export function SpiceEditor({ slug, itemId, level, onSaved }: SpiceEditorProps) 
 
   return (
     <div className="space-y-2 py-2">
-      <label className="flex items-center gap-3 text-sm text-ink">
+      <label className="flex items-center gap-3">
         <span>Spice level</span>
         <select
           value={value}
           onChange={(e) => void save(e.target.value)}
-          className="rounded-lg border border-line bg-paper px-2 py-1 min-h-[44px]"
+          className="field w-36"
         >
           <option value="">Not set</option>
           {LEVELS.map((label, i) => (
@@ -50,7 +50,7 @@ export function SpiceEditor({ slug, itemId, level, onSaved }: SpiceEditorProps) 
         </select>
       </label>
       {error && (
-        <p role="alert" className="text-xs text-danger-fg">
+        <p role="alert" className="text-danger-fg">
           {error}
         </p>
       )}
