@@ -380,8 +380,11 @@ describe("the staff sheet follows the guest's service choice", () => {
 });
 
 describe("bill events", () => {
-  it("spots messages that can change a bill", () => {
-    expect(isBillEvent('{"event":"bill_settled"}')).toBe(true);
+  it.each(["bill_opened", "bill_requested", "bill_settled", "bill_cancelled", "order_placed", "order_voided", "payment_claimed"])(
+    "%s can change a bill",
+    (event) => expect(isBillEvent(JSON.stringify({ event }))).toBe(true),
+  );
+  it("ignores other messages and keepalives", () => {
     expect(isBillEvent('{"event":"heartbeat"}')).toBe(false);
     expect(isBillEvent("ping")).toBe(false);
   });

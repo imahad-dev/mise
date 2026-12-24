@@ -47,7 +47,8 @@ export interface BillSheetProps {
 /** View, settle and void one bill. Settling always sends the method and total that were on screen. */
 export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled }: BillSheetProps) {
   const slugRef = useSlugRef(slug);
-  const [loaded, setDetail] = useState<BillDetail | null>(null);
+  // With the id it was asked for: a link may write it in capitals or without dashes.
+  const [loaded, setLoaded] = useState<{ requested: string | null; bill: BillDetail } | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reference, setReference] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
@@ -71,17 +72,31 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
   // The bill the sheet last showed, and whether staff edited method or reference since opening it.
   const shown = useRef<BillDetail | null>(null);
   const touched = useRef(false);
+  // Every request takes a number, so a slow answer never replaces the answer to a later request.
+  const lastRequest = useRef(0);
+  const shownRequest = useRef(0);
   // Set while rendering, like the slug ref: a late reply for the bill just left is dropped at once.
   selectedId.current = billId;
   // Never one bill's figures under another: hidden from the first render, before the reset below.
-  const detail = billId && loaded?.id !== billId ? null : loaded;
+  const detail = !loaded || (billId && loaded.requested !== billId) ? null : loaded.bill;
   const printHref = (id: string) => `/bills/${id}/print?venue=${encodeURIComponent(slug ?? "")}`;
 
+  /** True once staff left this bill or venue. Ask again after every await, before showing anything. */
+  const staleCheck = (id: string) => {
+    const forSlug = slug;
+    return () => slugRef.current !== forSlug || selectedId.current !== id;
+  };
+
   /** Show a (re)loaded bill; changed is true when the server said the bill changed (settle 409). */
-  const show = (body: BillDetail, changed = false) => {
+  const show = (body: BillDetail, request: number, changed = false) => {
+    if (request < shownRequest.current) {
+      if (changed) setNotice(BILL_CHANGED);
+      return;
+    }
+    shownRequest.current = request;
     const prev = shown.current?.id === body.id ? shown.current : null;
     shown.current = body;
-    setDetail(body);
+    setLoaded({ requested: selectedId.current, bill: body });
     if (warningKey(prev) !== warningKey(body)) {
       // New warnings need a new check: an earlier tick never carries over.
       setAcknowledged(false);
@@ -113,19 +128,21 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
 
   const loadDetail = async (id: string) => {
     const forSlug = slug;
-    const stale = () => slugRef.current !== forSlug || selectedId.current !== id;
+    const stale = staleCheck(id);
+    const request = ++lastRequest.current;
+    const current = () => !stale() && request === lastRequest.current;
     try {
       const res = await fetch(`/api/restaurants/${forSlug}/bills/${id}`);
       if (stale()) return;
       if (!res.ok) {
         const message = await apiError(res);
-        if (!stale()) setError(message);
+        if (current()) setError(message);
         return;
       }
       const body = (await res.json()) as BillDetail;
-      if (!stale()) show(body);
+      if (!stale()) show(body, request);
     } catch {
-      if (!stale()) setError("Couldn't load the bill. Try again.");
+      if (current()) setError("Couldn't load the bill. Try again.");
     }
   };
 
@@ -133,7 +150,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
   useEffect(() => {
     shown.current = null;
     touched.current = false;
-    setDetail(null);
+    setLoaded(null);
     setError(null);
     setNotice(null);
     setMethod("cash");
@@ -149,29 +166,30 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
 
   // Only a bill already on screen reloads, so mounting or opening never loads twice.
   useEffect(() => {
-    if (billId && detail) void loadDetail(detail.id);
+    if (billId && detail) void loadDetail(billId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload the open bill on bill events only
   }, [version]);
 
   const settle = async () => {
-    if (!detail) return;
+    if (!detail || !billId) return;
     const body = settlePayload(detail, method, reference, acknowledged, serviceOn, serviceChange !== null && serviceAcked);
     if (!body) {
       setError("No tax rate configured");
       return;
     }
     const forSlug = slug;
-    const id = detail.id;
+    const stale = staleCheck(billId);
+    const request = ++lastRequest.current;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/restaurants/${forSlug}/bills/${id}/settle`, {
+      const res = await fetch(`/api/restaurants/${forSlug}/bills/${detail.id}/settle`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (slugRef.current !== forSlug || selectedId.current !== id) return;
+      if (stale()) return;
       if (res.ok) {
         onSettled(detail);
         return;
@@ -179,20 +197,22 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
       if (res.status === 409) {
         const conflict = (await res.json().catch(() => null)) as { detail?: unknown; bill?: BillDetail } | null;
         onChanged();
+        if (stale()) return;
         if (conflict?.detail === "Bill changed" && conflict.bill) {
           // The server's fresh bill replaces what staff saw; they confirm again against the new total.
-          show(conflict.bill, true);
+          show(conflict.bill, request, true);
           return;
         }
         const message = typeof conflict?.detail === "string" ? conflict.detail : "The bill changed. Check it again.";
         setError(message);
         if (message.startsWith("Reference already used")) setRefusedReference(true);
-        else void loadDetail(id); // "already settled" / "not open": the reload shows it
+        else void loadDetail(billId); // "already settled" / "not open": the reload shows it
         return;
       }
-      setError(await apiError(res));
+      const message = await apiError(res);
+      if (!stale()) setError(message);
     } catch {
-      setError("Network error. Try again.");
+      if (!stale()) setError("Network error. Try again.");
     } finally {
       setBusy(false);
     }
@@ -207,14 +227,15 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
   };
 
   const sendVoid = async (acknowledgeClaim: boolean) => {
-    if (!voidTarget || !detail) return;
+    if (!voidTarget || !detail || !billId) return;
     const reason = voidReason(voidChoice, voidOther);
     if (!reason) {
       setVoidError("Type a reason (up to 200 characters).");
       return;
     }
     const forSlug = slug;
-    const id = detail.id;
+    const stale = staleCheck(billId);
+    const request = ++lastRequest.current;
     setVoidBusy(true);
     setVoidError(null);
     try {
@@ -223,27 +244,31 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason, acknowledge_claim: acknowledgeClaim }),
       });
-      if (slugRef.current !== forSlug || selectedId.current !== id) return;
+      if (stale()) return;
       if (res.ok) {
-        show((await res.json()) as BillDetail);
+        const body = (await res.json()) as BillDetail;
+        if (stale()) return;
+        show(body, request);
         setVoidTarget(null);
         onChanged();
         return;
       }
       if (res.status === 409) {
         const body = (await res.json().catch(() => null)) as { detail?: unknown; claim?: unknown } | null;
+        if (stale()) return;
         const message = typeof body?.detail === "string" ? body.detail : "The bill changed. Check it again.";
         if (body?.claim) {
           setVoidClaim(message); // void would cancel a bill the guest says they paid: ask first
           return;
         }
         setVoidError(message);
-        void loadDetail(id);
+        void loadDetail(billId);
         return;
       }
-      setVoidError(await apiError(res));
+      const message = await apiError(res);
+      if (!stale()) setVoidError(message);
     } catch {
-      setVoidError("Network error. Try again.");
+      if (!stale()) setVoidError("Network error. Try again.");
     } finally {
       setVoidBusy(false);
     }
