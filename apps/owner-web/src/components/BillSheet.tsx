@@ -481,7 +481,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${serviceOn ? "justify-end bg-terracotta" : "justify-start bg-line"}`}
+                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${serviceOn ? "justify-end bg-terracotta" : "justify-start bg-field"}`}
                 >
                   <span className="h-5 w-5 rounded-full bg-paper" />
                 </span>
