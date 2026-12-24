@@ -163,4 +163,13 @@
   body:has(.sample-bill) {
     background: #f6f0e6;
   }
+
+  /* So do the printed QR cards: a new card must match those already on the tables. */
+  .qr-card {
+    --color-line: rgb(43 33 24 / 0.14);
+    --color-ink-muted: #6b5a48;
+    border-radius: 16px;
+    font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 1rem;
+  }
 }

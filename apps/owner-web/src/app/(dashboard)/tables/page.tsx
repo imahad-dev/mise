@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Badge, Button, Card, venueBrand } from "ui";
+import { Badge, Button, PageHeader, venueBrand } from "ui";
 import { useVenue } from "../../../lib/venue";
 import { ratePercent, serviceRateFraction, settingsBody, settingsErrors, taxRuleText, type TaxRule } from "../../../lib/bill";
 import QRCode from "qrcode";
@@ -42,8 +42,6 @@ const PAYMENT_FIELDS = [
   { key: "account_title", label: "Account title", hint: "Required with any of the above" },
 ] as const;
 type PaymentField = (typeof PAYMENT_FIELDS)[number]["key"];
-const INPUT =
-  "w-full rounded-lg border border-line bg-paper px-3 py-2 focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta";
 
 /** Payment details guests pay into, the pickup prefix, the extra call reason and the table number (owner only). */
 function VenueSettings({ slug }: { slug: string }) {
@@ -88,7 +86,7 @@ function VenueSettings({ slug }: { slug: string }) {
 
   if (loadError) {
     return (
-      <p role="alert" className="rounded-xl border border-danger-fg bg-danger-bg p-3 text-sm text-danger-fg print:hidden">
+      <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg print:hidden">
         {loadError}
       </p>
     );
@@ -126,7 +124,7 @@ function VenueSettings({ slug }: { slug: string }) {
   };
 
   const field = (key: string, label: string, hint: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label key={key} className="block space-y-1 text-sm text-ink">
+    <label key={key} className="block space-y-1">
       <span className="font-semibold">{label}</span>
       <input
         type="text"
@@ -137,12 +135,12 @@ function VenueSettings({ slug }: { slug: string }) {
         }}
         aria-invalid={Boolean(errors[key])}
         aria-describedby={errors[key] ? `${key}-error` : undefined}
-        className={INPUT}
+        className="field"
         {...extra}
       />
-      <span className="block text-xs text-ink-muted">{hint}</span>
+      <span className="block text-[13px] text-ink-muted">{hint}</span>
       {errors[key] && (
-        <span id={`${key}-error`} className="block text-xs font-semibold text-danger-fg">
+        <span id={`${key}-error`} className="block text-[13px] font-semibold text-danger-fg">
           {errors[key]}
         </span>
       )}
@@ -153,15 +151,15 @@ function VenueSettings({ slug }: { slug: string }) {
   const other = Object.entries(errors).filter(([k]) => !known.has(k));
 
   return (
-    <Card className="space-y-4 print:hidden">
+    <section className="max-w-4xl space-y-4 print:hidden">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold text-ink">Payments, counter, Wi-Fi and reviews</h2>
+        <h2 className="text-[17px]">Payments, counter, Wi-Fi and reviews</h2>
         {loaded.payment_details.sample && <Badge>Sample — demo only</Badge>}
       </div>
-      {taxLine && <p className="text-sm text-ink">{taxLine}</p>}
+      {taxLine && <p className="max-w-[75ch]">{taxLine}</p>}
       <form onSubmit={save} className="space-y-4" noValidate>
         <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-2 text-sm text-ink-muted">Where guests send money. Leave a method empty to hide it.</legend>
+          <legend className="mb-2 text-ink-muted">Where guests send money. Leave a method empty to hide it.</legend>
           {PAYMENT_FIELDS.map((f) => field(f.key, f.label, f.hint, { maxLength: 80 }))}
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -173,7 +171,7 @@ function VenueSettings({ slug }: { slug: string }) {
           {field("wifi_password", "Wi-Fi password", "Empty for an open network.", { maxLength: 128 })}
         </div>
         {field("google_review_url", "Google review link", "Offered to every guest after they pay. In your Google Business Profile, choose Ask for reviews and copy the link. Empty removes it.", { type: "url", maxLength: 500 })}
-        <label className="flex items-start gap-2 text-sm text-ink">
+        <label className="flex min-h-11 cursor-pointer items-start gap-3">
           <input
             type="checkbox"
             checked={form.sitting_code_required === "on"}
@@ -181,11 +179,11 @@ function VenueSettings({ slug }: { slug: string }) {
               setForm({ ...form, sitting_code_required: e.target.checked ? "on" : "" });
               setSaved(false);
             }}
-            className="mt-0.5 h-4 w-4 accent-terracotta"
+            className="mt-0.5 size-5 shrink-0 accent-terracotta"
           />
           <span>
             <span className="font-semibold">Ask guests for a 4-digit table number before their first order</span>
-            <span className="block text-xs text-ink-muted">
+            <span className="block text-[13px] text-ink-muted">
               When you open a table, the Floor shows the number to tell the guests. Tables already open keep their setting.
             </span>
           </span>
@@ -195,10 +193,10 @@ function VenueSettings({ slug }: { slug: string }) {
             "service_charge_rate",
             "Optional service charge (%)",
             "Shown to guests before they order and on the bill as optional. By law, staff must receive all of it.",
-            { type: "number", min: 0, max: 20, step: 0.5, inputMode: "decimal", className: `${INPUT} sm:w-40` },
+            { type: "number", min: 0, max: 20, step: 0.5, inputMode: "decimal", className: "field sm:w-40" },
           )}
         {other.map(([k, message]) => (
-          <p key={k} role="alert" className="text-sm text-danger-fg">
+          <p key={k} role="alert" className="text-danger-fg">
             {k === "form" ? message : `${k}: ${message}`}
           </p>
         ))}
@@ -207,13 +205,11 @@ function VenueSettings({ slug }: { slug: string }) {
             {busy ? "Saving…" : "Save settings"}
           </Button>
           {saved && (
-            <span role="status" className="text-sm text-ink">
-              Saved
-            </span>
+            <span role="status">Saved</span>
           )}
         </div>
       </form>
-    </Card>
+    </section>
   );
 }
 
@@ -235,7 +231,8 @@ export default function TablesPage() {
       try {
         const res = await fetch(`/api/restaurants/${slug}/tables`);
         if (!res.ok) {
-          throw new Error(`Failed to load tables (${res.status})`);
+          if (!cancelled) setError(`Couldn't load the tables (${res.status}). Reload to try again.`);
+          return;
         }
         const data: TableItem[] = await res.json();
 
@@ -260,8 +257,8 @@ export default function TablesPage() {
 
         // The counter QR first; tables keep the server's label order.
         if (!cancelled) setTables(withQr.sort((a, b) => Number(b.kind === "counter") - Number(a.kind === "counter")));
-      } catch (err: unknown) {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+      } catch {
+        if (!cancelled) setError("Couldn't load the tables. Reload to try again.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -276,52 +273,38 @@ export default function TablesPage() {
     window.print();
   };
 
-  if (loading) {
-    return (
-      <div className="py-20 text-center">
-        <div className="inline-block w-8 h-8 border-2 border-terracotta border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs text-ink-muted mt-2">Loading tables & generating QR codes...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="p-4 bg-danger-bg border border-danger-fg/40 rounded-2xl text-xs text-danger-fg">
-        {error}
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-line pb-4 print:hidden">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">
-            Dining Tables & <span className="text-terracotta">QR Cards</span>
-          </h1>
-          <p className="text-xs text-ink-muted mt-1">
-            Printable guest QR codes with direct onboarding URLs.
-          </p>
-        </div>
-        <button
-          onClick={handlePrint}
-          className="btn-primary"
-        >
-          <span>🖨️</span>
-          <span>Print All QR Cards</span>
-        </button>
+    <div className="space-y-8">
+      <div className="print:hidden">
+        <PageHeader
+          title="Tables and QR codes"
+          subtitle="Print a card for each table. Guests scan it to see the menu and order."
+          actions={
+            !loading && !error && (
+              <button type="button" onClick={handlePrint} className="btn-primary">
+                Print all QR codes
+              </button>
+            )
+          }
+        />
       </div>
 
-      {slug && <VenueSettings slug={slug} />}
+      {loading && <p className="text-ink-muted print:hidden">Loading…</p>}
+      {error && (
+        <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg print:hidden">
+          {error}
+        </p>
+      )}
+      {!loading && !error && slug && <VenueSettings slug={slug} />}
+      {!loading && !error && tables.length === 0 && <p className="print:hidden">No tables yet.</p>}
 
-      {/* Grid of Tables */}
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2 print:gap-8">
+      {/* The cards belong to the venue and are shown as they print: .qr-card in globals.css keeps their old look.
+          print:md:px-30 is the room a landscape page used to give the menu, so cards keep their printed width. */}
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2 print:gap-8 print:md:px-30">
         {tables.map((table) => (
           <div
             key={table.id}
-            className="mise-card flex flex-col items-center text-center space-y-4 print:bg-white print:text-black print:border-black print:shadow-none break-inside-avoid"
+            className="mise-card qr-card flex flex-col items-center text-center space-y-4 bg-white text-black border-black break-inside-avoid"
           >
             {brand && (
               <div
@@ -335,11 +318,11 @@ export default function TablesPage() {
 
             {/* Table Label */}
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-terracotta print:text-ink-muted">
+              <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                 {table.kind === "counter" ? "Counter QR · pay first, then collect" : "Dining Table"}
               </span>
               <h2
-                className={`text-2xl font-black text-ink print:text-black mt-0.5 [print-color-adjust:exact] ${(slug && VENUE_DISPLAY_CLASS[slug]) || ""}`}
+                className={`text-2xl font-black text-black mt-0.5 [print-color-adjust:exact] ${(slug && VENUE_DISPLAY_CLASS[slug]) || ""}`}
                 style={brand ? { color: brand.tokens.accent } : undefined}
               >
                 {table.label}
@@ -364,10 +347,10 @@ export default function TablesPage() {
 
             {/* URL info */}
             <div className="w-full space-y-1">
-              <p className="text-[11px] font-mono text-ink-muted print:text-ink-muted break-all select-all">
+              <p className="text-[11px] font-mono text-ink-muted break-all select-all">
                 {table.guest_url}
               </p>
-              <p className="text-[10px] text-ink-muted print:text-ink-muted">
+              <p className="text-[10px] text-ink-muted">
                 Scan with any smartphone camera to browse menu & order.
               </p>
             </div>

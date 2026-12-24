@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { contrast } from "ui";
 
-const css = readFileSync(fileURLToPath(new URL("./globals.css", import.meta.url)), "utf8").split("@layer base")[0]; // the theme only: .sample-bill repeats some names
+const all = readFileSync(fileURLToPath(new URL("./globals.css", import.meta.url)), "utf8");
+const css = all.split("@layer base")[0]; // the theme only: .sample-bill and .qr-card repeat some names
 const token = (name: string) => {
   const m = css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`));
   if (!m) throw new Error(`no --color-${name} in globals.css`);
@@ -22,5 +23,15 @@ describe("owner colours", () => {
   });
   it("field borders can be seen (3.0)", () => {
     expect(contrast(token("field"), token("paper"))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("printed QR cards", () => {
+  // Cards already stand on tables: a new one must look the same, so these are the values from before the redesign.
+  const card = all.match(/\.qr-card \{([^}]*)\}/)![1].replace(/\s+/g, " ");
+  it.each([
+    "--color-line: rgb(43 33 24 / 0.14);", "--color-ink-muted: #6b5a48;", "border-radius: 16px;", "font-size: 1rem;", '"Inter Variable"',
+  ])("keep %s", (rule) => {
+    expect(card).toContain(rule);
   });
 });
