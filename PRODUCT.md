@@ -49,7 +49,9 @@ Each venue has a two-colour palette chosen by the user:
 - Noor & Za'atar: Royal Blue #014BAA, Light Cream #F8F3F0
 - Tikka Town: Orange #EC5E27, Milk #FDFDF1
 
-Plain restaurant words, no technical terms. Mise's own identity comes later.
+Mise's own look, in the owner app, kitchen and sign-in: deep plum on white, Archivo type (its narrow width for table names and money), and a logo of table tiles that form an M, with one amber tile. Red and amber mark the tables and tickets that need someone.
+
+Plain restaurant words, no technical terms.
 
 ## Evidence on Hand
 

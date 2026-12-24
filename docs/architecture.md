@@ -492,12 +492,16 @@ unreachable the limits fail open and log a warning.
 - `POST /api/restaurants/{slug}/pay-forward/give` — `{quantity: 1, idempotency_key}`: hand out one chai.
 
 ### Kitchen Display (`owner-web`)
-- `GET /api/restaurants/{slug}/kitchen/orders` — Retrieves active placed orders with allergen snapshot banners.
+- `GET /api/restaurants/{slug}/kitchen/orders` — Active orders with their allergen snapshots, and the venue's `timezone` for the screen's clock.
 - `GET /api/restaurants/{slug}/kitchen/stream` — SSE stream of incoming and updated orders.
-- `POST /api/restaurants/{slug}/kitchen/orders/{id}/bump` — Idempotently marks ticket complete (`bumped`).
-- `POST /api/restaurants/{slug}/kitchen/orders/{id}/recall` — Reopens ticket if executed strictly within 60 seconds of bumping.
+- `POST /api/restaurants/{slug}/kitchen/orders/{id}/bump` — **Ready** on the screen: idempotently marks the ticket complete (`bumped`).
+- `POST /api/restaurants/{slug}/kitchen/orders/{id}/recall` — **Bring back** on the screen: reopens the ticket strictly within 60 seconds of bumping.
 
-### Owner Dashboard (`owner-web`)
+### Owner app (`owner-web`)
+
+Pages: Today `/`, Floor `/floor`, Bills `/bills` and Kitchen `/kitchen` for staff and owners; Sales `/sales` (`/brief` redirects there), Reviews `/reviews`, What-if `/ai`, Menu `/menu` with Add from a photo `/menu/ingest`, and Tables & QR `/tables` for owners. `AppShell` (`packages/ui`) is the frame: a side menu from 1024 px, below that four tabs and a More sheet. Shared parts, so pages cannot disagree: `TableTile` with the words, colours and order in `lib/today.ts` and the actions in `useFloorActions` (Today and Floor), `BillSheet` (Today and Bills), `SalesLine` (Today and Sales), `isStale` (the 45-second "Not updating" rule on Today, Floor, Bills and Kitchen).
+
+- `GET /api/restaurants/{slug}/today` — Owner only: money paid today, each paid bill, running totals by hour, and a usual day of the same weekday (null with fewer than two). See [analytics.md](analytics.md#today).
 - `GET /api/restaurants/{slug}/menu-items` — Menu catalog including `unit_cost` and verification status.
 - `PATCH /api/restaurants/{slug}/menu-items/{id}` — Updates menu item fields. Resets verification flags (with audit log) on allergen, ingredient or dietary edits.
 - `POST /api/restaurants/{slug}/menu-items/{id}/verify` — Marks allergens and dietary flags verified.

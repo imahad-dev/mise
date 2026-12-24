@@ -1,6 +1,6 @@
 # Mise — Restaurant Revenue Copilot & Kitchen Operations Platform
 
-Mise is an ordering, kitchen and revenue analytics platform for independent restaurants. Guests scan table QR codes to open a web menu with deterministic allergen filtering, English and local-language (Urdu or Arabic) localization, and ordering. Dishes can have sizes (half / full, ½ kg / 1 kg, regular / large). Staff open a table before its guests can order and approve the first order of each visit with one tap; orders then flow in real time to a Server-Sent Events (SSE) kitchen display system (KDS), and each table's orders gather on one bill that staff settle and print as a sample bill with illustrative tax (Pakistani sales tax, UK VAT or UAE VAT, per the venue, from `data/tax_jurisdictions.json`). Owners and staff sign in with their own accounts and see only the restaurants they belong to. Owners get a daily revenue brief computed from order history (KPIs, menu engineering, a backtested 7-day demand forecast and ranked actions), a deterministic what-if calculator, and visual menu ingestion. The language model only writes plain-language summaries of numbers that were already computed.
+Mise is an ordering, kitchen and revenue analytics platform for independent restaurants. Guests scan table QR codes to open a web menu with deterministic allergen filtering, English and local-language (Urdu or Arabic) localization, and ordering. Dishes can have sizes (half / full, ½ kg / 1 kg, regular / large). Staff open a table before its guests can order and approve the first order of each visit with one tap; orders then flow in real time to a Server-Sent Events (SSE) kitchen display system (KDS), and each table's orders gather on one bill that staff settle and print as a sample bill with illustrative tax (Pakistani sales tax, UK VAT or UAE VAT, per the venue, from `data/tax_jurisdictions.json`). Owners and staff sign in with their own accounts and see only the restaurants they belong to. Owners open on Today (money paid so far against a usual day, and every table), get a Sales page computed from order history (KPIs, menu engineering, a backtested 7-day demand forecast and ranked suggestions), a deterministic what-if calculator, and can add dishes from a photo of a printed menu. The language model only writes plain-language summaries of numbers that were already computed.
 
 ---
 
@@ -31,39 +31,44 @@ Mise is an ordering, kitchen and revenue analytics platform for independent rest
   - **Language in the chat.** A guest can switch to the venue's other language inside the chat; the page reloads in that language and the conversation stays.
   - **Browser speech limits.** Speech uses the browser's Web Speech API: Chrome sends the audio to Google to recognise it; Firefox cannot listen, so guests type instead; the waiter speaks with the most natural voice the device has in the page language (Edge's "Natural" voices, Chrome's Google voices, Apple's "Enhanced" and "Premium" voices), even one from another region of that language, before a robotic one; phones rarely have an Urdu voice, and the reply then shows as text with "Voice not available on this phone". Audio is never sent to or stored by Mise.
 
-- **Kitchen Display System (`owner-web`)**
-  - Low-latency, high-contrast KDS optimized for busy kitchen lines.
+- **Today (`/`, staff and owner)**
+  - The first page after an owner signs in: the date and the restaurant's own time, how many tables are busy, every table with the one button it needs now, the kitchen's open orders with the oldest first, and for owners the newest reviews.
+  - Owners also see the money paid today, how far that is ahead of or behind a usual day of the same weekday at this time, what is still on the tables, and a bar with one brick per paid bill against the usual day's close. A venue with fewer than two such past days sees no comparison. How it is computed: [docs/analytics.md](docs/analytics.md#today).
+  - Today, Floor, Bills and Kitchen say "Not updating. Last updated ..." when no fresh data has arrived for 45 seconds.
+
+- **Kitchen (`/kitchen`, staff and owner)**
+  - A dark, full-screen page for the kitchen wall or a tablet, with an optional sound for new orders.
   - Real-time SSE order streaming with automatic reconnection and polling fallbacks.
-  - High-visibility allergy alert banners extracted from immutable order item snapshots.
+  - Guest allergies stand above the dishes, and a dish that conflicts has its own "Allergy warning" from the immutable order item snapshot.
   - Each ticket line shows the chosen size ("Chicken Karahi — 1 kg").
-  - Counter tickets read "PICKUP K-001" in large type; pay-it-forward handouts read "PAY-IT-FORWARD · Chai". Unpaid counter orders and first orders waiting for staff approval never appear.
-  - Color-coded ticket aging (green under 10 minutes, amber from 10 minutes, red from 20 minutes).
-  - Idempotent ticket bump workflow with a 60-second undo recall safety window.
+  - The table name, or a counter order's pickup number (`K-001`), is the ticket's large title; a pay-it-forward handout reads "Shared chai". Unpaid counter orders and first orders waiting for staff approval never appear.
+  - The ticket's head changes with its age: lavender under 10 minutes, amber from 10 minutes, red from 20 minutes. The minutes are always written on it.
+  - **Ready** takes a ticket off the screen; **Bring back** returns the last one for 60 seconds.
 
 - **Accounts and venues**
   - Per-user email and password sign-in (scrypt hashes); each user has an `owner` or `staff` membership per restaurant. Any `/api/restaurants/{slug}/...` route answers 404 "Restaurant not found" to a non-member, exactly as for an unknown slug; staff get 403 on owner-only routes.
-  - Owners with several venues switch between them in the sidebar; staff-only accounts open the kitchen display.
+  - Owners with several venues switch between them in the side menu (under More on a phone); staff-only accounts open the kitchen display and see only Today, Floor, Bills and Kitchen.
   - No public sign-up: clients are onboarded with `scripts/admin.py` (see Quick Start).
   - Four demo venues, each with its own currency, tax jurisdiction and guest brand (colours, fonts, logo, welcome animation): **Angeethi House** (Lahore, Punjab, PKR; BBQ, karahi, handi, tandoor), **Kehwa & Crumb** (Islamabad, PKR; coffee, chai, bakery), **Noor & Za'atar** (Dubai, AED; Emirati and Levantine dishes; English and Arabic; 5% VAT included, no service charge) and **Tikka Town** (Manchester, GBP; tandoor, karahi and curry house; English only; 20% VAT included, with an optional 10% service charge outside tax). Prices and costs are illustrative. Every venue has 90 days of simulated history. The demo owner belongs to all four venues and there is one demo staff user per venue.
   - Tikka Town's service charge is on by default in the seed (`service_charge_rate`) and shows as its own line on the bill, outside VAT. Simulated bills never take it.
 
-- **Floor view (`/floor`, staff and owner, first under "Service")**
-  - One tile per table (counters excluded) with its state in text, icon and colour, time in state (ticking from the server clock, so a wrong device clock does not skew it), running total and open call reason. Red first, then amber, then table order; a list on phones. Tiles reload on kitchen-stream events and every 30 s; the sidebar badge "Floor (n)" counts red and amber tiles.
+- **Floor view (`/floor`, staff and owner, with a count in the menu)**
+  - One tile per table (counters excluded) with its state in words and colour, time in state (ticking from the server clock, so a wrong device clock does not skew it), running total and open call reason. Tables always stand in name order (F1, T2, T10), so each keeps its place. Tiles reload on kitchen-stream events and every 30 s; the count beside Floor in the menu is the number of red and amber tiles, the same tables Today asks you to see to.
 
     | State | When | Amber / red after |
     |---|---|---|
     | Free | nobody scanned since the table was cleared and no open bill | — |
     | Guests waiting to order | a guest scanned but staff have not opened the table | 1 / 3 min |
-    | Approve order | the visit's first order waits for staff, with its item count and total ("1 item · Rs 300") | 1 / 2 min |
-    | Seated, no order | a guest scanned since the last clear, settle or cancelled bill, no order yet | 3 / 5 min |
-    | Ordered | open bill with an order the kitchen has not bumped | 12 / 18 min from the oldest such order |
-    | Served | open bill, every active order bumped | timer only |
-    | Paying | open bill with a payment claim or bill request | 3 / 5 min from the claim or request |
+    | First order to approve | the visit's first order waits for staff, with its item count and total ("6 items · Rs 1,940") | 1 / 2 min |
+    | No order yet | a guest scanned since the last clear, settle or cancelled bill, no order yet | 3 / 5 min |
+    | In the kitchen | open bill with an order the kitchen has not marked ready | 12 / 18 min from the oldest such order |
+    | Eating | open bill, every active order ready | timer only |
+    | Wants to pay | open bill with a payment claim or bill request | 3 / 5 min from the claim or request |
     | Needs clearing | bill settled or cancelled (every order voided) since the last clear, no newer open bill | 2 / 5 min from the settle or cancel |
-    | Waiter called | an open call; overrides every other state | red at once |
+    | The call's reason ("Water, please") or "Waiter called" | an open call; overrides every other state but First order to approve | red at once |
 
-    Precedence: Approve order > Waiter called > Guests waiting to order > Paying > Ordered > Served > Seated > Needs clearing > Free, so dessert ordered after paying shows Ordered. The thresholds and states come from [docs/research/2026-10-25-floor-view-notes.md](docs/research/2026-10-25-floor-view-notes.md).
-  - Actions: Open table (on a free table or one with guests waiting; an open table shows seated from the moment it is opened, even before anyone scans; when the venue asks for a table number, the tile shows it once in large type until Done), Approve / Not now (the waiting orders the tile shows; Not now leaves the table open), Close table (refused until the bill is settled; cancels any waiting orders; phones that scanned during the visit must scan again and no longer show as guests waiting), Done (resolve the call), Mark cleared (refused while a bill is open, and while new guests are already seated unless staff choose "Clear anyway"), Open bill. A pay-it-forward tile shows "Pay-it-forward chai: N waiting" with **Give one**, which sends a free "PAY-IT-FORWARD · Chai" ticket to the kitchen and is disabled when none is waiting.
+    Precedence: First order to approve > a call > Guests waiting to order > Wants to pay > In the kitchen > Eating > No order yet > Needs clearing > Free, so dessert ordered after paying shows In the kitchen. The thresholds and states come from [docs/research/2026-10-25-floor-view-notes.md](docs/research/2026-10-25-floor-view-notes.md).
+  - Actions: Open (on a free table or one with guests waiting; an open table shows No order yet from the moment it is opened, even before anyone scans; when the venue asks for a table number, the page shows it once in large type until Done), Approve / Not now (the waiting orders the tile shows; Not now leaves the table open), Close table (refused until the bill is settled; cancels any waiting orders; phones that scanned during the visit must scan again and no longer show as guests waiting), Mark done (resolve the call), Mark cleared (refused while a bill is open, and while new guests are already seated unless staff choose "Clear anyway"), Settle bill (when the table wants to pay) and Open bill. Today offers the same main action per table. Above the tables, the shared chai line says how many are waiting, with **Give one**, which sends a free "Shared chai" ticket to the kitchen and is disabled when none is waiting.
 
 - **Bills and sample bill (`owner-web`, staff and owner)**
   - Bills page: Tables and Counter tabs, live over SSE, requested first, with the guest's claim on each row ("Guest paying: Raast QR · ref …", "Guest paying: cash", "Card machine requested"); a Cancelled tab.
@@ -73,18 +78,18 @@ Mise is an ordering, kitchen and revenue analytics platform for independent rest
   - Printable 80 mm sample bill with "Sales tax (illustrative)" and the footer "Sample bill — not a tax invoice." (Pakistani bills add "Not connected to FBR or any provincial revenue authority.")
   - Sales tax rates live in `data/tax_rates.json`, one row per jurisdiction, payment class and start date, each with its legal source: Punjab 16% (cash, bank transfer) / 8% (card, wallet, QR) from 1 July 2026 under the Punjab Sales Tax on Services Act 2012 as amended by the Punjab Finance Act 2026 (16% / 5% before); Islamabad 15% / 5% under the ICT (Tax on Services) Ordinance 2001. Verification notes: [docs/research/2026-10-24-tax-rate-verification.md](docs/research/2026-10-24-tax-rate-verification.md).
 
-- **Owner Revenue Copilot (`owner-web`)**
-  - Revenue brief (`/brief`) over the last 28 days: revenue, average order value and contribution margin from order snapshots; menu-engineering quadrant (star, plowhorse, puzzle, dog by median units and median unit margin) with one row per dish and size; top item pairings by lift; peak hours; payments and tax (cash vs digital share of bills and revenue, tax per rate, and the tax saved by digital payments).
-  - Service report (owner only, on the Brief page) for a chosen local day, over the tables closed that day: tables served, average time per table, busiest hour, the average wait for each step (first order, waiter confirming the first order, kitchen, bill), the slowest hour (among hours with at least 2 tables) and its slowest step, and how many tables went red on the Floor at each step. Tables closed without a bill and simulated tables are counted apart. Code computes every number; the one-line summary is model-written or a template, checked against the numbers.
+- **Sales, reviews and what-if (`owner-web`, owners only)**
+  - Sales (`/sales`), **Today** tab: the same paid total and comparison as the Today page, drawn hour by hour against a usual day; ways to earn more; the dishes sold most; and the service report. **Last 28 days** tab: revenue, average order value and what you keep after ingredients, from order snapshots; how each dish does (sells well or little, earns well or little, by the median units and median unit margin, one row per dish and size); payments and tax (cash vs digital share of bills and revenue, tax per rate, and the tax saved by digital payments); shared chai; and the forecast. Today counts money when it is paid, the last 28 days count a sale when it was ordered, and both tabs say so. The old address `/brief` leads here.
+  - Service report for a chosen local day, over the tables closed that day: tables served, average time per table, busiest hour, the average wait for each step (first order, waiter confirming the first order, kitchen, bill), the slowest hour (among hours with at least 2 tables) and its slowest step, and how many tables went red on the Floor at each step. Tables closed without a bill and simulated tables are counted apart. Code computes every number; the one-line summary is model-written or a template, checked against the numbers.
   - 7-day forecast per item and daypart (lunch/dinner): seasonal-naive and 4-week-mean baselines plus a gradient-boosting model, compared in a 14-day rolling-origin backtest; the lowest-WAPE method is used and its WAPE is shown next to the naive baseline. Under 14 days of history it uses the baseline and is flagged low confidence. No weather, holidays or reservations are modeled.
-  - 3 to 5 ranked actions (promote puzzles, reprice plowhorses, review dogs, prep targets) with evidence numbers and estimated weekly impact from documented formulas.
-  - What-if calculator (`/ai`): price change, promotion or demand surge on recent sales with stated elasticity assumptions; returns weekly revenue and margin deltas. Cannibalization, capacity and staffing are not modeled.
+  - 3 to 5 ranked suggestions under "Ways to earn more" (put a dish where guests see it first, raise a price by 5%, rework a dish, get ready for tomorrow), each with its reason, how it was worked out and, for the money ones, an estimated weekly gain from documented formulas.
+  - What-if (`/ai`): a price change, a promotion, or a week busier or quieter than usual, on recent sales with stated assumptions; returns weekly revenue and what you keep, now and after. Cannibalization, capacity and staffing are not modeled.
   - Reviews (`/reviews`, owner only): average rating and number of reviews over the last 30 days, the five dishes with the most thumbs down, and the latest 50 reviews with their table (or pickup number) and time. The Google review link is set on the Tables & QR page and must be a Google Maps or Google review address.
   - Simulated demo data (`make simulate` or the **Generate demo data** button in DEMO_MODE, limited to 3 runs per hour per client IP), from each venue's own profile (service hours, party sizes, dish and size popularity, an assumed payment mix), with one settled bill per simulated party. Always stored as `source='simulated'` and labeled in the UI. Regenerating replaces the previous simulated orders, bills and stored forecasts; live orders and bills are never touched.
-  - Visual Menu Ingestion (VLM) for digitizing paper menus from photo URLs into structured catalog items.
-  - Table management and QR code generator; the counter QR is listed and printable like the table QRs.
+  - Menu (`/menu`): prices, costs, sizes, choices, spice, serving sizes, allergens and whether a dish is on sale. **Add from a photo** (`/menu/ingest`) reads a photo of a printed menu, given by its web address, with a vision model. The dishes it finds are on the guest menu at once, with allergens marked Not checked until someone checks them.
+  - Tables & QR (`/tables`): table management and QR code generator; the counter QR is listed and printable like the table QRs.
   - Venue settings on the Tables & QR page: payment details guests pay into (Raast ID, JazzCash, Easypaisa, IBAN, account title), pickup prefix and the extra call reason. Validation: IBAN `PK` + 22 characters with the mod-97 checksum; JazzCash and Easypaisa a mobile number `03` + 9 digits (`+92`, `0092` and `92` forms are normalised to `03…`); Raast ID a mobile number or IBAN; an account title of 2–80 characters is required with any of them. Sample values are accepted only on demo venues and always shown under the demo banner.
-  - The brief shows pay-it-forward chai bought and given over the last 7 days; handouts are never revenue.
+  - Sales shows pay-it-forward chai bought and given over the last 7 days; handouts are never revenue.
   - Methods, assumptions and limits: [docs/analytics.md](docs/analytics.md).
 
 ---
@@ -100,7 +105,7 @@ Each venue has a tax jurisdiction and bills and reports in that jurisdiction's c
 | `GB` | United Kingdom | GBP | Menu prices include VAT 20% (the guest pays the menu price; VAT is worked out once on the bill); pence; cash and card only; the owner may set an optional table service charge (0–20%), shown on the menu before ordering, chosen by the guest on the pay sheet, never taxed and never counted as revenue |
 | `AE-DU` | Dubai, UAE | AED | Menu prices include VAT 5%; fils; cash and card only; no service charge |
 
-Any other payment method is refused at venues that do not accept it. Where prices include VAT, the guest menu says "Prices include VAT.", the bill shows "VAT 20% included", and the brief's sales figures exclude VAT using each bill's recorded VAT; the service charge appears apart as "Service charge collected (for staff)". Bills stay sample bills, never tax invoices. Details: [docs/architecture.md](docs/architecture.md) and [docs/analytics.md](docs/analytics.md).
+Any other payment method is refused at venues that do not accept it. Where prices include VAT, the guest menu says "Prices include VAT.", the bill shows "VAT 20% included", and sales figures dated by order (the last 28 days, the suggestions) exclude VAT using each bill's recorded VAT, while the money paid today includes it, as the page says; the service charge appears apart as "Service charge collected (for staff)". Bills stay sample bills, never tax invoices. Details: [docs/architecture.md](docs/architecture.md) and [docs/analytics.md](docs/analytics.md).
 
 ---
 
@@ -210,8 +215,8 @@ only adds the membership.
 ### 3. Access Services
 
 - **Guest Web & Live Demo**: [http://localhost:3000](http://localhost:3000)
-- **Owner Dashboard & Login**: [http://localhost:3001](http://localhost:3001)
-- **Kitchen Display System**: [http://localhost:3001/kitchen](http://localhost:3001/kitchen)
+- **Owner app and sign-in**: [http://localhost:3001](http://localhost:3001)
+- **Kitchen**: [http://localhost:3001/kitchen](http://localhost:3001/kitchen)
 - **API Health & Documentation**: [http://localhost:8000/health](http://localhost:8000/health)
 
 ---
