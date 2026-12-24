@@ -12,7 +12,7 @@ import { FloorNotices } from "../../../components/FloorNotices";
 import { PayForwardTile } from "../../../components/PayForwardTile";
 import { TableTile } from "../../../components/TableTile";
 import { elapsed, isStale, type FloorResponse, type FloorTile } from "../../../lib/floor";
-import { minutesText, wallOrder, type TileAction } from "../../../lib/today";
+import { clock, minutesText, wallOrder, type TileAction } from "../../../lib/today";
 
 interface Loaded {
   floor: FloorResponse;
@@ -62,7 +62,7 @@ export default function FloorPage() {
 
       {data && isStale(now - data.loadedAt) && (
         <p role="status" className="rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
-          Not updating. Last updated {new Date(data.loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+          Not updating. Last updated {clock(Date.parse(data.floor.server_time), data.floor.timezone)}
         </p>
       )}
       {error && !data && (

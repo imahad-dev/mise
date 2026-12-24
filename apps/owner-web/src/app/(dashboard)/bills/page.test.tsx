@@ -58,6 +58,16 @@ it("ages by the server's clock, as the Floor does", async () => {
   expect(within(row("T1")).getByText("5 min").parentElement!.className).toContain("bg-now");
 });
 
+it("says when the list stops updating", async () => {
+  await show([bill("T1")]);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+  await act(() => vi.advanceTimersByTimeAsync(40_000));
+  expect(screen.queryByText(/Not updating/)).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(screen.getByText("Not updating. Last updated 9:00 pm")).toBeTruthy(); // the venue's zone
+  expect(row("T1")).toBeTruthy();
+});
+
 it("does not age a cancelled bill", async () => {
   await show([bill("T1", { status: "cancelled", cancel_reason: "Duplicate", bill_requested_at: minutesAgo(30) })]);
   fireEvent.click(screen.getByRole("tab", { name: "Cancelled" }));

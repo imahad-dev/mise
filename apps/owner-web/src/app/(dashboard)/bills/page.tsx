@@ -23,7 +23,8 @@ import {
   type BillSummary,
   type CounterColumn,
 } from "../../../lib/bill";
-import { minutesText } from "../../../lib/today";
+import { isStale } from "../../../lib/floor";
+import { clock, minutesText } from "../../../lib/today";
 
 const COLUMNS: { key: CounterColumn; title: string }[] = [
   { key: "awaiting", title: "Awaiting payment" },
@@ -108,13 +109,11 @@ export default function BillsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the tab changes
   }, [view, kind]);
 
-  // "Just collected" rows count their undo window down, then leave the queue; requests age.
-  const ticking = (data?.bills ?? []).some((b) => b.collected_at || (b.status === "open" && b.bill_requested_at));
+  // "Just collected" rows count their undo window down, then leave the queue; requests and the list age.
   useEffect(() => {
-    if (!ticking) return;
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
-  }, [ticking]);
+  }, []);
 
   // "Open bill" on the Floor links here as /bills?bill={id}: open that bill's sheet once the venue is known.
   // window.location instead of useSearchParams, which would need a Suspense boundary for the build.
@@ -196,6 +195,11 @@ export default function BillsPage() {
         <Tabs label="Bill status" tabs={{ open: "Open", cancelled: "Cancelled" }} value={view} onChange={setView} />
       </div>
 
+      {data && isStale(now - data.loadedAt) && (
+        <p role="status" className="rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
+          Not updating. Last updated {clock(data.loadedAt + data.clockGap, timeZone)}
+        </p>
+      )}
       {listError && !data && (
         <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg">
           {listError.message}

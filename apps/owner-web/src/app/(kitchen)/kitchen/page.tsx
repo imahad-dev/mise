@@ -9,6 +9,7 @@ import { Logo } from "../../../components/Logo";
 import { useSse } from "../../../hooks/use-sse";
 import { useVenue } from "../../../lib/venue";
 import { activeLabel, allergenWords, keepUnits, ticketAge } from "../../../lib/kitchen";
+import { isStale } from "../../../lib/floor";
 import { clock } from "../../../lib/today";
 
 interface KitchenOrderItem {
@@ -45,6 +46,8 @@ interface OrdersResponse {
   orders: KitchenOrder[];
   timezone: string;
 }
+
+type Loaded = OrdersResponse & { loadedAt: number };
 
 /** The ticket's name in large type, and as it is read out. */
 function ticketName(order: KitchenOrder): { label: string; spoken: string } {
@@ -106,7 +109,7 @@ export default function KitchenDisplayPage() {
   }, [slug]);
 
   // Fetch kitchen orders with server time offset tracking
-  const fetchOrders = useCallback(async (): Promise<OrdersResponse> => {
+  const fetchOrders = useCallback(async (): Promise<Loaded> => {
     if (!slug) throw new Error("No venue selected");
     const res = await fetch(`/api/restaurants/${slug}/kitchen/orders`);
     if (res.status === 401) {
@@ -124,8 +127,7 @@ export default function KitchenDisplayPage() {
       setServerTimeOffset(serverDate - Date.now());
     }
 
-    const data: OrdersResponse = await res.json();
-    return data;
+    return { ...((await res.json()) as OrdersResponse), loadedAt: Date.now() };
   }, [slug, router]);
 
   // Live updates, with polling as the fallback
@@ -134,7 +136,7 @@ export default function KitchenDisplayPage() {
     isReconnecting,
     error: loadError,
     refetch,
-  } = useSse<OrdersResponse>({
+  } = useSse<Loaded>({
     url: slug ? `/api/restaurants/${slug}/kitchen/stream` : null,
     fetchState: fetchOrders,
     pollingIntervalMs: 4000,
@@ -220,6 +222,8 @@ export default function KitchenDisplayPage() {
     .sort((a, b) => new Date(b.bumped_at!).getTime() - new Date(a.bumped_at!).getTime())[0];
 
   const nowServer = currentTime + serverTimeOffset;
+  // A stopped server can leave the stream open and silent, so the age of the last load counts too.
+  const stale = data !== null && isStale(currentTime - data.loadedAt);
 
   let recallRemainingSeconds = 0;
   if (mostRecentBumped && mostRecentBumped.bumped_at) {
@@ -270,9 +274,11 @@ export default function KitchenDisplayPage() {
             </button>
           </div>
         )}
-        {isReconnecting && (
+        {(isReconnecting || stale) && (
           <p role="status" data-testid="kitchen-connection-lost-banner" className="rounded-[5px] bg-soon px-4 py-3 text-soon-ink">
-            Not updating live. Checking every few seconds.
+            {stale
+              ? `Not updating. Last updated ${clock(data.loadedAt + serverTimeOffset, data.timezone)}`
+              : "Not updating live. Checking every few seconds."}
           </p>
         )}
       </div>

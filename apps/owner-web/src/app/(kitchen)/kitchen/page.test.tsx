@@ -244,6 +244,19 @@ describe("Kitchen screen", () => {
     act(() => Stream.last.onopen?.());
     expect(screen.queryByTestId("kitchen-connection-lost-banner")).toBeNull();
   });
+  it("says so when loads stop coming while the stream still looks open", async () => {
+    orders = [order("T1")];
+    await show();
+    answers["GET /orders"] = () => new Response("{}", { status: 500 });
+    await wait(40_000);
+    expect(screen.queryByTestId("kitchen-connection-lost-banner")).toBeNull();
+    await wait(10_000);
+    expect(screen.getByTestId("kitchen-connection-lost-banner").textContent).toMatch(/^Not updating\. Last updated \d+:\d\d [ap]m$/);
+    expect(ticket("Table T1")).toBeTruthy();
+    delete answers["GET /orders"];
+    await wait(15_000);
+    expect(screen.queryByTestId("kitchen-connection-lost-banner")).toBeNull();
+  });
   it("is empty only once it knows there is nothing to cook", async () => {
     answers["GET /orders"] = () => new Response("{}", { status: 500 });
     await show();
