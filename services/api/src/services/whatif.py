@@ -55,7 +55,7 @@ def run_whatif(
     base_rev, base_margin = _totals(items, units, price)
     new_units, new_price = dict(units), dict(price)
     assumptions: list[str] = [
-        "A normal week is your average week in that time, at today's menu prices and costs.",
+        "A normal week is an average of recent weeks, at today's menu prices and costs.",
     ]
 
     if scenario in ("price_change", "promotion"):

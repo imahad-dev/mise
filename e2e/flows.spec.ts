@@ -151,10 +151,10 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
     await page.screenshot({ path: "test-results/screens/owner-brief-desktop.png", fullPage: true });
 
     await page.goto(`${OWNER}/ai`);
-    await page.getByLabel("Demand surge").check();
+    await page.getByLabel("Busier than usual").check();
     await page.getByRole("button", { name: "Calculate" }).click();
-    await expect(page.getByText("Change / week")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Assumptions" })).toBeVisible();
+    await expect(page.getByText("The difference")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What this assumes" })).toBeVisible();
   });
 
   test("café guest orders a regular cappuccino; Kehwa kitchen shows it", async ({ page, browser }) => {
