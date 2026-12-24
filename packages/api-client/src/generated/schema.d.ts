@@ -2752,6 +2752,8 @@ export interface components {
             label: string;
             /** Price */
             price: string;
+            /** Unit Cost */
+            unit_cost: string;
             /** Serves Min */
             serves_min?: number | null;
             /** Serves Max */

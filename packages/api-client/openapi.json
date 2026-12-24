@@ -7710,6 +7710,10 @@
             "type": "string",
             "title": "Price"
           },
+          "unit_cost": {
+            "type": "string",
+            "title": "Unit Cost"
+          },
           "serves_min": {
             "anyOf": [
               {
@@ -7737,7 +7741,8 @@
         "required": [
           "id",
           "label",
-          "price"
+          "price",
+          "unit_cost"
         ],
         "title": "OwnerSize"
       },

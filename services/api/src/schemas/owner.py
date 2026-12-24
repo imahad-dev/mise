@@ -112,6 +112,7 @@ class OwnerSize(BaseModel):
     id: uuid.UUID
     label: str
     price: Decimal
+    unit_cost: Decimal
     serves_min: int | None = None
     serves_max: int | None = None
 
