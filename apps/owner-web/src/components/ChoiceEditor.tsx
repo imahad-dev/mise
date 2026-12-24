@@ -70,11 +70,11 @@ function moveRequests(base: string, ids: string[], i: number, by: number): Req[]
 }
 
 const input = "field mt-1 block";
-const name = `${input} sm:w-44`;
 const label13 = "block text-[13px] text-ink-muted";
-const check = "flex min-h-11 cursor-pointer items-center gap-2";
+const nameLabel = `${label13} w-full sm:w-44`; // on a phone the name has its own line, the numbers share the next
+const check = "flex min-h-11 cursor-pointer items-center gap-1.5";
 const box = "size-5 shrink-0 accent-terracotta";
-const summary = "flex min-h-11 cursor-pointer items-center text-ink-muted";
+const summary = "min-h-11 cursor-pointer py-3 text-ink-muted";
 
 const Arrow = ({ down = false }: { down?: boolean }) => (
   <svg aria-hidden="true" viewBox="0 0 16 16" className={`size-4 ${down ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2">
@@ -179,9 +179,9 @@ export function ChoiceEditor({ slug, itemId, groups, money, onChanged }: Props) 
             void send([[`/menu-items/${itemId}/choice-groups`, "POST", { label, kind, ...PRESET[kind] }]]).then((ok) => ok && setLabel(""));
           }}
         >
-          <label className={label13}>
+          <label className={nameLabel}>
             New group
-            <input aria-disabled={busy} required value={label} onChange={(e) => setLabel(e.target.value)} className={name} />
+            <input aria-disabled={busy} required value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
           </label>
           <label className={label13}>
             Type
@@ -211,9 +211,9 @@ function GroupEdit({ group: g, send }: { group: OwnerChoiceGroup; send: Send }) 
         void send([[`/choice-groups/${g.id}`, "PATCH", { label, min_select: Number(min), max_select: Number(max) }]]);
       }}
     >
-      <label className={label13}>
+      <label className={nameLabel}>
         Group name
-        <input aria-disabled={busy} required aria-label={`Name of ${g.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={name} />
+        <input aria-disabled={busy} required aria-label={`Name of ${g.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
       </label>
       <label className={label13}>
         At least
@@ -253,9 +253,11 @@ function ChoiceRow({
           {Number(c.price_delta) > 0 && <span className="narrow"> +{money(Number(c.price_delta))}</span>}
           {!leaveOut && <span className="text-ink-muted"> · cost {money(Number(c.cost_delta))}</span>}
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-          <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} up`} disabled={first} onClick={() => void move(-1)}><Arrow /></Button>
-          <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} down`} disabled={last} onClick={() => void move(1)}><Arrow down /></Button>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+          <span className="flex gap-1">
+            <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} up`} disabled={first} onClick={() => void move(-1)}><Arrow /></Button>
+            <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} down`} disabled={last} onClick={() => void move(1)}><Arrow down /></Button>
+          </span>
           <label className={check}>
             <input aria-disabled={busy} type="checkbox" className={box} aria-label={`On sale: ${c.label}`} checked={c.available} onChange={(e) => patch({ available: e.target.checked })} /> On sale
           </label>
@@ -321,9 +323,9 @@ function ChoiceEdit({ choice: c, leaveOut, send }: { choice: OwnerChoice; leaveO
           void send([[`/choices/${c.id}`, "PATCH", leaveOut ? { label } : { label, price_delta: price, cost_delta: cost }]]);
         }}
       >
-        <label className={label13}>
+        <label className={nameLabel}>
           Name
-          <input aria-disabled={busy} required aria-label={`Name of ${c.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={name} />
+          <input aria-disabled={busy} required aria-label={`Name of ${c.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
         </label>
         {!leaveOut && (
           <>
@@ -360,9 +362,9 @@ function NewChoice({ group: g, send }: { group: OwnerChoiceGroup; send: Send }) 
         void send([[`/choice-groups/${g.id}/choices`, "POST", { label, ...amounts }]]).then((ok) => ok && setLabel(""));
       }}
     >
-      <label className={label13}>
+      <label className={nameLabel}>
         New choice
-        <input aria-disabled={busy} required aria-label={`New choice name for ${g.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={name} />
+        <input aria-disabled={busy} required aria-label={`New choice name for ${g.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
       </label>
       {!leaveOut && (
         <>
