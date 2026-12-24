@@ -76,10 +76,11 @@ describe("Sales, today", () => {
     serve();
     render(<SalesPage />);
     expect(await screen.findByText("£20.00 ahead of a usual Friday")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "£120.00 paid so far today. A usual Friday has £100.00 by now and £150.00 by closing." })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "£120.00 paid so far today, before any tax or service charge. A usual Friday has £100.00 by now and £150.00 by closing." })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Put Naan where guests see it first" })).toBeTruthy();
     expect(screen.getByText("+£3.00")).toBeTruthy();
     expect(screen.getByText("a week, estimated")).toBeTruthy();
+    expect(screen.getByText(/^Money paid today, before any tax or service charge\./)).toBeTruthy();
     expect(screen.getByText("How this was worked out").closest("details")!.open).toBe(false);
     const sold = within(screen.getByRole("table", { name: "Sold most, last 28 days" }));
     expect(sold.getByRole("row", { name: "Naan 10 £1.50" })).toBeTruthy();
@@ -129,6 +130,52 @@ describe("Sales, today", () => {
     up = true;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(screen.queryByText(/Not updating/)).toBeNull();
+  });
+
+  it("stops asking once the page is closed, and gives up on a slow answer", async () => {
+    vi.useFakeTimers();
+    const limit = vi.spyOn(AbortSignal, "timeout");
+    serve();
+    const { unmount } = render(<SalesPage />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const init = vi.mocked(fetch).mock.calls.find(([u]) => String(u).endsWith("/today"))![1];
+    expect(limit).toHaveBeenCalledWith(15_000);
+    expect(init?.signal).toBe(limit.mock.results[0].value);
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+    expect(count("/today")).toBe(1);
+    limit.mockRestore();
+  });
+
+  it("never shows one venue's sales under another", async () => {
+    serve();
+    const { rerender } = render(<SalesPage />);
+    expect(await screen.findByText("£20.00 ahead of a usual Friday")).toBeTruthy();
+    expect(await screen.findByText("+£3.00")).toBeTruthy();
+    serve({ month: new Promise(() => {}), day: new Promise(() => {}) });
+    venueValue.venue = { slug: "w", currency: "GBP", role: "owner" };
+    rerender(<SalesPage />);
+    expect(screen.queryByText("£20.00 ahead of a usual Friday")).toBeNull();
+    expect(screen.queryByText("+£3.00")).toBeNull();
+  });
+
+  it("shows no amount for a suggestion without one", async () => {
+    const [a] = brief().actions;
+    const month = brief({ actions: [{ ...a, type: "prep_target", title: "Prep targets for 2026-11-06", evidence: { "Naan forecast / prep": "3 / 7" }, estimated_impact_per_week: null }] });
+    serve({ month });
+    render(<SalesPage />);
+    expect(await screen.findByRole("heading", { name: "Get ready for Friday 6 November" })).toBeTruthy();
+    expect(screen.queryByText(/a week, estimated/)).toBeNull();
+  });
+
+  it("never rounds a slow seller to nothing, and says what a week is", async () => {
+    const [m] = brief().menu_engineering;
+    serve({ month: brief({ prices_include_tax: true, menu_engineering: [{ ...m, units: 1, weekly_units: 0.25, contribution: 1.5 }] }) });
+    render(<SalesPage />);
+    const sold = within(await screen.findByRole("table", { name: "Sold most, last 28 days" }));
+    expect(sold.getByRole("row", { name: "Naan about 0.3 £1.50" })).toBeTruthy();
+    expect(sold.getByRole("columnheader", { name: "You keep on each (excl. VAT)" })).toBeTruthy();
+    expect(screen.getByText(/averaged over all 28 days/)).toBeTruthy();
   });
 
   it("says when nothing is paid, and when there is no usual day", async () => {
@@ -181,6 +228,71 @@ describe("Sales, last 28 days", () => {
     expect(screen.getByText(/Money paid today, incl\. VAT, before any service charge\./)).toBeTruthy();
     openMonth();
     for (const label of ["Revenue", "Average order value", "What you keep after ingredients"]) expect(screen.getByText(`${label} (excl. VAT)`)).toBeTruthy();
+  });
+
+  it("says what the typical dish is, and that the line itself counts as well", async () => {
+    serve({ month: brief({ thresholds: { median_units: 33, median_unit_margin: 1.25 } }) });
+    render(<SalesPage />);
+    openMonth();
+    expect(await screen.findByText(/your typical dish: 33 sold in the 28 days, and £1\.25 kept on each after ingredients\. Well means on or above those lines/)).toBeTruthy();
+  });
+
+  it("names each tile after its own figure", async () => {
+    serve({ month: brief({ service_charge_collected: "9.00" }) });
+    render(<SalesPage />);
+    openMonth();
+    const tile = (label: string) => screen.getByText(label).parentElement!.textContent;
+    await screen.findByText("Fine.");
+    expect(tile("Service charge collected (for staff)")).toMatch(/£9\.00.*Not revenue/);
+    expect(tile("Revenue")).toMatch(/£100\.00/);
+  });
+
+  it("shows payments and tax only where the way of paying changes the tax", async () => {
+    serve();
+    render(<SalesPage />);
+    openMonth();
+    await screen.findByText("Fine.");
+    expect(screen.queryByText("Payments and tax")).toBeNull();
+  });
+
+  it("gives the forecast's range low to high", async () => {
+    serve();
+    render(<SalesPage />);
+    openMonth();
+    expect(await screen.findByText("0–7")).toBeTruthy();
+  });
+
+  it("says when the new figures did not load, and offers the button again only then", async () => {
+    const answers: ((r: Response) => void)[] = [];
+    let first = true;
+    serve({ demo: true, month: () => (first ? brief() : new Promise((done) => answers.push(done))) });
+    render(<SalesPage />);
+    openMonth();
+    const press = await screen.findByRole("button", { name: "Generate demo data" });
+    await screen.findByText("Fine.");
+    first = false;
+    fireEvent.click(press);
+    await vi.waitFor(() => expect(answers.length).toBe(1));
+    fireEvent.click(screen.getByRole("tab", { name: "Today" }));
+    openMonth();
+    expect((screen.getByRole("button", { name: "Generating…" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => answers[0](down()));
+    expect(await screen.findByText(/Couldn't load the last 28 days again\. These figures are from before\./)).toBeTruthy();
+    expect(screen.getByText("Fine.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Generate demo data" })).toBeTruthy();
+  });
+
+  it("keeps a failed run's message while the other tab is open", async () => {
+    let answer: (r: Response) => void = () => {};
+    serve({ demo: true, simulate: () => new Promise<Response>((done) => (answer = done)) });
+    render(<SalesPage />);
+    openMonth();
+    fireEvent.click(await screen.findByRole("button", { name: "Generate demo data" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Today" }));
+    expect(screen.queryByRole("button", { name: /Generat/ })).toBeNull();
+    await act(async () => answer(down()));
+    openMonth();
+    expect(screen.getByText(/Couldn't generate demo data/)).toBeTruthy();
   });
 
   it("generates demo data in demo mode only, then loads everything again", async () => {
@@ -238,7 +350,7 @@ describe("Extras tile", () => {
     render(<SalesPage />);
     openMonth();
     expect(await screen.findByText("Extras sales")).toBeTruthy();
-    expect(screen.getByText(/Added to 40% of lines\. Top: Extra milk \(7\)/)).toBeTruthy();
+    expect(screen.getByText(/Added to 40% of dishes ordered\. Top: Extra milk \(7\)/)).toBeTruthy();
   });
 
   it("hides the tile when nothing was added", async () => {

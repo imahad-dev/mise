@@ -88,6 +88,10 @@ export const clock = (ms: number, timeZone?: string) => new Date(ms).toLocaleTim
 
 export const minutesText = (ms: number) => `${Math.floor(ms / 60_000)} min`;
 
+/** Bill amounts before what goes on top: the tax too, where menu prices leave it out. */
+export const paidWords = (sales: Pick<TodaySales, "prices_include_tax">) =>
+  sales.prices_include_tax ? "incl. VAT, before any service charge" : "before any tax or service charge";
+
 export function compareText(
   paid: number,
   usual: UsualDay | null,

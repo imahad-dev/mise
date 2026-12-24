@@ -3,7 +3,7 @@
 import React from "react";
 import { formatPrice } from "ui";
 import { useWidth } from "../hooks/use-width";
-import type { TodaySales } from "../lib/today";
+import { paidWords, type TodaySales } from "../lib/today";
 
 type Point = [hour: number, total: number];
 
@@ -36,7 +36,7 @@ export function moneyTicks(max: number): number[] {
 
 const LEFT = 44; // room for the amounts
 const RIGHT = 8;
-const TOP = 12;
+const TOP = 28; // room for a name above the highest point
 const hourText = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
 const short = new Intl.NumberFormat("en", { notation: "compact" });
 /** A white edge keeps a name readable where a line runs behind it. */
@@ -47,10 +47,11 @@ export function RunChart({ sales, currency }: { sales: TodaySales; currency: str
   const { frame, width } = useWidth(1100);
   const minute = Number(new Intl.DateTimeFormat("en-GB", { minute: "2-digit", timeZone: sales.timezone }).format(new Date(sales.server_time)));
   const { from, to, max, today, usual } = runPoints({ hourly: sales.hourly, usual: sales.usual?.hourly ?? null, minute });
-  if (!max) return null; // the sales line above already says that nothing is paid
+  // Nothing to draw yet, as the sales line above says; the frame stays, so it is measured by then.
+  if (!max) return <div ref={frame} />;
 
   const narrow = width < 600;
-  const height = narrow ? 200 : 260;
+  const height = narrow ? 216 : 276;
   const right = width - RIGHT;
   const ticks = moneyTicks(max);
   const x = (h: number) => LEFT + ((h - from) / (to - from)) * (right - LEFT);
@@ -63,6 +64,8 @@ export function RunChart({ sales, currency }: { sales: TodaySales; currency: str
   const end = today.at(-1);
   const ahead = !sales.usual || Number(sales.paid_total) >= Number(sales.usual.by_now);
   const late = Boolean(end && x(end[0]) > right - 150);
+  // A name set below its point must not reach the hours under the axis.
+  const clear = (v: number, drop: number) => y(v) + drop + 4 <= height;
   // Each name sits on the side its line does not use: a total never falls.
   const todayName = end && (
     ahead && x(end[0]) > LEFT + 60
@@ -70,8 +73,8 @@ export function RunChart({ sales, currency }: { sales: TodaySales; currency: str
       : ahead
         ? { x: x(end[0]) + 12, y: y(end[1]) - 10, textAnchor: "start" as const }
         : x(end[0]) + 60 > right
-          ? { x: right, y: y(end[1]) + 24, textAnchor: "end" as const }
-          : { x: x(end[0]) + 12, y: y(end[1]) + (end[1] ? 5 : -10), textAnchor: "start" as const }
+          ? { x: right, y: y(end[1]) + (clear(end[1], 24) ? 24 : -10), textAnchor: "end" as const }
+          : { x: x(end[0]) + 12, y: y(end[1]) + (clear(end[1], 5) ? 5 : -10), textAnchor: "start" as const }
   );
   const usualEnd = usual.at(-1);
   // Above its line, unless today's name or line is already there.
@@ -82,7 +85,7 @@ export function RunChart({ sales, currency }: { sales: TodaySales; currency: str
       <svg
         viewBox={`0 0 ${width} ${height + 28}`}
         role="img"
-        aria-label={`${money(Number(sales.paid_total))} paid so far today.${
+        aria-label={`${money(Number(sales.paid_total))} paid so far today, ${paidWords(sales)}.${
           sales.usual ? ` A usual ${sales.weekday} has ${money(Number(sales.usual.by_now))} by now and ${money(Number(sales.usual.full_day))} by closing.` : ""
         }`}
         className="h-auto w-full"

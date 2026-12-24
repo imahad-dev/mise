@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Card, PageHeader, StatTile } from "ui";
 import { MenuChart } from "../../../components/MenuChart";
 import { RunChart } from "../../../components/RunChart";
@@ -8,10 +8,10 @@ import { SalesLine } from "../../../components/SalesLine";
 import { ServiceReportCard, SummarySourceChip } from "../../../components/ServiceReportCard";
 import { Tabs } from "../../../components/Tabs";
 import {
-  actionWords, bestSellers, exVat, forecastTable, impactText, money, sharePct, testedText, type DailyBrief,
+  actionWords, bestSellers, exVat, forecastTable, impactText, money, perWeek, sharePct, testedText, type DailyBrief,
 } from "../../../lib/analytics";
 import { apiError } from "../../../lib/bill";
-import { clock, dayText, type TodaySales } from "../../../lib/today";
+import { clock, dayText, paidWords, type TodaySales } from "../../../lib/today";
 import { useVenue, type Venue } from "../../../lib/venue";
 
 const TABS = { today: "Today", month: "Last 28 days" };
@@ -34,59 +34,53 @@ export default function SalesPage() {
   );
 }
 
+/** One request that can be repeated: the last good answer stays, and only the newest request counts. */
+function useLoad<T>(url: string, limitMs?: number) {
+  const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const newest = useRef(0);
+  const load = useCallback(async () => {
+    const mine = ++newest.current;
+    setBusy(true);
+    let body: T | null = null;
+    try {
+      const res = await fetch(url, limitMs ? { signal: AbortSignal.timeout(limitMs) } : undefined);
+      if (res.ok) body = (await res.json()) as T;
+    } catch {
+      // The page says that it failed.
+    }
+    if (mine !== newest.current) return;
+    if (body) setData(body);
+    setFailed(!body);
+    setBusy(false);
+  }, [url, limitMs]);
+  return { data, failed, busy, load };
+}
+
 /** One venue's sales; another venue starts afresh. The two requests never wait for each other. */
 function VenueSales({ venue, tab }: { venue: Venue; tab: Tab }) {
   const api = `/api/restaurants/${venue.slug}`;
-  const [attempt, setAttempt] = useState(0);
-  const [sales, setSales] = useState<TodaySales | null>(null);
-  const [salesFailed, setSalesFailed] = useState(false);
-  const [brief, setBrief] = useState<DailyBrief | null>(null);
-  const [briefFailed, setBriefFailed] = useState(false);
+  const { data: sales, failed: salesFailed, load: loadSales } = useLoad<TodaySales>(`${api}/today`, REQUEST_LIMIT_MS);
+  const { data: brief, failed: briefFailed, busy: briefBusy, load: loadBrief } = useLoad<DailyBrief>(`${api}/ai/brief`);
 
   useEffect(() => {
-    let live = true;
-    const load = async () => {
-      try {
-        const res = await fetch(`${api}/today`, { signal: AbortSignal.timeout(REQUEST_LIMIT_MS) });
-        if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as TodaySales;
-        if (!live) return;
-        setSales(body);
-        setSalesFailed(false);
-      } catch {
-        if (live) setSalesFailed(true);
-      }
-    };
-    void load();
-    const timer = setInterval(load, RELOAD_MS);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [api, attempt]);
+    void loadSales();
+    const timer = setInterval(loadSales, RELOAD_MS);
+    return () => clearInterval(timer);
+  }, [loadSales]);
 
   useEffect(() => {
-    let live = true;
-    setBriefFailed(false);
-    fetch(`${api}/ai/brief`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as DailyBrief;
-        if (live) setBrief(body);
-      })
-      .catch(() => {
-        if (live) setBriefFailed(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [api, attempt]);
+    void loadBrief();
+  }, [loadBrief]);
 
-  const reload = () => setAttempt((n) => n + 1);
+  const reload = async () => {
+    await Promise.all([loadSales(), loadBrief()]);
+  };
   const simulated = brief?.data_sources.simulated ?? 0;
-  const report = brief ? null : briefFailed ? (
-    <p role="status">
-      Couldn&apos;t load the last 28 days.{" "}
+  const report = brief && !briefFailed ? null : briefFailed && !briefBusy ? (
+    <p role="status" className={brief ? "rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg" : ""}>
+      Couldn&apos;t load the last 28 days{brief && " again. These figures are from before"}.{" "}
       <button type="button" className="btn-quiet" onClick={reload}>
         Try again
       </button>
@@ -112,15 +106,20 @@ function VenueSales({ venue, tab }: { venue: Venue; tab: Tab }) {
       {tab === "today" ? (
         <>
           <TodaySection sales={sales} failed={salesFailed} currency={venue.currency} />
-          {report ?? <Suggestions brief={brief!} />}
+          {report}
+          {brief && <Suggestions brief={brief} />}
           <ServiceReportCard slug={venue.slug} />
         </>
       ) : (
         <>
-          {report ?? <Month brief={brief!} />}
-          <DemoData api={api} onDone={reload} />
+          {report}
+          {brief && <Month brief={brief} />}
         </>
       )}
+      {/* Always there, so a run and its message outlive a look at the other tab. */}
+      <div hidden={tab !== "month"}>
+        <DemoData api={api} onDone={reload} />
+      </div>
     </div>
   );
 }
@@ -149,7 +148,7 @@ function TodaySection({ sales, failed, currency }: { sales: TodaySales | null; f
       </div>
       <RunChart sales={sales} currency={currency} />
       <p className="text-[13px] text-ink-muted">
-        Money paid today{sales.prices_include_tax ? ", incl. VAT" : ""}, before any service charge. The last 28 days count a sale when it was
+        Money paid today, {paidWords(sales)}. The last 28 days count a sale when it was
         ordered{sales.prices_include_tax ? ", excl. VAT" : ""}, so the two can differ.
       </p>
     </section>
@@ -162,7 +161,10 @@ function Suggestions({ brief }: { brief: DailyBrief }) {
   return (
     <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-12">
       <section>
-        <h2 className="mb-2 text-[17px]">Ways to earn more</h2>
+        <h2 className="mb-1 text-[17px]">Ways to earn more</h2>
+        {best.length > 0 && (
+          <p className="mb-3 text-[13px] text-ink-muted">What you sell a week is averaged over all 28 days, even if you opened more recently.</p>
+        )}
         {brief.actions.length === 0 && <p className="text-ink-muted">Suggestions appear once there are sales to learn from.</p>}
         <ol>
           {brief.actions.map((a) => {
@@ -207,7 +209,7 @@ function Suggestions({ brief }: { brief: DailyBrief }) {
               {best.map((d) => (
                 <tr key={d.id} className="border-t border-line">
                   <th scope="row" className="py-3 pr-2 text-left font-normal">{d.name}</th>
-                  <td className="narrow py-3 pl-3 text-right">{Math.round(d.weekly)}</td>
+                  <td className="narrow whitespace-nowrap py-3 pl-3 text-right">{perWeek(d.weekly)}</td>
                   <td className="narrow whitespace-nowrap py-3 pl-3 text-right">{money(d.margin, brief.currency)}</td>
                 </tr>
               ))}
@@ -244,7 +246,7 @@ function Month({ brief }: { brief: DailyBrief }) {
           <StatTile
             label={exVat("Extras sales", vat)}
             value={cash(brief.extras.sales)}
-            sub={`Added to ${brief.extras.attach_rate_pct}% of lines. Top: ${brief.extras.top.map((t) => `${t.label} (${t.count})`).join(", ")}`}
+            sub={`Added to ${brief.extras.attach_rate_pct}% of dishes ordered. Top: ${brief.extras.top.map((t) => `${t.label} (${t.count})`).join(", ")}`}
           />
         )}
       </div>
@@ -255,7 +257,7 @@ function Month({ brief }: { brief: DailyBrief }) {
           <SummarySourceChip source={brief.summary_source} />
         </div>
         <p className="max-w-[75ch]">{brief.summary}</p>
-        <p className="mt-1 text-[13px] text-ink-muted">Every figure on this page is worked out from your orders and bills, never by AI.</p>
+        <p className="mt-1 text-[13px] text-ink-muted">The AI that writes the summary never produces a figure.</p>
       </section>
 
       <section>
@@ -264,7 +266,7 @@ function Month({ brief }: { brief: DailyBrief }) {
           <>
             <p className="mb-3 max-w-[75ch] text-ink-muted">
               The dashed lines are your typical dish: {brief.thresholds.median_units} sold in the 28 days, and{" "}
-              {exVat(cash(brief.thresholds.median_unit_margin), vat)} kept on each after ingredients. Well and little mean above and below those lines.
+              {exVat(cash(brief.thresholds.median_unit_margin), vat)} kept on each after ingredients. Well means on or above those lines, little means below.
             </p>
             <MenuChart brief={brief} />
           </>
@@ -389,7 +391,7 @@ function Forecast({ forecast }: { forecast: DailyBrief["forecast"] }) {
 }
 
 /** Demo mode only: replaces the venue's simulated orders. */
-function DemoData({ api, onDone }: { api: string; onDone: () => void }) {
+function DemoData({ api, onDone }: { api: string; onDone: () => Promise<void> }) {
   const [demoMode, setDemoMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -410,7 +412,7 @@ function DemoData({ api, onDone }: { api: string; onDone: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ days: 56 }),
       });
-      if (res.ok) onDone();
+      if (res.ok) await onDone();
       else setError(`Couldn't generate demo data. ${await apiError(res)}`);
     } catch {
       setError("Couldn't generate demo data. Try again.");

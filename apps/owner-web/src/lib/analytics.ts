@@ -140,8 +140,8 @@ export function testedText(f: DailyBrief["forecast"]): string {
 /** "Karahi — 1 kg" reads "Karahi (1 kg)" inside a sentence. Only a size row has an option. */
 export const dishName = (name: string, optionId: string | null) => (optionId ? name.replace(/ — ([^—]+)$/, " ($1)") : name);
 
-/** Weekly averages are quarters (28 days / 4), too fine for a sentence. */
-const perWeek = (n: number) => (Number.isInteger(n) ? `${n}` : `about ${n >= 10 ? Math.round(n) : n.toFixed(1)}`);
+/** Weekly averages are quarters (28 days / 4), too fine to read. */
+export const perWeek = (n: number) => (Number.isInteger(n) ? `${n}` : `about ${n >= 10 ? Math.round(n) : n.toFixed(1)}`);
 
 // Mirrors REPRICE_PCT in services/api/src/services/brief.py; "4% fewer" below is its elasticity of -0.8.
 const REPRICE = 1.05;
@@ -151,40 +151,41 @@ export function actionWords(a: BriefAction, currency: string, pricesIncludeTax: 
   const dish = dishName(a.item, a.option_id);
   const n = (key: string) => Number(a.evidence[key]);
   const net = (v: number) => exVat(money(v, currency), pricesIncludeTax);
+  const kept = (v: number) => `${v < 0 ? "lose" : "keep"} ${net(Math.abs(v))}`;
   const week = perWeek(n("weekly_units"));
   switch (a.type) {
     case "promote_puzzle":
       return {
         title: `Put ${dish} where guests see it first`,
-        why: `You keep ${net(n("unit_margin"))} on each one, but sell only ${week} a week.`,
+        why: `You ${kept(n("unit_margin"))} on each one, but sell only ${week} a week.`,
         how: `Estimated as if a fifth more sold each week. Your typical dish sold ${n("median_units")} in the 28 days.`,
       };
-    case "reprice_plowhorse":
+    case "reprice_plowhorse": {
+      const [from, to] = [n("price"), n("price") * REPRICE].map((v) => money(v, currency));
+      const shown = (text: string) => Number(text.replace(/[^\d.]/g, ""));
+      const reads5 = Math.round((shown(to) / shown(from) - 1) * 100) === 5; // whole rupees can round it away
       return {
         // Where menu prices include VAT the evidence is net of it: a price no guest ever sees.
-        title: pricesIncludeTax
-          ? `Raise the price of ${dish} by 5%`
-          : `Raise ${dish} from ${money(n("price"), currency)} to ${money(n("price") * REPRICE, currency)}`,
+        title: pricesIncludeTax || !reads5 ? `Raise the price of ${dish} by 5%` : `Raise ${dish} from ${from} to ${to}`,
         why: `You sell ${week} a week, but each one has earned you less than your typical dish.`,
         how:
           "Estimated with a price 5% higher and 4% fewer sold. " +
-          `It sells for ${net(n("price"))} and its ingredients cost ${money(n("unit_cost"), currency)}; on a typical dish you keep ${net(n("median_unit_margin"))}.`,
-      };
-    case "review_dog": {
-      const margin = n("unit_margin");
-      return {
-        title: `Rework, reprice or replace ${dish}`,
-        why: `You sell only ${week} a week, and ${margin < 0 ? "lose" : "keep"} ${net(Math.abs(margin))} on each one.`,
-        how: `Estimated as if those sales went to a typical dish instead, where you keep ${net(n("median_unit_margin"))}.`,
+          `It sells for ${net(n("price"))} and its ingredients cost ${money(n("unit_cost"), currency)}; on a typical dish you ${kept(n("median_unit_margin"))}.`,
       };
     }
+    case "review_dog":
+      return {
+        title: `Rework, reprice or replace ${dish}`,
+        why: `You sell only ${week} a week, and ${kept(n("unit_margin"))} on each one.`,
+        how: `Estimated as if those sales went to a typical dish instead, where you ${kept(n("median_unit_margin"))}.`,
+      };
     case "prep_target": {
       const day = /\d{4}-\d{2}-\d{2}/.exec(a.title)?.[0];
       // {"Naan forecast / prep": "15.2 / 26"}
       const dishes = Object.entries(a.evidence).map(([key, v]) => [key.replace(/ forecast \/ prep$/, ""), ...String(v).split(" / ")]);
       return {
         title: day ? `Get ready for ${dayText(day)}` : "Get ready",
-        why: `Have enough for ${dishes.map(([name, , prep]) => `${prep} ${name}`).join(", ")}.`,
+        why: `Have enough for an estimated ${dishes.map(([name, , prep]) => `${prep} ${name}`).join(", ")}.`,
         how: `Estimated sales: ${dishes.map(([name, sales]) => `${sales} ${name}`).join(", ")}. The amounts to have ready are the top of the likely range, rounded up.`,
       };
     }

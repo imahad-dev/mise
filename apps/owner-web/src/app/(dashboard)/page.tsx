@@ -13,7 +13,7 @@ import { useSse } from "../../hooks/use-sse";
 import { isBillEvent } from "../../lib/bill";
 import { elapsed, isStale, type FloorResponse, type FloorTile } from "../../lib/floor";
 import {
-  clock, dayText, minutesText, needYou, tileAction, tileColour, tileWords, wallOrder, type TileAction, type TodaySales,
+  clock, dayText, minutesText, needYou, paidWords, tileAction, tileColour, tileWords, wallOrder, type TileAction, type TodaySales,
 } from "../../lib/today";
 import { useVenue } from "../../lib/venue";
 
@@ -192,7 +192,7 @@ export default function TodayPage() {
           </SalesLine>
           <BrickBar key={`${slug}:${sales.day}`} sales={sales} tiles={floor && tiles} currency={currency} />
           <p className="pt-1 text-[13px] text-ink-muted">
-            Money paid today{sales.prices_include_tax ? ", incl. VAT" : ""}, before any service charge.
+            Money paid today, {paidWords(sales)}.
             {sales.includes_simulated && " Simulated data: some of these bills are demo bills, not real sales."}
           </p>
         </section>

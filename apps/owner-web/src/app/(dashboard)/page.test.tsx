@@ -178,6 +178,7 @@ describe("Today", () => {
     serve({ "/today": { ...sales, bills: [], paid_total: "0" } });
     render(<TodayPage />);
     expect(await screen.findByText("No bills paid yet today")).toBeTruthy();
+    expect(screen.getByText("Money paid today, before any tax or service charge.")).toBeTruthy();
     expect(screen.queryByText(/VAT|Simulated/)).toBeNull();
   });
   it("leaves unknown money out of the bar's description", async () => {

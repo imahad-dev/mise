@@ -137,6 +137,18 @@ describe("plain words for suggestions", () => {
     );
   });
 
+  it("says lose, never a minus sign, wherever a dish or the typical dish loses money", () => {
+    expect(words({ evidence: { weekly_units: 4, unit_margin: -20, median_units: 94 } }).why).toMatch(/^You lose Rs 20 on each one/);
+    expect(words({ type: "reprice_plowhorse", evidence: { weekly_units: 4, price: 60, unit_cost: 9, median_unit_margin: -5 } }).how).toMatch(/on a typical dish you lose Rs 5\.$/);
+    expect(words({ type: "review_dog", evidence: { weekly_units: 4, unit_margin: -20, median_unit_margin: -5 } }).how).toMatch(/where you lose Rs 5\.$/);
+  });
+
+  it("names the new price only when it still reads as a 5% rise after rounding", () => {
+    const title = (price: number) => words({ type: "reprice_plowhorse", evidence: { weekly_units: 4, price, unit_cost: 1, median_unit_margin: 370 } }).title;
+    expect(title(1250)).toBe("Raise Naan from Rs 1,250 to Rs 1,313");
+    for (const price of [5, 10, 50]) expect(title(price)).toBe("Raise the price of Naan by 5%");
+  });
+
   it("turns prep targets into amounts to have ready", () => {
     const prep = {
       type: "prep_target" as const, item_id: null, item: "Naan, Roti", title: "Prep targets for 2026-12-24",
@@ -144,7 +156,7 @@ describe("plain words for suggestions", () => {
     };
     expect(words(prep)).toEqual({
       title: "Get ready for Thursday 24 December",
-      why: "Have enough for 26 Naan, 18 Roti.",
+      why: "Have enough for an estimated 26 Naan, 18 Roti.",
       how: "Estimated sales: 15.2 Naan, 9.4 Roti. The amounts to have ready are the top of the likely range, rounded up.",
     });
   });

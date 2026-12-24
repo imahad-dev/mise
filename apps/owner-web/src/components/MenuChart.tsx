@@ -20,6 +20,7 @@ export function MenuChart({ brief }: { brief: DailyBrief }) {
   const { frame, width: W } = useWidth(1100);
   const items = brief.menu_engineering;
   const { points, medianX, medianY } = quadrantLayout(items, brief.thresholds, W, H, PAD);
+  const stacked = W < 350; // two names no longer fit side by side
   const vat = brief.prices_include_tax;
   const cash = (n: number) => money(n, brief.currency);
 
@@ -30,11 +31,15 @@ export function MenuChart({ brief }: { brief: DailyBrief }) {
           <rect x={PAD} y={PAD} width={W - 2 * PAD} height={H - 2 * PAD} className="fill-paper-2" />
           <line x1={medianX} x2={medianX} y1={PAD} y2={H - PAD} className="stroke-field" strokeDasharray="4 4" />
           <line x1={PAD} x2={W - PAD} y1={medianY} y2={medianY} className="stroke-field" strokeDasharray="4 4" />
-          {GROUPS.map((group, i) => (
-            <text key={group} x={i % 2 ? W - PAD : PAD} y={i < 2 ? PAD - 10 : H - PAD + 18} textAnchor={i % 2 ? "end" : "start"} className="fill-ink text-[13px] font-semibold">
-              {CLASS_WORDS[group]}
-            </text>
-          ))}
+          {GROUPS.map((group, i) => {
+            const x = i % 2 ? W - PAD : PAD;
+            const words = CLASS_WORDS[group].split(/(?<=,) /);
+            return (
+              <text key={group} x={x} y={i < 2 ? PAD - (stacked ? 24 : 10) : H - PAD + 18} textAnchor={i % 2 ? "end" : "start"} className="fill-ink text-[13px] font-semibold">
+                {stacked ? words.map((w, line) => <tspan key={w} x={x} dy={line * 15}>{w}</tspan>) : CLASS_WORDS[group]}
+              </text>
+            );
+          })}
           {points.map((p) => (
             <circle key={`${p.item.item_id}:${p.item.option_id ?? ""}`} cx={p.x} cy={p.y} r={5} fill="currentColor" className={CLASS_COLORS[p.item.menu_class]} />
           ))}
