@@ -13,7 +13,7 @@ const tile: FloorTile = {
 };
 const floor: FloorResponse = {
   tiles: [tile], counts: { red: 0, amber: 1 }, thresholds: {}, server_time: new Date().toISOString(),
-  service_extra_label: null, pay_forward_balance: 0,
+  timezone: "Asia/Karachi", service_extra_label: null, pay_forward_balance: 0,
 };
 
 const push = vi.fn();

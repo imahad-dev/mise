@@ -77,6 +77,10 @@
   .btn-danger {
     border-radius: 5px;
   }
+  .btn-icon {
+    min-height: 44px;
+    width: 44px;
+  }
   .btn-ghost {
     border-color: var(--color-field);
   }

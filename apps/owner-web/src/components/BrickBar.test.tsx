@@ -86,6 +86,17 @@ describe("BrickBar", () => {
     expect(animate).not.toHaveBeenCalled();
     expect(screen.getAllByTestId("brick")).toHaveLength(2);
   });
+  it("starts from the copy of the table that is on screen, not the hidden one", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    HTMLElement.prototype.animate = animate as unknown as typeof HTMLElement.prototype.animate;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.id === "hidden" ? ({ left: 0, top: 0, width: 0, height: 0 } as DOMRect) : ({ ...box, left: 40 } as DOMRect);
+    });
+    const tables = <><div id="hidden" data-table="C" /><div data-table="C" /></>;
+    const { rerender } = render(<>{tables}<BrickBar sales={sales(["a"])} tiles={[]} currency="PKR" /></>);
+    rerender(<>{tables}<BrickBar sales={sales(["a", "c"])} tiles={[]} currency="PKR" /></>);
+    expect(timings.find((t) => t.on === flights()[0])!.frames[0]).toMatchObject({ left: "40px", width: "100px" });
+  });
   it("keeps still when the visitor asked for less motion", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     HTMLElement.prototype.animate = animate as unknown as typeof HTMLElement.prototype.animate;

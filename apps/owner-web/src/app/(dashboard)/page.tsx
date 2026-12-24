@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatPrice } from "ui";
 import { BillSheet } from "../../components/BillSheet";
@@ -31,22 +31,81 @@ interface Review {
   created_at: string;
   table_label: string | null;
 }
+/** What the tables never wait for. null: couldn't be loaded this time. "late": no answer yet. */
+interface Side {
+  slug: string | undefined;
+  /** Grows with every answer, so the newer of two sides is known. */
+  n: number;
+  /** undefined: not for staff. */
+  sales: TodaySales | null | "late" | undefined;
+  kitchen: KitchenOrder[] | null | "late";
+}
 interface Loaded {
   /** null: couldn't be loaded. Only on the first load; later the page keeps the last room it had. */
   floor: FloorResponse | null;
-  /** null: couldn't be loaded this time. undefined: not for staff. */
-  sales: TodaySales | null | undefined;
-  kitchen: KitchenOrder[] | null;
+  side: Side;
   loadedAt: number;
 }
 
 const KITCHEN_ROWS = 5;
 const REVIEW_ROWS = 3;
-const RELOAD_MS = 30_000;
+const REVIEWS_RELOAD_MS = 30_000;
+/** How long loaded tables wait for sales and kitchen, so that a table and its brick change together. */
+const GRACE_MS = 1_000;
+const REQUEST_LIMIT_MS = 15_000;
 
 const dayTitle = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).replace(",", "");
 const clock = (ms: number, timeZone?: string) => new Date(ms).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
+
+/** Runs one at a time; asked again meanwhile, it runs once more. Slow requests must not use up the browser's connections. */
+function oneAtATime(run: () => Promise<void>): () => Promise<void> {
+  let running: Promise<void> | null = null;
+  let next: Promise<void> | null = null;
+  const start = () => (running = run().finally(() => (running = null)));
+  return () => {
+    if (!running) return start();
+    return (next ??= running.then(() => {
+      next = null;
+      return start();
+    }));
+  };
+}
+
+let answers = 0;
+
+/** One venue's loads. `onLate` gets sales or kitchen that answered after their tables were shown. */
+function todayLoader(slug: string | undefined, owner: boolean, roomShown: () => boolean, onLate: (side: Side) => void) {
+  const part = async <T,>(path: string): Promise<T | null> => {
+    try {
+      const res = await fetch(`/api/restaurants/${slug}${path}`, { signal: AbortSignal.timeout(REQUEST_LIMIT_MS) });
+      return res.ok ? ((await res.json()) as T) : null;
+    } catch {
+      return null;
+    }
+  };
+  let side: Side = { slug, n: ++answers, sales: owner ? "late" : undefined, kitchen: "late" };
+  const take = (got: Partial<Side>) => {
+    side = { ...side, ...got, n: ++answers };
+  };
+  const askSales = oneAtATime(async () => take({ sales: await part<TodaySales>("/today") }));
+  const askKitchen = oneAtATime(async () => take({ kitchen: (await part<{ orders: KitchenOrder[] }>("/kitchen/orders"))?.orders ?? null }));
+
+  return async (): Promise<Loaded> => {
+    let returned = false;
+    const others = [...(owner ? [askSales()] : []), askKitchen()].map(async (asked) => {
+      await asked;
+      if (returned) onLate(side);
+    });
+    const floor = await part<FloorResponse>("/floor");
+    const loadedAt = Date.now();
+    await Promise.race([Promise.all(others), new Promise((done) => setTimeout(done, GRACE_MS))]);
+    // A miss keeps the last room, with its bricks, until the stale bar speaks up.
+    if (!floor && roomShown()) throw new Error("The floor did not load");
+    returned = true;
+    return { floor, side, loadedAt };
+  };
+}
 
 export default function TodayPage() {
   const { venue } = useVenue();
@@ -58,28 +117,9 @@ export default function TodayPage() {
   const [billId, setBillId] = useState<string | null>(null);
   const [billVersion, setBillVersion] = useState(0);
 
-  // The venue whose room is on screen.
-  const roomOf = useRef<string | undefined>(undefined);
-  // One load for the whole page, so a table and its brick always change together.
-  const load = useCallback(async (): Promise<Loaded> => {
-    const part = async <T,>(path: string): Promise<T | null> => {
-      try {
-        const res = await fetch(`/api/restaurants/${slug}${path}`);
-        return res.ok ? ((await res.json()) as T) : null;
-      } catch {
-        return null;
-      }
-    };
-    const [floor, sales, kitchen] = await Promise.all([
-      part<FloorResponse>("/floor"),
-      owner ? part<TodaySales>("/today") : undefined,
-      part<{ orders: KitchenOrder[] }>("/kitchen/orders"),
-    ]);
-    // A miss keeps the last room, with its bricks, until the stale bar speaks up.
-    if (!floor && roomOf.current === slug) throw new Error("The floor did not load");
-    roomOf.current = floor ? slug : undefined;
-    return { floor, sales, kitchen: kitchen?.orders ?? null, loadedAt: Date.now() };
-  }, [slug, owner]);
+  const roomShown = useRef(false);
+  const [late, setLate] = useState<Side | null>(null);
+  const load = useMemo(() => todayLoader(slug, owner, () => roomShown.current, setLate), [slug, owner]);
 
   const { data, refetch } = useSse<Loaded>({
     url: slug ? `/api/restaurants/${slug}/kitchen/stream` : null,
@@ -89,17 +129,14 @@ export default function TodayPage() {
       if (isBillEvent(e.data)) setBillVersion((v) => v + 1);
     },
   });
+  roomShown.current = Boolean(data?.floor);
   const actions = useFloorActions(slug, refetch);
 
   useEffect(() => {
     if (!slug) return;
-    const reload = setInterval(() => void refetch(), RELOAD_MS);
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => {
-      clearInterval(reload);
-      clearInterval(tick);
-    };
-  }, [slug, refetch]);
+    return () => clearInterval(tick);
+  }, [slug]);
 
   const onAction = (action: TileAction, t: FloorTile) => {
     if (action === "open") void actions.openTable(t);
@@ -111,7 +148,10 @@ export default function TodayPage() {
 
   if (!data) return <Loading sales={venue?.role !== "staff"} />;
 
-  const { floor, sales, kitchen } = data;
+  const { floor } = data;
+  const side = late && late.slug === slug && late.n > data.side.n ? late : data.side;
+  const sales = side.sales === "late" ? undefined : side.sales;
+  const kitchen = side.kitchen;
   const tiles = wallOrder(floor?.tiles ?? []);
   const need = needYou(tiles);
   const others = tiles.filter((t) => t.level === "none");
@@ -119,30 +159,32 @@ export default function TodayPage() {
   const onTables = tiles.reduce((sum, t) => sum + Number(t.running_total ?? 0), 0);
   const serverTime = floor?.server_time ?? sales?.server_time ?? new Date(data.loadedAt).toISOString();
   const clientNow = Math.max(now, data.loadedAt); // the one-second tick can be behind a fresh load
+  const timezone = sales?.timezone ?? floor?.timezone;
   const serverNow = Date.parse(serverTime) + (clientNow - data.loadedAt);
   const wait = (t: FloorTile) => (t.since ? minutesText(elapsed(t.since, serverTime, clientNow, data.loadedAt)) : null);
   const [, unit, figure] = sales ? /^(\D*)(.*)$/.exec(money(Number(sales.paid_total)))! : [];
   const compare = sales ? compareText(Number(sales.paid_total), sales.usual, sales.weekday, money) : null;
-  const cooking = kitchen?.filter((o) => o.status === "placed") ?? [];
-  const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: sales?.timezone }).format(serverNow);
+  const cooking = kitchen === "late" ? [] : (kitchen?.filter((o) => o.status === "placed") ?? []);
+  const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(serverNow);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-baseline gap-x-3.5">
         <h1 className="text-[26px] leading-tight">{dayTitle(sales?.day ?? localDay)}</h1>
         <p className="text-ink-muted">
-          {clock(serverNow, sales?.timezone)}
+          {clock(serverNow, timezone)}
           {tiles.length > 0 && `, ${busyTables} of ${tiles.length} tables busy`}
         </p>
       </div>
 
       {isStale(now - data.loadedAt) && (
         <p role="status" className="rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
-          Not updating. Last updated {clock(data.loadedAt, sales?.timezone)}
+          Not updating. Last updated {clock(Date.parse(serverTime), timezone)}
         </p>
       )}
       <FloorNotices actions={actions} tiles={tiles} />
 
+      {side.sales === "late" && <SalesShape />}
       {sales === null && <p role="status">Couldn&apos;t load sales. Trying again.</p>}
       {sales && compare && (
         <section aria-label="Sales today" className="space-y-1">
@@ -159,7 +201,7 @@ export default function TodayPage() {
             )}
           </div>
           {sales.bills.length === 0 && <p className="text-ink-muted">No bills paid yet today</p>}
-          <BrickBar key={`${slug}:${sales.day}`} sales={sales} tiles={tiles} currency={currency} />
+          <BrickBar key={`${slug}:${sales.day}`} sales={sales} tiles={floor && tiles} currency={currency} />
           <p className="pt-1 text-[13px] text-ink-muted">
             Money paid today{sales.prices_include_tax ? ", incl. VAT" : ""}, before any service charge.
             {sales.includes_simulated && " Simulated data: some of these bills are demo bills, not real sales."}
@@ -232,7 +274,9 @@ export default function TodayPage() {
         <aside className="grid grid-cols-1 content-start gap-6 md:grid-cols-2 md:gap-8 xl:grid-cols-1 xl:gap-6">
           <section>
             <h2 className="mb-1.5 text-[17px]">In the kitchen</h2>
-            {kitchen === null ? (
+            {kitchen === "late" ? (
+              <p className="text-ink-muted">Loading…</p>
+            ) : kitchen === null ? (
               <p className="text-ink-muted">Couldn&apos;t load the kitchen. Trying again.</p>
             ) : cooking.length === 0 ? (
               <p className="text-ink-muted">Nothing cooking right now.</p>
@@ -282,15 +326,7 @@ function Loading({ sales }: { sales: boolean }) {
     <div role="status" className="space-y-5">
       <span className="sr-only">Loading today</span>
       <div className="h-8 w-72 rounded-md bg-paper-2" />
-      {sales && (
-        <div className="space-y-1">
-          <div className="h-10 w-44 rounded-md bg-paper-2" />
-          <div className="pt-7">
-            <div className="h-11 rounded-md bg-paper-2 sm:h-[58px]" />
-          </div>
-          <div className="h-6" />
-        </div>
-      )}
+      {sales && <SalesShape />}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_304px]">
         <div className="grid gap-[3px] overflow-hidden rounded-lg md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
           {Array.from({ length: 12 }, (_, i) => (
@@ -298,6 +334,19 @@ function Loading({ sales }: { sales: boolean }) {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function SalesShape() {
+  return (
+    <div className="space-y-1">
+      <span className="sr-only">Loading sales</span>
+      <div className="h-10 w-44 rounded-md bg-paper-2" />
+      <div className="pt-7">
+        <div className="h-11 rounded-md bg-paper-2 sm:h-[58px]" />
+      </div>
+      <div className="h-6" />
     </div>
   );
 }
@@ -323,7 +372,7 @@ function NewestReviews({ slug }: { slug: string }) {
           if (live) setFailed(true);
         });
     void load();
-    const timer = setInterval(load, RELOAD_MS);
+    const timer = setInterval(load, REVIEWS_RELOAD_MS);
     return () => {
       live = false;
       clearInterval(timer);

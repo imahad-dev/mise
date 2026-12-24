@@ -7,11 +7,11 @@ import { barScale, newlyPaid, tileColour, wallOrder, type PaidBill, type TodaySa
 
 const MOVE = { duration: 600, easing: "cubic-bezier(.2,.8,.2,1)" };
 
-/** Tonight's sales, one brick per paid bill, then what is still on the tables. */
-export function BrickBar({ sales, tiles, currency }: { sales: TodaySales; tiles: FloorTile[]; currency: string }) {
+/** Tonight's sales, one brick per paid bill, then what is still on the tables (`tiles` null: unknown). */
+export function BrickBar({ sales, tiles, currency }: { sales: TodaySales; tiles: FloorTile[] | null; currency: string }) {
   const money = (n: number) => formatPrice(n, currency);
 
-  const onTables = wallOrder(tiles).filter((t) => Number(t.running_total) > 0);
+  const onTables = wallOrder(tiles ?? []).filter((t) => Number(t.running_total) > 0);
   const paid = Number(sales.paid_total);
   const waiting = onTables.reduce((sum, t) => sum + Number(t.running_total), 0);
   const usualClose = Number(sales.usual?.full_day ?? 0);
@@ -20,8 +20,8 @@ export function BrickBar({ sales, tiles, currency }: { sales: TodaySales; tiles:
   const pct = (amount: number) => `${((amount / scale) * 100).toFixed(3)}%`;
 
   const description =
-    `${money(paid)} paid on ${sales.bills.length} ${sales.bills.length === 1 ? "bill" : "bills"}. ` +
-    `${money(waiting)} still on the tables.` +
+    `${money(paid)} paid on ${sales.bills.length} ${sales.bills.length === 1 ? "bill" : "bills"}.` +
+    (tiles ? ` ${money(waiting)} still on the tables.` : "") +
     (sales.usual ? ` A usual ${sales.weekday} has ${money(usualNow)} by now and ${money(usualClose)} by closing.` : "");
 
   // Late in the evening the two markers meet: keep both posts, name only the close.

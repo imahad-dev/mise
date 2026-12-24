@@ -25,6 +25,7 @@ export interface FloorResponse {
   counts: { red: number; amber: number };
   thresholds: Record<string, [number, number]>;
   server_time: string;
+  timezone: string;
   service_extra_label: string | null;
   pay_forward_balance: number;
 }
