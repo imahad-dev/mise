@@ -35,6 +35,16 @@ describe("Add from a photo", () => {
     expect(document.body.textContent).not.toMatch(/VLM|ingest|extract|IP\b/i);
   });
 
+  it("is ready to read again after a switch of restaurant", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    const { rerender } = render(<MenuIngestPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Read the menu" }));
+    venueValue.venue = { slug: "w", currency: "PKR" };
+    rerender(<MenuIngestPage />);
+    venueValue.venue = { slug: "v", currency: "PKR" };
+    expect((screen.getByRole("button", { name: "Read the menu" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("shows what it read as not checked, and that guests can already see it", async () => {
     await read(() => Response.json({
       created_count: 2,

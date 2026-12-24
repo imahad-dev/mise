@@ -20,6 +20,7 @@ export default function MenuIngestPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setLoading(false);
     setItems([]);
     setCreatedCount(null);
     setError(null);
