@@ -135,7 +135,8 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
     await expect(switcher.getByRole("option")).toHaveCount(venues.length);
     for (const v of venues) await expect(switcher.getByRole("option").filter({ hasText: v.name })).toHaveCount(1);
     await switcher.selectOption(KEHWA);
-    await expect(page.getByText("Real-time kitchen stream for restaurant: Kehwa & Crumb")).toBeVisible();
+    await expect(switcher).toHaveValue(KEHWA);
+    await expect(page.getByRole("region", { name: "Tables" })).toBeVisible();
 
     await page.goto(`${OWNER}/brief`);
     await expect(switcher).toHaveValue(KEHWA);

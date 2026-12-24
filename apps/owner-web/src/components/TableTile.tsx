@@ -42,6 +42,9 @@ export interface TableTileProps {
   children?: React.ReactNode;
 }
 
+/** T10 is set large; a venue that names its tables ("Garden 12") gets a size that fits. */
+export const nameSize = (label: string, large: string, small: string) => (label.length > 4 ? small : large);
+
 /** One table on the wall. */
 export function TableTile({ tile: t, currency, wait, busy, onAction, nameHref, children }: TableTileProps) {
   const money =
@@ -50,22 +53,23 @@ export function TableTile({ tile: t, currency, wait, busy, onAction, nameHref, c
       : t.running_total !== null
         ? formatPrice(Number(t.running_total), currency)
         : null;
+  const name = `narrow min-w-0 wrap-anywhere leading-none ${nameSize(t.label, "text-[42px]", "text-2xl")}`;
   return (
     <div data-table={t.label} className={`flex h-full min-h-[178px] flex-col p-3 transition-colors duration-200 ${tileColour(t)}`}>
       <div className="flex items-start justify-between gap-2">
         {nameHref ? (
-          <Link href={nameHref} className="narrow text-[42px] leading-none">
+          <Link href={nameHref} className={name}>
             {t.label}
           </Link>
         ) : (
-          <span className="narrow text-[42px] leading-none">{t.label}</span>
+          <span className={name}>{t.label}</span>
         )}
         {wait && <span className="whitespace-nowrap">{wait}</span>}
       </div>
       {/* The colour's meaning, for screen readers. */}
       {t.level !== "none" && <span className="sr-only">{t.level === "red" ? "Needs someone now" : "Needs someone soon"}</span>}
       <p className="mt-1.5 font-medium">{tileWords(t)}</p>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
+      <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3 [&>.btn-tile]:ml-auto">
         {money && <span className="narrow text-[19px]">{money}</span>}
         <TileButton tile={t} busy={busy} onAction={onAction} />
       </div>
