@@ -6,6 +6,7 @@ import {
   PAYMENT_METHODS, SAMPLE_BILL_FOOTER, amountDueText, billNo, claimChip, claimSummary, claimWarning, previewFor, sampleBillPieces, sampleBillText,
   nextFormState, serviceChangeKey, settlePayload, taxLabel, voidReason, warningKey, billFooter, ratePercent, serviceRateFraction, taxRuleText,
   collectedUndoLeft, counterColumn, isBillEvent, isExpiredUnpaid, pickupText, settingsBody, settingsErrors, undoSecondsLeft,
+  requestLevel,
 } from "./bill";
 
 describe("sample bill", () => {
@@ -192,6 +193,15 @@ describe("counter helpers", () => {
     expect(collectedUndoLeft(collected, at + 15_000)).toBe(45);
     expect(collectedUndoLeft(collected, at + 60_000)).toBe(0);
     expect(collectedUndoLeft({ ...collected, collected_at: null }, at)).toBe(0);
+  });
+  it("ages a bill request like the Floor does", () => {
+    const at = "2026-12-24T16:00:00Z";
+    const after = (min: number) => Date.parse(at) + min * 60_000;
+    expect(requestLevel(null, after(9))).toBe("none");
+    expect(requestLevel(at, after(2.99))).toBe("none");
+    expect(requestLevel(at, after(3))).toBe("amber");
+    expect(requestLevel(at, after(4.99))).toBe("amber");
+    expect(requestLevel(at, after(5))).toBe("red");
   });
   it("always sends every settings field; empty clears", () => {
     expect(settingsBody({ jazzcash: " 03001234567 ", account_title: "Kehwa", pickup_prefix: "", service_extra_label: "  ", wifi_name: " Kehwa-Guest ", wifi_password: "" }, false)).toEqual({

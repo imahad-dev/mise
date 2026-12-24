@@ -137,6 +137,13 @@ export function claimSummary(claim: PaymentClaim, maxRef = Infinity): string {
   return `${paymentLabel(claim.method)}${ref ? ` · ref ${ref.length > maxRef ? `${ref.slice(0, maxRef)}…` : ref}` : ""}`;
 }
 
+/** Same limits as the Floor's "paying" state (services/api/src/services/floor.py): 3 min amber, 5 min red. */
+export function requestLevel(requestedAt: string | null, nowMs: number): "none" | "amber" | "red" {
+  if (!requestedAt) return "none";
+  const minutes = (nowMs - Date.parse(requestedAt)) / 60_000;
+  return minutes >= 5 ? "red" : minutes >= 3 ? "amber" : "none";
+}
+
 /** amount_due_after_claim as words: positive is still due, negative overpaid, zero nothing. */
 export function amountDueText(due: string | null, currency: string): string | null {
   const n = Number(due ?? 0);

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Card, PageHeader, Sheet, formatPrice } from "ui";
+import { Badge, Button, PageHeader, Sheet, formatPrice } from "ui";
 import { useVenue } from "../../../lib/venue";
 import { useSse } from "../../../hooks/use-sse";
 import { BillSheet } from "../../../components/BillSheet";
@@ -18,9 +18,11 @@ import {
   localDateTime,
   pickupText,
   collectedUndoLeft,
+  requestLevel,
   type BillSummary,
   type CounterColumn,
 } from "../../../lib/bill";
+import { minutesText } from "../../../lib/today";
 
 const COLUMNS: { key: CounterColumn; title: string }[] = [
   { key: "awaiting", title: "Awaiting payment" },
@@ -29,6 +31,43 @@ const COLUMNS: { key: CounterColumn; title: string }[] = [
 ];
 // pay_forward_balance: loaded with the counter queue only.
 type BillList = { bills: BillSummary[]; restaurant_timezone: string; pay_forward_balance?: number };
+/** `clockGap`: the server's clock minus this device's, so a request ages here exactly as on the Floor. */
+type Loaded = BillList & { loadedAt: number; clockGap: number };
+
+const LEVEL = { none: "bg-busy text-terracotta", amber: "bg-soon text-soon-ink", red: "bg-now text-cream" };
+
+/** What the guest asked for and, while the bill is open, how long ago. */
+function RequestChip({ bill, now }: { bill: BillSummary; now: number }) {
+  const claim = bill.status === "open" ? bill.claim : null;
+  if (!claim && !bill.bill_requested_at) return null;
+  const since = bill.status === "open" ? bill.bill_requested_at : null;
+  return (
+    <Badge className={`text-[13px] ${LEVEL[requestLevel(since, now)]}`}>
+      <span>{claim ? claimChip(claim) : "Bill requested"}</span>{" "}
+      {since && <span className="whitespace-nowrap">{minutesText(Math.max(0, now - Date.parse(since)))}</span>}
+    </Badge>
+  );
+}
+
+/** One quiet group: the chosen tab is the white one. */
+function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: Record<T, string>; value: T; onChange: (v: T) => void }) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 rounded-md bg-paper-2 p-1">
+      {(Object.keys(tabs) as T[]).map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          aria-selected={value === t}
+          onClick={() => onChange(t)}
+          className={`min-h-11 cursor-pointer rounded px-4 ${value === t ? "bg-paper font-semibold text-terracotta" : "font-medium text-ink-muted hover:text-ink"}`}
+        >
+          {tabs[t]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function BillsPage() {
   const { venue } = useVenue();
@@ -48,11 +87,13 @@ export default function BillsPage() {
   const [announce, setAnnounce] = useState("");
   const [now, setNow] = useState(() => Date.now());
 
-  const fetchBills = useCallback(async (): Promise<BillList> => {
-    const get = async (query: string): Promise<BillList> => {
+  const fetchBills = useCallback(async (): Promise<Loaded> => {
+    const get = async (query: string): Promise<Loaded> => {
       const res = await fetch(`/api/restaurants/${slug}/bills?status=${query}&kind=${kind}`);
       if (!res.ok) throw new Error(await apiError(res));
-      return res.json();
+      const loadedAt = Date.now();
+      const clockGap = Date.parse(res.headers.get("date") ?? "") - loadedAt || 0;
+      return { ...((await res.json()) as BillList), loadedAt, clockGap };
     };
     if (kind === "table" || view === "cancelled") return get(view);
     // Counter queue: unpaid bills are open; paid ones (preparing, ready, just collected) come
@@ -70,7 +111,7 @@ export default function BillsPage() {
     return { ...open, bills: [...open.bills, ...settled.bills], pay_forward_balance: payForward };
   }, [slug, view, kind]);
 
-  const { data, error: listError, refetch } = useSse<BillList>({
+  const { data, error: listError, refetch } = useSse<Loaded>({
     url: slug ? `/api/restaurants/${slug}/kitchen/stream` : null,
     enabled: Boolean(slug),
     fetchState: fetchBills,
@@ -86,13 +127,13 @@ export default function BillsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the tab changes
   }, [view, kind]);
 
-  // "Just collected" rows count their undo window down, then leave the queue.
-  const hasCollected = (data?.bills ?? []).some((b) => b.collected_at);
+  // "Just collected" rows count their undo window down, then leave the queue; requests age.
+  const ticking = (data?.bills ?? []).some((b) => b.collected_at || (b.status === "open" && b.bill_requested_at));
   useEffect(() => {
-    if (!hasCollected) return;
+    if (!ticking) return;
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
-  }, [hasCollected]);
+  }, [ticking]);
 
   // "Open bill" on the Floor links here as /bills?bill={id}: open that bill's sheet once the venue is known.
   // window.location instead of useSearchParams, which would need a Suspense boundary for the build.
@@ -161,49 +202,25 @@ export default function BillsPage() {
   const justCollected = kind === "counter" && view === "open" ? bills.filter((b) => collectedUndoLeft(b, now) > 0) : [];
   const currency = venue?.currency ?? "PKR";
   const timeZone = data?.restaurant_timezone ?? "UTC";
+  // The one-second tick can be behind a fresh load.
+  const serverNow = data ? Math.max(now, data.loadedAt) + data.clockGap : now;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Bills" subtitle="Table bills and counter orders. Confirm a payment once the money has arrived." />
 
-      <div className="flex flex-wrap gap-4">
-        <div role="tablist" aria-label="Bill kind" className="flex gap-2">
-          {(["table", "counter"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={kind === k}
-              onClick={() => setKind(k)}
-              className={kind === k ? "btn-primary" : "btn-ghost"}
-            >
-              {k === "table" ? "Tables" : "Counter"}
-            </button>
-          ))}
-        </div>
-        <div role="tablist" aria-label="Bill status" className="flex gap-2">
-          {(["open", "cancelled"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={view === v ? "btn-primary" : "btn-ghost"}
-            >
-              {v === "open" ? "Open" : "Cancelled"}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap gap-3">
+        <Tabs label="Bill kind" tabs={{ table: "Tables", counter: "Counter" }} value={kind} onChange={setKind} />
+        <Tabs label="Bill status" tabs={{ open: "Open", cancelled: "Cancelled" }} value={view} onChange={setView} />
       </div>
 
       {listError && !data && (
-        <p role="alert" className="rounded-xl border border-danger-fg bg-danger-bg p-3 text-xs text-danger-fg">
+        <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg">
           {listError.message}
         </p>
       )}
       {queueError && (
-        <p role="alert" className="text-sm text-danger-fg">
+        <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg">
           {queueError}
         </p>
       )}
@@ -216,30 +233,33 @@ export default function BillsPage() {
       )}
 
       {kind === "counter" && view === "open" ? (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-x-6 gap-y-8 md:grid-cols-3">
           {COLUMNS.map((col) => {
             const rows = bills.filter((b) => counterColumn(b) === col.key);
             return (
-              <section key={col.key} aria-label={col.title} className="space-y-2">
-                <h2 className="text-sm font-semibold text-ink">
-                  {col.title} <span className="text-ink-muted">({rows.length})</span>
+              <section key={col.key} aria-label={col.title} className="min-w-0">
+                <h2 className="mb-1.5 text-[17px]">
+                  {col.title} <span className="font-normal text-ink-muted">({rows.length})</span>
                 </h2>
-                {rows.length === 0 && <p className="text-xs text-ink-muted">None</p>}
-                <ul className="space-y-2">
+                {rows.length === 0 && <p className="border-t border-line py-3 text-ink-muted">None</p>}
+                <ul>
                   {rows.map((b) => (
-                    <li key={b.id} className="mise-card space-y-2">
-                      <p className={`font-serif font-bold text-ink ${col.key === "ready" ? "text-5xl" : "text-3xl"}`}>{pickupText(b)}</p>
-                      <p className="text-xs text-ink-muted">
-                        {billNo(b.bill_no)} · {localDateTime(b.opened_at, timeZone)} · {formatPrice(Number(b.subtotal), currency)}
-                      </p>
-                      {col.key === "awaiting" && b.claim && <Badge className="bg-terracotta text-cream">{claimChip(b.claim)}</Badge>}
+                    <li key={b.id} className="space-y-2.5 border-t border-line py-4">
+                      <p className={`narrow leading-none ${col.key === "ready" ? "text-5xl" : "text-3xl"}`}>{pickupText(b)}</p>
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span className="text-ink-muted">
+                          {billNo(b.bill_no)} · {localDateTime(b.opened_at, timeZone)}
+                        </span>
+                        <span className="narrow text-[19px]">{formatPrice(Number(b.subtotal), currency)}</span>
+                      </div>
+                      {col.key === "awaiting" && b.claim && <RequestChip bill={b} now={serverNow} />}
                       <div className="flex flex-wrap gap-2">
                         {col.key === "awaiting" && (
                           <>
-                            <Button aria-label={`Confirm received for ${pickupText(b)}`} onClick={() => setBillId(b.id)}>
+                            <Button className="px-3 lg:px-5" aria-label={`Confirm received for ${pickupText(b)}`} onClick={() => setBillId(b.id)}>
                               Confirm received
                             </Button>
-                            <Button variant="outline" aria-label={`Cancel ${pickupText(b)}`} onClick={() => openCancel(b)}>
+                            <Button variant="outline" className="px-3 lg:px-5" aria-label={`Cancel ${pickupText(b)}`} onClick={() => openCancel(b)}>
                               Cancel
                             </Button>
                           </>
@@ -264,11 +284,11 @@ export default function BillsPage() {
                 </ul>
                 {col.key === "ready" && justCollected.length > 0 && (
                   <>
-                    <h3 className="pt-2 text-sm font-semibold text-ink-muted">Just collected</h3>
-                    <ul className="space-y-2">
+                    <h3 className="mb-1.5 mt-4 text-ink-muted">Just collected</h3>
+                    <ul>
                       {justCollected.map((b) => (
-                        <li key={b.id} className="mise-card flex items-center justify-between gap-3">
-                          <span className="font-serif text-2xl font-bold text-ink-muted">{pickupText(b)}</span>
+                        <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3">
+                          <span className="narrow text-2xl text-ink-muted">{pickupText(b)}</span>
                           <Button
                             variant="outline"
                             aria-label={`Undo ${pickupText(b)} collected`}
@@ -287,44 +307,41 @@ export default function BillsPage() {
           })}
         </div>
       ) : data && bills.length === 0 ? (
-        <Card className="p-12 text-center text-sm text-ink-muted">
+        <p className="border-t border-line py-4 text-ink-muted">
           {view === "open" ? "No open bills right now." : "No cancelled bills."}
-        </Card>
+        </p>
       ) : (
-        <ul className="space-y-2">
+        <ul>
           {bills.map((b) => (
-            <li key={b.id} className="flex items-stretch gap-2">
+            <li key={b.id} className="flex flex-wrap items-center gap-x-3 border-t border-line">
               <button
                 type="button"
                 onClick={() => setBillId(b.id)}
-                className="mise-card flex flex-1 flex-wrap items-center justify-between gap-3 text-left hover:border-terracotta"
+                className="flex min-w-0 flex-1 basis-64 cursor-pointer flex-wrap items-baseline gap-x-4 gap-y-2 px-3 py-3.5 text-left hover:bg-paper-2 sm:items-center"
               >
-                <span>
-                  <span className="block font-semibold text-ink">
+                <span className="min-w-0 flex-1 basis-40">
+                  <span className="narrow block text-2xl leading-tight wrap-anywhere">
                     {b.pickup_label ? `Pickup ${pickupText(b)}` : b.table_label ? `Table ${b.table_label}` : "No table"}
                   </span>
-                  <span className="block text-xs text-ink-muted">
+                  <span className="block text-ink-muted">
                     {billNo(b.bill_no)} · opened {localDateTime(b.opened_at, timeZone)} · {b.order_count}{" "}
                     {b.order_count === 1 ? "order" : "orders"}
                   </span>
                   {b.status === "cancelled" && (
-                    <span className="block text-xs text-ink-muted">Cancelled: {b.cancel_reason ?? "—"}</span>
+                    <span className="block wrap-anywhere text-ink-muted">Cancelled: {b.cancel_reason ?? "—"}</span>
                   )}
                   {b.status === "cancelled" && b.claim && (
-                    <span className="block text-xs font-semibold text-danger-fg">{claimWarning(b.claim, currency)}</span>
+                    <span className="block font-semibold text-danger-fg">{claimWarning(b.claim, currency)}</span>
                   )}
                 </span>
-                <span className="flex flex-wrap items-center gap-3">
-                  {b.status === "open" && b.claim ? (
-                    <Badge className="bg-terracotta text-cream">{claimChip(b.claim)}</Badge>
-                  ) : (
-                    b.bill_requested_at && <Badge className="bg-terracotta text-cream">Bill requested</Badge>
-                  )}
-                  <span className="font-semibold text-ink">{formatPrice(Number(b.subtotal), currency)}</span>
+                {/* Under the label on a phone, beside the amount from 640px. */}
+                <span className="order-last basis-full empty:hidden sm:order-none sm:basis-auto">
+                  <RequestChip bill={b} now={serverNow} />
                 </span>
+                <span className="narrow text-right text-[19px]">{formatPrice(Number(b.subtotal), currency)}</span>
               </button>
               {isExpiredUnpaid(b) && (
-                <Button variant="outline" aria-label={`Take late payment for ${pickupText(b)}`} onClick={() => setBillId(b.id)}>
+                <Button variant="outline" className="mb-3.5 ml-3 sm:mb-0 sm:ml-0" aria-label={`Take late payment for ${pickupText(b)}`} onClick={() => setBillId(b.id)}>
                   Take late payment
                 </Button>
               )}
@@ -354,18 +371,18 @@ export default function BillsPage() {
         title={cancelTarget ? `Cancel pickup ${pickupText(cancelTarget)}` : "Cancel order"}
       >
         {cancelTarget?.claim && (
-          <p className="rounded-xl border border-danger-fg bg-danger-bg p-3 text-sm font-semibold text-danger-fg">
+          <p className="rounded-[5px] bg-danger-bg p-3 text-sm font-semibold text-danger-fg">
             {claimWarning(cancelTarget.claim, currency)}
           </p>
         )}
-        <label className="block space-y-1 text-sm text-ink">
-          <span>Reason{cancelTarget?.claim ? "" : " (optional)"}</span>
+        <label className="block space-y-2 text-sm text-ink">
+          <span className="block">Reason{cancelTarget?.claim ? "" : " (optional)"}</span>
           <input
             type="text"
             value={cancelReason}
             maxLength={200}
             onChange={(e) => setCancelReason(e.target.value)}
-            className="w-full rounded-lg border border-line bg-paper px-3 py-2 focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
+            className="field"
           />
         </label>
         {cancelError && (
