@@ -5027,6 +5027,10 @@
             "format": "date-time",
             "title": "Server Time"
           },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
           "service_extra_label": {
             "anyOf": [
               {
@@ -5049,6 +5053,7 @@
           "counts",
           "thresholds",
           "server_time",
+          "timezone",
           "service_extra_label",
           "pay_forward_balance"
         ],

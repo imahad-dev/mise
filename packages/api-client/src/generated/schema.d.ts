@@ -1771,6 +1771,8 @@ export interface components {
              * Format: date-time
              */
             server_time: string;
+            /** Timezone */
+            timezone: string;
             /** Service Extra Label */
             service_extra_label: string | null;
             /** Pay Forward Balance */
