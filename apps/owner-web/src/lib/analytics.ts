@@ -114,6 +114,9 @@ export const CLASS_WORDS: Record<MenuClass, string> = {
   dog: "Sells little, earns little",
 };
 
+/** As the menu chart has them: top left, top right, bottom left, bottom right. */
+export const CHART_GROUPS: MenuClass[] = ["puzzle", "star", "dog", "plowhorse"];
+
 /** "Revenue (excl. VAT)" where menu prices include VAT: these figures are net of it. */
 export const exVat = (label: string, pricesIncludeTax: boolean) => (pricesIncludeTax ? `${label} (excl. VAT)` : label);
 

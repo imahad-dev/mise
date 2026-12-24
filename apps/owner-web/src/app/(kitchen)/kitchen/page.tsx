@@ -128,7 +128,7 @@ export default function KitchenDisplayPage() {
     return data;
   }, [slug, router]);
 
-  // SSE hook with polling fallback
+  // Live updates, with polling as the fallback
   const {
     data,
     isReconnecting,

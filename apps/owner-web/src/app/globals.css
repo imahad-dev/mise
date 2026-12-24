@@ -121,6 +121,7 @@
   }
   .chip {
     border-radius: 4px;
+    font-size: 0.8125rem;
   }
   .chip-neutral {
     color: var(--color-ink-muted);

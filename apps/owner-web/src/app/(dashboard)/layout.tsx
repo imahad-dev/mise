@@ -155,7 +155,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         linkAs={Link}
         banner={
           demoMode && (
-            <div className="border-b border-warn-fg/30 bg-warn-bg px-4 py-1.5 text-center text-xs font-semibold text-warn-fg">
+            <div className="border-b border-warn-fg/30 bg-warn-bg px-4 py-1.5 text-center text-[13px] font-semibold text-warn-fg">
               Demo environment: synthetic data
             </div>
           )

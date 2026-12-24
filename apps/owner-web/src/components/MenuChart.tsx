@@ -3,13 +3,11 @@
 import React from "react";
 import { useWidth } from "../hooks/use-width";
 import {
-  CLASS_COLORS, CLASS_WORDS, dishName, exVat, money, placeNames, quadrantLayout, type DailyBrief, type MenuClass,
+  CHART_GROUPS, CLASS_COLORS, CLASS_WORDS, dishName, exVat, money, placeNames, quadrantLayout, type DailyBrief, type MenuClass,
 } from "../lib/analytics";
 
 const H = 380;
 const PAD = 36;
-/** As the chart has them: top left, top right, bottom left, bottom right. */
-const GROUPS: MenuClass[] = ["puzzle", "star", "dog", "plowhorse"];
 
 const Dot = ({ group }: { group: MenuClass }) => (
   <span aria-hidden="true" className={`mr-2 inline-block size-3 rounded-full bg-current ${CLASS_COLORS[group]}`} />
@@ -31,7 +29,7 @@ export function MenuChart({ brief }: { brief: DailyBrief }) {
           <rect x={PAD} y={PAD} width={W - 2 * PAD} height={H - 2 * PAD} className="fill-paper-2" />
           <line x1={medianX} x2={medianX} y1={PAD} y2={H - PAD} className="stroke-field" strokeDasharray="4 4" />
           <line x1={PAD} x2={W - PAD} y1={medianY} y2={medianY} className="stroke-field" strokeDasharray="4 4" />
-          {GROUPS.map((group, i) => {
+          {CHART_GROUPS.map((group, i) => {
             const x = i % 2 ? W - PAD : PAD;
             const words = CLASS_WORDS[group].split(/(?<=,) /);
             return (
@@ -57,7 +55,7 @@ export function MenuChart({ brief }: { brief: DailyBrief }) {
         </svg>
       </div>
       <div className="grid gap-x-12 gap-y-6 xl:grid-cols-2">
-        {GROUPS.map((group) => {
+        {CHART_GROUPS.map((group) => {
           const rows = items.filter((i) => i.menu_class === group);
           if (!rows.length) return null;
           return (

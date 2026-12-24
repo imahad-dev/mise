@@ -354,7 +354,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
         ) : (
           <>
             {payable && (
-              <div className="space-y-1 rounded-xl border border-line bg-paper-2 p-4 text-center">
+              <div className="space-y-1 rounded-[5px] border border-line bg-paper-2 p-4 text-center">
                 <p className="text-lg font-semibold text-ink">{sheetTitle}</p>
                 <p className="narrow text-[40px] text-ink">
                   {selected ? formatPrice(toPay, detail.currency) : "No tax rate configured"}
@@ -406,16 +406,14 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
 
             <ul className="space-y-3">
               {detail.orders.map((o) => (
-                <li key={o.order_id} className="space-y-1 rounded-xl border border-line p-3 text-sm">
+                <li key={o.order_id} className="space-y-1 rounded-[5px] border border-line p-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{o.device_label}</span>
                       {o.joined_late && (
-                        <span className="chip chip-contains">
-                          <span aria-hidden="true">⚠</span>Joined late
-                        </span>
+                        <span className="chip chip-contains">Joined late</span>
                       )}
-                      <span className="text-xs text-ink-muted">{localDateTime(o.placed_at, detail.restaurant_timezone)}</span>
+                      <span className="text-[13px] text-ink-muted">{localDateTime(o.placed_at, detail.restaurant_timezone)}</span>
                     </span>
                     {detail.status === "open" && !o.voided && (o.status === "placed" || o.status === "bumped") && (
                       <Button variant="outline" aria-label={`Void ${o.device_label} order`} onClick={() => openVoid(o)}>
@@ -423,7 +421,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                       </Button>
                     )}
                   </div>
-                  {o.voided && <p className="text-xs font-semibold text-danger-fg">Voided: {o.void_reason ?? "—"}</p>}
+                  {o.voided && <p className="text-[13px] font-semibold text-danger-fg">Voided: {o.void_reason ?? "—"}</p>}
                   <ul className={o.voided ? "text-ink-muted line-through" : "text-ink"}>
                     {o.lines.map((l, i) => (
                       <li key={i} className="flex justify-between gap-3">
@@ -431,7 +429,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                           {l.quantity} × {l.name}
                           {l.option_label && <span className="text-ink-muted"> — {l.option_label}</span>}
                           {(l.choices ?? []).length > 0 && (
-                            <span className="block text-xs text-ink-muted">
+                            <span className="block text-[13px] text-ink-muted">
                               {l.choices!.map((c) => choiceLine(c, (n) => formatPrice(n, detail.currency))).join(", ")}
                             </span>
                           )}
@@ -468,14 +466,14 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                   touched.current = true;
                   setServiceOn(!serviceOn);
                 }}
-                className="flex w-full items-center justify-between gap-3 rounded-xl border border-line p-3 text-left text-sm text-ink"
+                className="flex w-full items-center justify-between gap-3 rounded-[5px] border border-line p-3 text-left text-sm text-ink"
               >
                 <span>
                   <span className="block font-semibold">
                     Optional service ({ratePercent(detail.service_charge_rate)}%):{" "}
                     {formatPrice(Number(detail.service_charge_amount), detail.currency)}
                   </span>
-                  <span className="block text-xs text-ink-muted">
+                  <span className="block text-[13px] text-ink-muted">
                     {serviceOn ? "Included in the total" : "Not included"} · all of it goes to staff
                   </span>
                 </span>
@@ -542,7 +540,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
                           />
                           {m.label}
                           {p && (
-                            <span className="text-xs text-ink-muted">
+                            <span className="text-[13px] text-ink-muted">
                               {p.tax_included ? `VAT ${ratePercent(p.tax_rate)}% incl.` : `tax ${ratePercent(p.tax_rate)}%`}
                             </span>
                           )}

@@ -47,7 +47,7 @@ export function StatTile({ label, value, sub }: StatTileProps) {
         {label}
       </span>
       <div className="narrow text-3xl text-ink">{value}</div>
-      {sub && <div className="text-xs text-ink-muted">{sub}</div>}
+      {sub && <div className="text-[13px] text-ink-muted">{sub}</div>}
     </div>
   );
 }

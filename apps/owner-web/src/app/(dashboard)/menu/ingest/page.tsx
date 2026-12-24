@@ -129,7 +129,7 @@ export default function MenuIngestPage() {
                   </div>
                   <p className="text-[13px] text-ink-muted">{item.category}</p>
                   {about && (
-                    <p dir="auto" className="max-w-[75ch] text-start break-words text-ink-muted">
+                    <p dir="auto" className="w-fit max-w-[75ch] text-start break-words text-ink-muted">
                       {about}
                     </p>
                   )}
