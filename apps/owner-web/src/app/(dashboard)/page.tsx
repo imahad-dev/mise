@@ -6,13 +6,14 @@ import { formatPrice } from "ui";
 import { BillSheet } from "../../components/BillSheet";
 import { BrickBar } from "../../components/BrickBar";
 import { FloorNotices } from "../../components/FloorNotices";
+import { SalesLine } from "../../components/SalesLine";
 import { TableTile, TileButton, nameSize } from "../../components/TableTile";
 import { useFloorActions } from "../../hooks/use-floor-actions";
 import { useSse } from "../../hooks/use-sse";
 import { isBillEvent } from "../../lib/bill";
 import { elapsed, isStale, type FloorResponse, type FloorTile } from "../../lib/floor";
 import {
-  compareText, minutesText, needYou, tileAction, tileColour, tileWords, wallOrder, type TileAction, type TodaySales,
+  clock, dayText, minutesText, needYou, tileAction, tileColour, tileWords, wallOrder, type TileAction, type TodaySales,
 } from "../../lib/today";
 import { useVenue } from "../../lib/venue";
 
@@ -53,10 +54,6 @@ const REVIEWS_RELOAD_MS = 30_000;
 /** How long loaded tables wait for sales and kitchen, so that a table and its brick change together. */
 const GRACE_MS = 1_000;
 const REQUEST_LIMIT_MS = 15_000;
-
-const dayTitle = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).replace(",", "");
-const clock = (ms: number, timeZone?: string) => new Date(ms).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
 
 /** Runs one at a time; asked again meanwhile, it runs once more. Slow requests must not use up the browser's connections. */
 function oneAtATime(run: () => Promise<void>): () => Promise<void> {
@@ -162,15 +159,13 @@ export default function TodayPage() {
   const timezone = sales?.timezone ?? floor?.timezone;
   const serverNow = Date.parse(serverTime) + (clientNow - data.loadedAt);
   const wait = (t: FloorTile) => (t.since ? minutesText(elapsed(t.since, serverTime, clientNow, data.loadedAt)) : null);
-  const [, unit, figure] = sales ? /^(\D*)(.*)$/.exec(money(Number(sales.paid_total)))! : [];
-  const compare = sales ? compareText(Number(sales.paid_total), sales.usual, sales.weekday, money) : null;
   const cooking = kitchen === "late" ? [] : (kitchen?.filter((o) => o.status === "placed") ?? []);
   const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(serverNow);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-baseline gap-x-3.5">
-        <h1 className="text-[26px] leading-tight">{dayTitle(sales?.day ?? localDay)}</h1>
+        <h1 className="text-[26px] leading-tight">{dayText(sales?.day ?? localDay)}</h1>
         <p className="text-ink-muted">
           {clock(serverNow, timezone)}
           {tiles.length > 0 && `, ${busyTables} of ${tiles.length} tables busy`}
@@ -186,21 +181,15 @@ export default function TodayPage() {
 
       {side.sales === "late" && <SalesShape />}
       {sales === null && <p role="status">Couldn&apos;t load sales. Trying again.</p>}
-      {sales && compare && (
+      {sales && (
         <section aria-label="Sales today" className="space-y-1">
-          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-            <span className="narrow text-[40px] leading-none">
-              <span className="text-[22px]">{unit}</span>
-              {figure}
-            </span>
-            <span className={`text-[17px] font-semibold ${compare.ahead ? "text-good" : ""}`}>{compare.text}</span>
+          <SalesLine sales={sales} currency={currency}>
             {floor && (
               <span className="text-ink-muted sm:ml-auto">
                 <span className="narrow text-ink">{money(onTables)}</span> still on the tables
               </span>
             )}
-          </div>
-          {sales.bills.length === 0 && <p className="text-ink-muted">No bills paid yet today</p>}
+          </SalesLine>
           <BrickBar key={`${slug}:${sales.day}`} sales={sales} tiles={floor && tiles} currency={currency} />
           <p className="pt-1 text-[13px] text-ink-muted">
             Money paid today{sales.prices_include_tax ? ", incl. VAT" : ""}, before any service charge.

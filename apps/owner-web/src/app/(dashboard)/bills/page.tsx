@@ -7,6 +7,7 @@ import { useVenue } from "../../../lib/venue";
 import { useSse } from "../../../hooks/use-sse";
 import { BillSheet } from "../../../components/BillSheet";
 import { PayForwardTile } from "../../../components/PayForwardTile";
+import { Tabs } from "../../../components/Tabs";
 import {
   apiError,
   billNo,
@@ -46,26 +47,6 @@ function RequestChip({ bill, now }: { bill: BillSummary; now: number }) {
       <span>{claim ? claimChip(claim) : "Bill requested"}</span>{" "}
       {since && <span className="whitespace-nowrap">{minutesText(Math.max(0, now - Date.parse(since)))}</span>}
     </Badge>
-  );
-}
-
-/** One quiet group: the chosen tab is the white one. */
-function Tabs<T extends string>({ label, tabs, value, onChange }: { label: string; tabs: Record<T, string>; value: T; onChange: (v: T) => void }) {
-  return (
-    <div role="tablist" aria-label={label} className="flex gap-1 rounded-md bg-paper-2 p-1">
-      {(Object.keys(tabs) as T[]).map((t) => (
-        <button
-          key={t}
-          type="button"
-          role="tab"
-          aria-selected={value === t}
-          onClick={() => onChange(t)}
-          className={`min-h-11 cursor-pointer rounded px-4 ${value === t ? "bg-paper font-semibold text-terracotta" : "font-medium text-ink-muted hover:text-ink"}`}
-        >
-          {tabs[t]}
-        </button>
-      ))}
-    </div>
   );
 }
 

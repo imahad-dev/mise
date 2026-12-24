@@ -80,6 +80,12 @@ export const needYou = (tiles: FloorTile[]) =>
       a.level !== b.level ? (a.level === "red" ? -1 : 1) : (a.since ?? "9").localeCompare(b.since ?? "9"),
     );
 
+/** "2026-12-24" -> "Thursday 24 December", or the parts asked for. */
+export const dayText = (day: string, parts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { ...parts, timeZone: "UTC" }).replace(",", "");
+
+export const clock = (ms: number, timeZone?: string) => new Date(ms).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone });
+
 export const minutesText = (ms: number) => `${Math.floor(ms / 60_000)} min`;
 
 export function compareText(
