@@ -2298,6 +2298,8 @@ export interface components {
         KitchenOrdersListResponse: {
             /** Orders */
             orders: components["schemas"]["KitchenOrderResponse"][];
+            /** Timezone */
+            timezone: string;
         };
         /** Kpis */
         Kpis: {

@@ -47,3 +47,4 @@ class KitchenOrderResponse(BaseModel):
 
 class KitchenOrdersListResponse(BaseModel):
     orders: list[KitchenOrderResponse]
+    timezone: str  # the venue's, e.g. "Asia/Karachi"

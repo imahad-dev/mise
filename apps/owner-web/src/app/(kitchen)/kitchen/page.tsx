@@ -9,6 +9,7 @@ import { Logo } from "../../../components/Logo";
 import { useSse } from "../../../hooks/use-sse";
 import { useVenue } from "../../../lib/venue";
 import { activeLabel, allergenWords, keepUnits, ticketAge } from "../../../lib/kitchen";
+import { clock } from "../../../lib/today";
 
 interface KitchenOrderItem {
   id: string;
@@ -42,9 +43,8 @@ interface KitchenOrder {
 
 interface OrdersResponse {
   orders: KitchenOrder[];
+  timezone: string;
 }
-
-const clock = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
 
 /** The ticket's name in large type, and as it is read out. */
 function ticketName(order: KitchenOrder): { label: string; spoken: string } {
@@ -240,7 +240,7 @@ export default function KitchenDisplayPage() {
             Bring back {ticketName(mostRecentBumped).label} ({recallRemainingSeconds} s)
           </button>
         )}
-        <span className="narrow ml-auto text-[34px] leading-none">{clock(nowServer)}</span>
+        <span className="narrow ml-auto text-[34px] leading-none">{clock(nowServer, data?.timezone)}</span>
         <button
           type="button"
           aria-pressed={soundEnabled}
@@ -302,7 +302,7 @@ export default function KitchenDisplayPage() {
                   </h2>
                   <p className="shrink-0 text-right font-semibold leading-tight">
                     <span className="block text-[26px]">{elapsedMinutes} min</span>
-                    <span className="block text-base">{clock(new Date(order.placed_at).getTime())}</span>
+                    <span className="block text-base">{clock(new Date(order.placed_at).getTime(), data?.timezone)}</span>
                   </p>
                 </header>
                 {order.allergens_to_avoid.length > 0 && (

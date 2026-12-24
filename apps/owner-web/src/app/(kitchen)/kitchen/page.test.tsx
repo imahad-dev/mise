@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import KitchenPage from "./page";
+import { clock } from "../../../lib/today";
 
 const { router, venueValue } = vi.hoisted(() => ({
   router: { push: vi.fn() },
@@ -141,6 +142,16 @@ describe("Kitchen tickets", () => {
     answers["GET /orders"] = () => new Response(JSON.stringify({ orders }), { headers: { date: new Date(NOW).toUTCString() } });
     await show();
     expect(screen.getByText("12 min")).toBeTruthy();
+  });
+  it("tells the restaurant's time, as Today does, wherever the screen is", async () => {
+    orders = [order("T1")];
+    for (const timezone of ["Asia/Dubai", "Asia/Karachi"]) {
+      answers["GET /orders"] = () => new Response(JSON.stringify({ orders, timezone }), { headers: { date: new Date(NOW).toUTCString() } });
+      await show();
+      expect(document.querySelector("header")!.textContent).toContain(clock(NOW, timezone));
+      expect(ticket("Table T1").textContent).toContain(clock(NOW - 180_000, timezone));
+      cleanup();
+    }
   });
 });
 

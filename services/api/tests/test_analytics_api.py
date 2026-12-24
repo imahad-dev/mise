@@ -107,6 +107,7 @@ async def test_simulated_orders_feed_brief_and_forecast(
     kitchen = await client.get(f"/api/restaurants/{slug}/kitchen/orders")
     assert kitchen.status_code == 200
     assert kitchen.json()["orders"] == []
+    assert kitchen.json()["timezone"] == seeded_restaurant.timezone
 
     # No inference client on app.state in tests: the brief must still work (template path)
     with patch.object(settings, "demo_mode", False):

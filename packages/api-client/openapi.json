@@ -6572,11 +6572,16 @@
             },
             "type": "array",
             "title": "Orders"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
           }
         },
         "type": "object",
         "required": [
-          "orders"
+          "orders",
+          "timezone"
         ],
         "title": "KitchenOrdersListResponse"
       },
