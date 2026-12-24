@@ -550,6 +550,32 @@ async def compute_brief(
     }
 
 
+_CHOSEN_NAMES = {
+    "change_pct": "price_change_percent",
+    "discount_pct": "discount_percent",
+    "multiplier": "times_as_busy",
+}
+
+
+def whatif_model_facts(result: dict) -> dict:
+    """The what-if's figures under plain names, as `model_facts` does for the summary.
+
+    Ids are dropped: their digits would otherwise count as "allowed" numbers. The guests'
+    reaction to a price is already in the assumptions.
+    """
+
+    def week(totals: dict) -> dict:
+        return {"revenue": totals["revenue"], "kept_after_ingredients": totals["margin"]}
+
+    return {
+        "chosen": {_CHOSEN_NAMES[k]: v for k, v in result["params"].items() if k in _CHOSEN_NAMES},
+        "a_normal_week": week(result["baseline"]),
+        "estimated_week_with_this_change": week(result["result"]),
+        "estimated_difference": week(result["delta"]),
+        "what_this_assumes": result["assumptions"],
+    }
+
+
 async def compute_whatif(
     db: AsyncSession,
     restaurant: Restaurant,
@@ -566,36 +592,39 @@ async def compute_whatif(
     sources = await analytics.order_counts_by_source(db, w)
     totals = analytics.item_totals(await analytics.daily_item_sales(db, w), w.days / 7)
     baselines = item_baselines(totals, names, await current_prices(db, restaurant))
-    result = run_whatif(scenario, baselines, params, restaurant.currency)
-    item_id = params.get("item_id")
-    if item_id and any(t["item_id"] == str(item_id) and t["option_id"] for t in totals.values()):
-        result["assumptions"].append(
-            "Price change applies to every portion; current price shown is the "
-            "units-weighted average of portion prices."
-        )
-    d = result["delta"]
     cur = restaurant.currency
     # Same rule as the brief: VAT-inclusive menu prices are analysed net of VAT.
     vat = price_tax_factor(restaurant.tax_jurisdiction, today) != 1
     net = " (excl. VAT)" if vat else ""
+    result = run_whatif(scenario, baselines, params, lambda p: fmt_money(cur, p) + net)
+    item_id = params.get("item_id")
+    if item_id and any(t["item_id"] == str(item_id) and t["option_id"] for t in totals.values()):
+        result["assumptions"].append(
+            "The change applies to every portion. The price here is the average "
+            "over the portions you sell."
+        )
+
+    def change(amount: float) -> str:
+        text = fmt_money(cur, amount)
+        return text if amount < 0 or text == fmt_money(cur, 0) else f"+{text}"
+
+    d = result["delta"]
     template = (
-        f"Estimated weekly change: revenue {cur} {d['revenue']:+.2f}{net}, contribution margin "
-        f"{cur} {d['margin']:+.2f}{net}, under the assumptions listed."
+        f"Estimated change in a week: revenue {change(d['revenue'])}{net} and what you keep "
+        f"after ingredients {change(d['margin'])}{net}, if the assumptions listed hold."
     )
-    # Ids are dropped: their digits would otherwise count as "allowed" numbers.
     llm_facts = {
-        **{k: v for k, v in result.items() if k != "params"},
-        "currency": restaurant.currency,
+        **whatif_model_facts(result),
+        "currency": cur,
         "figures_exclude_vat": vat,
         "item": names.get(str(item_id)) if item_id else None,
-        "params": {k: v for k, v in params.items() if k != "item_id"},
     }
     explanation, source = await narrate(
         inference, db, llm_facts, template, task="explanation of this what-if calculation"
     )
     return {
         **result,
-        "currency": restaurant.currency,
+        "currency": cur,
         "item": names.get(str(item_id)) if item_id else None,
         "window_start": w.start.isoformat(),
         "window_end": (w.end - timedelta(days=1)).isoformat(),

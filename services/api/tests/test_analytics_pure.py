@@ -1,6 +1,7 @@
 """Analytics, forecast, what-if and narration tests on a golden synthetic dataset (no database)."""
 
 import json
+import re
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
@@ -225,7 +226,23 @@ def test_whatif_price_change():
     assert r["baseline"] == {"revenue": 1600.0, "margin": 960.0}
     assert r["result"] == {"revenue": 95 * 11 + 600, "margin": 95 * 7 + 360}
     assert r["delta"] == {"revenue": 45.0, "margin": 65.0}
-    assert any("elasticity -0.5" in s for s in r["assumptions"])
+    assert "For each 1% the price goes up, 0.5% fewer are sold." in r["assumptions"]
+
+
+def test_whatif_assumptions_are_plain_and_keep_their_numbers():
+    """The owner reads these, and the model repeats them."""
+    up = run_whatif("price_change", ITEMS, {"item_id": "a", "change_pct": 5}, "£{:.2f}".format)
+    down = run_whatif("promotion", ITEMS, {"item_id": "b", "discount_pct": 20}, "£{:.2f}".format)
+    flat = run_whatif("price_change", ITEMS, {"item_id": "a", "change_pct": -5, "elasticity": 0})
+    busy = run_whatif("demand_surge", ITEMS, {"multiplier": 1.25})
+    assert "The price of Pasta goes up by 5% to £10.50." in up["assumptions"]
+    assert "For each 1% the price goes up, 0.8% fewer are sold." in up["assumptions"]
+    assert "The price of Steak goes down by 20% to £24.00." in down["assumptions"]
+    assert "For each 1% the price goes down, 2% more are sold." in down["assumptions"]
+    assert "Guests buy as many as before at the new price." in flat["assumptions"]
+    assert any("1.25 times" in s for s in busy["assumptions"])
+    words = " ".join(s for r in (up, down, flat, busy) for s in r["assumptions"])
+    assert re.findall(r"baseline|elastic|margin|surge|model|\bunits\b|\bmix\b", words, re.I) == []
 
 
 def test_whatif_promotion():
@@ -242,6 +259,8 @@ def test_whatif_demand_surge():
 
 def test_whatif_rejects_bad_input():
     with pytest.raises(ValueError):
+        run_whatif("price_change", ITEMS, {"item_id": "missing"})
+    with pytest.raises(ValueError, match=r"^This dish has no recent sales"):  # the owner sees it
         run_whatif("price_change", ITEMS, {"item_id": "missing"})
     with pytest.raises(ValueError):
         run_whatif("weather", ITEMS, {})

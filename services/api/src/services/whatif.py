@@ -6,6 +6,10 @@ Baseline is weekly: units per item from recent sales, at the current menu price 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 DEFAULT_PRICE_ELASTICITY = -0.8  # % change in units per 1% change in price
 DEFAULT_PROMO_ELASTICITY = -2.0  # promotions draw more response than list-price changes
@@ -30,8 +34,15 @@ def _r(x: float) -> float:
     return round(x, 2)
 
 
-def run_whatif(scenario: str, items: list[ItemBaseline], params: dict, currency: str = "") -> dict:
+def run_whatif(
+    scenario: str,
+    items: list[ItemBaseline],
+    params: dict,
+    price_text: Callable[[float], str] = str,
+) -> dict:
     """Return weekly baseline vs scenario revenue and contribution margin, plus assumptions.
+
+    The assumptions are shown to the owner and sent to the model, so they are in plain words.
 
     Scenarios:
     - price_change: item_id, change_pct (e.g. 5 = +5%), elasticity (default -0.8)
@@ -44,13 +55,13 @@ def run_whatif(scenario: str, items: list[ItemBaseline], params: dict, currency:
     base_rev, base_margin = _totals(items, units, price)
     new_units, new_price = dict(units), dict(price)
     assumptions: list[str] = [
-        "Baseline is average weekly units over the analysis window at current menu price and cost.",
+        "A normal week is your average week in that time, at today's menu prices and costs.",
     ]
 
     if scenario in ("price_change", "promotion"):
         item = by_id.get(str(params.get("item_id")))
         if item is None:
-            raise ValueError("item_id must be a menu item with sales in the analysis window")
+            raise ValueError("This dish has no recent sales to work from. Choose another one.")
         if scenario == "price_change":
             pct = float(params.get("change_pct", 5.0))
             elasticity = float(params.get("elasticity", DEFAULT_PRICE_ELASTICITY))
@@ -61,11 +72,14 @@ def run_whatif(scenario: str, items: list[ItemBaseline], params: dict, currency:
             raise ValueError("price change must be between -90% and +100%")
         new_price[item.item_id] = item.price * (1 + pct / 100)
         new_units[item.item_id] = item.weekly_units * max(0.0, 1 + elasticity * pct / 100)
+        way, sold = ("up", "fewer") if pct >= 0 else ("down", "more")
         assumptions += [
-            f"Price of {item.name} changes by {_r(pct)}% to "
-            f"{currency} {_r(new_price[item.item_id])}.",
-            f"Units respond with elasticity {elasticity}: units x (1 + {elasticity} x {_r(pct)}%).",
-            "No effect on other items (no cannibalization or halo modeled).",
+            f"The price of {item.name} goes {way} by {_r(abs(pct)):g}% to "
+            f"{price_text(_r(new_price[item.item_id]))}.",
+            f"For each 1% the price goes {way}, {abs(elasticity):g}% {sold} are sold."
+            if elasticity
+            else "Guests buy as many as before at the new price.",
+            "Sales of your other dishes stay the same.",
         ]
     elif scenario == "demand_surge":
         m = float(params.get("multiplier", 1.3))
@@ -73,8 +87,8 @@ def run_whatif(scenario: str, items: list[ItemBaseline], params: dict, currency:
             raise ValueError("multiplier must be in (0, 5]")
         new_units = {k: v * m for k, v in units.items()}
         assumptions += [
-            f"Every item's units are multiplied by {m}; menu mix is unchanged.",
-            "No kitchen capacity limit, staffing cost or price change is modeled.",
+            f"Every dish sells {m:g} times what it sells in a normal week.",
+            "The kitchen keeps up, prices stay the same, and no extra staff cost is counted.",
         ]
     else:
         raise ValueError(f"unknown scenario '{scenario}'")

@@ -22,7 +22,7 @@ from src.models.order import Order, OrderItem
 from src.models.restaurant import Restaurant
 from src.redis_client import redis_client
 from src.services.analytics import Window
-from src.services.brief import compute_brief, fmt_money
+from src.services.brief import compute_brief, compute_whatif, fmt_money
 from src.services.narrative import numbers_grounded
 
 
@@ -241,7 +241,8 @@ async def test_simulated_orders_feed_brief_and_forecast(
     wi = resp.json()
     assert wi["explanation_source"] == "template"
     assert wi["currency"] == "PKR"
-    assert "PKR " in wi["explanation"] and "EUR" not in wi["explanation"]
+    assert "+Rs " in wi["explanation"] and "€" not in wi["explanation"]
+    assert numbers_grounded(wi["explanation"], wi)
     assert wi["delta"]["revenue"] == pytest.approx(wi["baseline"]["revenue"] * 0.5, abs=0.02)
     assert wi["delta"]["margin"] == pytest.approx(wi["baseline"]["margin"] * 0.5, abs=0.02)
     assert wi["assumptions"]
@@ -263,6 +264,34 @@ async def test_simulated_orders_feed_brief_and_forecast(
     assert resp.json()["item"] == "Chicken Karahi"
     assert resp.json()["delta"]["revenue"] != 0
     assert any("every portion" in a for a in resp.json()["assumptions"])
+
+    # The model explaining a what-if is sent plain names and the same figures, whatever the change.
+    item = str(karahi_id)
+    for scenario, params, chosen in (
+        ("price_change", {"item_id": item, "change_pct": 10}, {"price_change_percent": 10}),
+        (
+            "promotion",
+            {"item_id": item, "discount_pct": 15, "elasticity": -1.5},
+            {"discount_percent": 15},
+        ),
+        ("demand_surge", {"multiplier": 1.5}, {"times_as_busy": 1.5}),
+    ):
+        sent.clear()
+        wi = await compute_whatif(db_session, seeded_restaurant, Capture(), scenario, params)
+        user = sent[1]
+        jargon = r"margin|baseline|elastic|scenario|surge|delta|multiplier|weighted|\bunits\b"
+        assert re.findall(jargon, user + wi["explanation"], re.I) == []
+        facts = json.loads(user)
+        for plain_name, field in (
+            ("a_normal_week", "baseline"),
+            ("estimated_week_with_this_change", "result"),
+            ("estimated_difference", "delta"),
+        ):
+            assert facts[plain_name]["revenue"] == wi[field]["revenue"]
+            assert facts[plain_name]["kept_after_ingredients"] == wi[field]["margin"]
+        assert facts["chosen"] == chosen
+        assert item not in user  # an id's digits would count as allowed numbers
+        assert numbers_grounded(wi["explanation"], facts)
 
 
 @pytest.mark.asyncio
