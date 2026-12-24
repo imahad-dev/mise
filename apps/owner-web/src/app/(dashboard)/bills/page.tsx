@@ -185,6 +185,7 @@ export default function BillsPage() {
   const timeZone = data?.restaurant_timezone ?? "UTC";
   // The one-second tick can be behind a fresh load.
   const serverNow = data ? Math.max(now, data.loadedAt) + data.clockGap : now;
+  const pickup = (b: BillSummary) => pickupText(b, timeZone, serverNow);
 
   return (
     <div className="space-y-6">
@@ -226,7 +227,7 @@ export default function BillsPage() {
                 <ul>
                   {rows.map((b) => (
                     <li key={b.id} className="space-y-2.5 border-t border-line py-4">
-                      <p className={`narrow leading-none ${col.key === "ready" ? "text-5xl" : "text-3xl"}`}>{pickupText(b)}</p>
+                      <p className={`narrow leading-none ${col.key === "ready" ? "text-5xl" : "text-3xl"}`}>{pickup(b)}</p>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                         <span className="text-ink-muted">
                           {billNo(b.bill_no)} · {localDateTime(b.opened_at, timeZone)}
@@ -237,16 +238,16 @@ export default function BillsPage() {
                       <div className="flex flex-wrap gap-2">
                         {col.key === "awaiting" && (
                           <>
-                            <Button className="px-3 lg:px-5" aria-label={`Confirm received for ${pickupText(b)}`} onClick={() => setBillId(b.id)}>
+                            <Button className="px-3 lg:px-5" aria-label={`Confirm received for ${pickup(b)}`} onClick={() => setBillId(b.id)}>
                               Confirm received
                             </Button>
-                            <Button variant="outline" className="px-3 lg:px-5" aria-label={`Cancel ${pickupText(b)}`} onClick={() => openCancel(b)}>
+                            <Button variant="outline" className="px-3 lg:px-5" aria-label={`Cancel ${pickup(b)}`} onClick={() => openCancel(b)}>
                               Cancel
                             </Button>
                           </>
                         )}
                         {col.key === "preparing" && (
-                          <Button variant="outline" aria-label={`Details of ${pickupText(b)}`} onClick={() => setBillId(b.id)}>
+                          <Button variant="outline" aria-label={`Details of ${pickup(b)}`} onClick={() => setBillId(b.id)}>
                             Details
                           </Button>
                         )}
@@ -254,9 +255,9 @@ export default function BillsPage() {
                           <Button
                             className="w-full"
                             disabled={!b.order_id || inFlight.includes(b.order_id)}
-                            onClick={() => b.order_id && void collect(b.order_id, pickupText(b))}
+                            onClick={() => b.order_id && void collect(b.order_id, pickup(b))}
                           >
-                            Collected {pickupText(b)}
+                            Collected {pickup(b)}
                           </Button>
                         )}
                       </div>
@@ -269,12 +270,12 @@ export default function BillsPage() {
                     <ul>
                       {justCollected.map((b) => (
                         <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3">
-                          <span className="narrow text-2xl text-ink-muted">{pickupText(b)}</span>
+                          <span className="narrow text-2xl text-ink-muted">{pickup(b)}</span>
                           <Button
                             variant="outline"
-                            aria-label={`Undo ${pickupText(b)} collected`}
+                            aria-label={`Undo ${pickup(b)} collected`}
                             disabled={!b.order_id || inFlight.includes(b.order_id)}
-                            onClick={() => b.order_id && void collect(b.order_id, pickupText(b), true)}
+                            onClick={() => b.order_id && void collect(b.order_id, pickup(b), true)}
                           >
                             Undo <span aria-hidden="true">({collectedUndoLeft(b, now)} s)</span>
                           </Button>
@@ -302,7 +303,7 @@ export default function BillsPage() {
               >
                 <span className="min-w-0 flex-1 basis-40">
                   <span className="narrow block text-2xl leading-tight wrap-anywhere">
-                    {b.pickup_label ? `Pickup ${pickupText(b)}` : b.table_label ? `Table ${b.table_label}` : "No table"}
+                    {b.pickup_label ? `Pickup ${pickup(b)}` : b.table_label ? `Table ${b.table_label}` : "No table"}
                   </span>
                   <span className="block text-ink-muted">
                     {billNo(b.bill_no)} · opened {localDateTime(b.opened_at, timeZone)} · {b.order_count}{" "}
@@ -322,7 +323,7 @@ export default function BillsPage() {
                 <span className="narrow text-right text-[19px]">{formatPrice(Number(b.subtotal), currency)}</span>
               </button>
               {isExpiredUnpaid(b) && (
-                <Button variant="outline" className="mb-3.5 ml-3 sm:mb-0 sm:ml-0" aria-label={`Take late payment for ${pickupText(b)}`} onClick={() => setBillId(b.id)}>
+                <Button variant="outline" className="mb-3.5 ml-3 sm:mb-0 sm:ml-0" aria-label={`Take late payment for ${pickup(b)}`} onClick={() => setBillId(b.id)}>
                   Take late payment
                 </Button>
               )}
@@ -349,7 +350,7 @@ export default function BillsPage() {
       <Sheet
         open={cancelTarget !== null}
         onClose={() => setCancelTarget(null)}
-        title={cancelTarget ? `Cancel pickup ${pickupText(cancelTarget)}` : "Cancel order"}
+        title={cancelTarget ? `Cancel pickup ${pickup(cancelTarget)}` : "Cancel order"}
       >
         {cancelTarget?.claim && (
           <p className="rounded-[5px] bg-danger-bg p-3 text-sm font-semibold text-danger-fg">

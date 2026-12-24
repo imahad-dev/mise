@@ -318,7 +318,7 @@ export function BillSheet({ slug, billId, version, onClose, onChanged, onSettled
   const serviceChange = payable ? serviceChangeKey(detail, serviceOn) : null;
   const serviceAcked = serviceChange === serviceAckKey;
   const sheetTitle = detail
-    ? `${detail.pickup_label ? `Pickup ${pickupText(detail)}` : detail.table_label ? `Table ${detail.table_label}` : "Bill"} · ${billNo(detail.bill_no)}`
+    ? `${detail.pickup_label ? `Pickup ${pickupText(detail, detail.restaurant_timezone)}` : detail.table_label ? `Table ${detail.table_label}` : "Bill"} · ${billNo(detail.bill_no)}`
     : "Bill";
 
   return (

@@ -408,7 +408,7 @@ Safeguards (zero margin for money errors):
 7. **Expiry vs claims**: expiry skips claimed bills; cancelling a claimed counter bill requires a reason and shows "Guest said they paid by … — any refund happens outside Mise." A guest claim on an order that expired the same day revives it.
 8. **Collect undo** within 60 s; collecting an order that is not bumped is refused (409).
 9. **Payment detail validation** (`services/api/src/services/payment_details.py`): IBAN `PK` + 2 check digits + 4 letters + 16 digits with the mod-97 checksum; JazzCash and Easypaisa `03` + 9 digits (`+92`, `0092` and `92` prefixes normalised); Raast ID a mobile number or IBAN; account title 2–80 characters without control or direction characters, required with any method field. `sample: true` placeholders are allowed only on demo venues; 422 names the bad field.
-10. **Pickup numbers** unique per venue per day (`UNIQUE (restaurant_id, pickup_day, pickup_no)`), no wrap; uncollected orders from an earlier day are tagged "Yesterday".
+10. **Pickup numbers** unique per venue per day (`UNIQUE (restaurant_id, pickup_day, pickup_no)`), no wrap; uncollected orders from an earlier day are tagged "Yesterday" or with their date ("18 Dec").
 11. **Pay-forward balance** never below zero (locked check before each give); handouts are not revenue.
 12. **Privacy**: payment references and details never reach the language model or the brief facts.
 

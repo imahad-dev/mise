@@ -175,7 +175,7 @@ describe("confirm sheet helpers", () => {
 
 describe("counter helpers", () => {
   const row = (over: Record<string, unknown>) => ({
-    status: "open", pickup_label: "K-042", order_status: "awaiting_payment", collected_at: null, pickup_yesterday: false, ...over,
+    status: "open", pickup_label: "K-042", order_status: "awaiting_payment", collected_at: null, pickup_yesterday: false, opened_at: "2026-10-28T10:00:00Z", ...over,
   });
   it("puts each counter bill in its column", () => {
     expect(counterColumn(row({}))).toBe("awaiting");
@@ -230,8 +230,20 @@ describe("counter helpers", () => {
     expect(settingsBody({ sitting_code_required: "" }, false).sitting_code_required).toBe(false);
   });
   it("tags yesterday's pickup numbers", () => {
-    expect(pickupText(row({}))).toBe("K-042");
-    expect(pickupText(row({ pickup_yesterday: true }))).toBe("K-042 · Yesterday");
+    const lahore = "Asia/Karachi";
+    const now = Date.parse("2026-12-25T06:00:00Z");
+    const early = (opened_at: string) => row({ pickup_yesterday: true, opened_at });
+    expect(pickupText(row({ opened_at: "2026-12-25T05:00:00Z" }), lahore, now)).toBe("K-042");
+    expect(pickupText(early("2026-12-24T08:00:00Z"), lahore, now)).toBe("K-042 · Yesterday");
+  });
+  it("names the day of an older pickup number, by the restaurant's own calendar", () => {
+    const lahore = "Asia/Karachi";
+    const now = Date.parse("2026-12-25T06:00:00Z");
+    const early = (opened_at: string) => row({ pickup_yesterday: true, opened_at });
+    expect(pickupText(early("2026-12-18T08:00:00Z"), lahore, now)).toBe("K-042 · 18 Dec");
+    // 23 Dec 19:30 in UTC is already 24 Dec in Lahore: yesterday there, two days ago in London.
+    expect(pickupText(early("2026-12-23T19:30:00Z"), lahore, now)).toBe("K-042 · Yesterday");
+    expect(pickupText(early("2026-12-23T19:30:00Z"), "Europe/London", now)).toBe("K-042 · 23 Dec");
   });
   it("offers a late payment only on a bill the expiry cancelled", () => {
     const expired = { status: "cancelled", cancel_reason: "Expired unpaid", pickup_label: "K-042" };

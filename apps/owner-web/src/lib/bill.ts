@@ -1,4 +1,5 @@
 import { choiceLine, formatPrice, type LineChoice } from "ui";
+import { dayText } from "./today";
 
 /** Mirrors services/api/src/schemas/bills.py. Decimals arrive as strings. */
 export interface BillLine {
@@ -231,7 +232,7 @@ export function voidReason(choice: (typeof VOID_REASONS)[number], other: string)
   return text && text.length <= 200 ? text : null;
 }
 
-type CounterRow = Pick<BillSummary, "status" | "pickup_label" | "order_status" | "collected_at" | "pickup_yesterday">;
+type CounterRow = Pick<BillSummary, "status" | "pickup_label" | "order_status" | "collected_at">;
 
 export type CounterColumn = "awaiting" | "preparing" | "ready";
 
@@ -244,8 +245,15 @@ export function counterColumn(row: CounterRow): CounterColumn | null {
   return row.order_status === "bumped" ? "ready" : null;
 }
 
-/** "K-042", or "K-042 · Yesterday" for an order numbered on an earlier local day. */
-export const pickupText = (row: CounterRow) => `${row.pickup_label ?? "—"}${row.pickup_yesterday ? " · Yesterday" : ""}`;
+/** "K-042"; an order numbered on an earlier local day adds "· Yesterday", or its day: "· 18 Dec". */
+export function pickupText(row: Pick<BillSummary, "pickup_label" | "pickup_yesterday" | "opened_at">, timeZone: string, now = Date.now()): string {
+  const label = row.pickup_label ?? "—";
+  if (!row.pickup_yesterday) return label;
+  const localDay = new Intl.DateTimeFormat("en-CA", { timeZone }); // "2026-12-18"
+  const day = localDay.format(Date.parse(row.opened_at));
+  const daysAgo = (Date.parse(localDay.format(now)) - Date.parse(day)) / 86_400_000;
+  return `${label} · ${daysAgo === 1 ? "Yesterday" : dayText(day, { day: "numeric", month: "short" })}`;
+}
 
 /** services/api/src/services/bills.py EXPIRED. */
 export const EXPIRED_UNPAID = "Expired unpaid";
