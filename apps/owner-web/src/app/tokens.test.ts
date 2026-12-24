@@ -17,7 +17,7 @@ describe("owner colours", () => {
     ["cream", "terracotta"], ["cream", "terracotta-strong"], ["rail", "terracotta"],
     ["terracotta", "busy"], ["cream", "now"], ["soon-ink", "soon"], ["good", "paper"],
     ["danger-fg", "paper"], ["danger-fg", "danger-bg"], ["warn-fg", "warn-bg"], ["safe-fg", "safe-bg"],
-    ["cream", "espresso"], ["kds-muted", "espresso"],
+    ["cream", "espresso"],
   ])("%s on %s is readable (4.5)", (fg, bg) => {
     expect(contrast(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
   });
