@@ -6,6 +6,8 @@ export interface UseSseOptions<T> {
   fetchState: () => Promise<T>;
   onMessage?: (event: MessageEvent) => void;
   pollingIntervalMs?: number;
+  /** How often to reload although the stream is up. */
+  reloadMs?: number;
   enabled?: boolean;
 }
 
@@ -35,6 +37,7 @@ export function useSse<T>({
   fetchState,
   onMessage,
   pollingIntervalMs = 5000,
+  reloadMs = RELOAD_MS,
   enabled = true,
 }: UseSseOptions<T>): UseSseReturn<T> {
   const [data, setData] = useState<T | null>(null);
@@ -103,7 +106,7 @@ export function useSse<T>({
 
     // Initial state fetch
     void executeFetch();
-    const reload = setInterval(() => void executeFetch(), RELOAD_MS);
+    const reload = setInterval(() => void executeFetch(), reloadMs);
     let burst: ReturnType<typeof setTimeout> | null = null;
     const loadSoon = () => {
       burst ??= setTimeout(() => {
@@ -165,7 +168,7 @@ export function useSse<T>({
       }
       eventSourceRef.current = null;
     };
-  }, [url, enabled, executeFetch, startPolling, stopPolling]);
+  }, [url, enabled, reloadMs, executeFetch, startPolling, stopPolling]);
 
   return {
     data,

@@ -124,6 +124,15 @@ describe("useSse", () => {
     await wait(60_000);
     expect(loads).toHaveLength(2);
   });
+  it("reloads as often as the page asks", async () => {
+    renderHook(() => useSse<string>({ url: "/a", fetchState, reloadMs: 15_000 }));
+    await wait(14_000);
+    expect(loads).toHaveLength(1);
+    await wait(1_000);
+    expect(loads).toHaveLength(2);
+    await wait(15_000);
+    expect(loads).toHaveLength(3);
+  });
   it("polls and says so while the stream is down", async () => {
     const { result } = open();
     act(() => Stream.last.onerror?.());
