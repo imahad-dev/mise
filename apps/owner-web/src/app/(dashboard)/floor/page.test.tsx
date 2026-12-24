@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { FloorResponse, FloorTile } from "../../../lib/floor";
 import FloorPage from "./page";
 
@@ -16,9 +16,11 @@ const floor: FloorResponse = {
   service_extra_label: null, pay_forward_balance: 0,
 };
 
+const push = vi.fn();
 let finishRefetch = () => {};
 const refetch = vi.fn(() => new Promise<void>((r) => (finishRefetch = r)));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("../../../lib/venue", () => ({
   useVenue: () => ({ venue: { slug: "v", currency: "PKR" } }),
   useSlugRef: (slug: string) => ({ current: slug }),
@@ -28,7 +30,11 @@ vi.mock("../../../hooks/use-sse", () => ({
 }));
 vi.mock("../../../components/PayForwardTile", () => ({ PayForwardTile: () => null }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  floor.tiles = [tile];
+});
 
 describe("Floor approve", () => {
   it("keeps the buttons disabled until the reload, then shows the server's 409 text", async () => {
@@ -51,5 +57,28 @@ describe("Floor approve", () => {
     finishRefetch();
     expect(await screen.findByText("T1: This order has changed")).toBeTruthy();
     expect(approve.hasAttribute("disabled")).toBe(false);
+  });
+});
+
+describe("Floor's other buttons", () => {
+  const names = (role: "button" | "link") => screen.queryAllByRole(role).map((el) => el.getAttribute("aria-label"));
+  it.each<[string, Partial<FloorTile>, string[], string[]]>([
+    ["first order", {}, ["Approve, T1", "Not now, T1", "Close table, T1"], []],
+    ["no order yet", { state: "seated" }, ["Close table, T1"], []],
+    ["bill open", { state: "ordered", bill_id: "b1" }, [], ["Open bill, T1"]],
+    ["called with a bill open", { state: "called", call_id: "c1", bill_id: "b1" }, ["Mark done, T1"], ["Open bill, T1"]],
+    ["wants to pay", { state: "paying", bill_id: "b1" }, ["Settle bill, T1"], []],
+    ["free", { state: "free", sitting_open: false }, ["Open table, T1"], []],
+  ])("%s", (_, over, buttons, links) => {
+    floor.tiles = [{ ...tile, ...over }];
+    render(<FloorPage />);
+    expect(names("button")).toEqual(buttons);
+    expect(names("link")).toEqual(links);
+  });
+  it("opens the table's bill to settle it", () => {
+    floor.tiles = [{ ...tile, state: "paying", bill_id: "b1" }];
+    render(<FloorPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Settle bill, T1" }));
+    expect(push).toHaveBeenCalledWith("/bills?bill=b1");
   });
 });

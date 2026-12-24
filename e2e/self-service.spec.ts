@@ -98,12 +98,12 @@ test.describe.serial("1. Angeethi family: order, water, Raast, confirm, print, c
     await expect(tile.getByText("Waiter called")).toBeVisible();
     await expect(tile.getByText("Water, please")).toBeVisible();
     await tile.getByRole("button", { name: "Done, T1" }).click();
-    await expect(tile.getByText("Ordered")).toBeVisible();
+    await expect(tile.getByText("In the kitchen")).toBeVisible();
 
     const reference = ref("RAAST");
     await payDigital(guest, /^Raast QR/, reference);
     await guest.keyboard.press("Escape");
-    await expect(tile.getByText("Paying")).toBeVisible();
+    await expect(tile.getByText("Wants to pay")).toBeVisible();
 
     await staff.goto(`${OWNER}/bills`);
     await expect(staff.getByText(`Guest paying: Raast QR · ref ${reference.slice(0, 8)}…`)).toBeVisible();

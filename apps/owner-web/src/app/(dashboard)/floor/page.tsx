@@ -2,27 +2,17 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Button, Card, PageHeader, formatPrice } from "ui";
+import { useRouter } from "next/navigation";
+import { Card, PageHeader } from "ui";
 import { useVenue } from "../../../lib/venue";
 import { useFloorActions } from "../../../hooks/use-floor-actions";
 import { useSse } from "../../../hooks/use-sse";
 import { apiError } from "../../../lib/bill";
 import { FloorNotices } from "../../../components/FloorNotices";
 import { PayForwardTile } from "../../../components/PayForwardTile";
-import {
-  elapsed,
-  formatElapsed,
-  isStale,
-  levelClass,
-  levelText,
-  orderSummary,
-  sortTiles,
-  stateIcon,
-  stateLabel,
-  type FloorResponse,
-  waitingText,
-  type FloorTile,
-} from "../../../lib/floor";
+import { TableTile } from "../../../components/TableTile";
+import { elapsed, isStale, type FloorResponse, type FloorTile } from "../../../lib/floor";
+import { minutesText, wallOrder, type TileAction } from "../../../lib/today";
 
 interface Loaded {
   floor: FloorResponse;
@@ -30,6 +20,7 @@ interface Loaded {
 }
 
 export default function FloorPage() {
+  const router = useRouter();
   const { venue } = useVenue();
   const slug = venue?.slug;
   const [now, setNow] = useState(() => Date.now());
@@ -60,24 +51,28 @@ export default function FloorPage() {
 
   const actions = useFloorActions(slug, refetch);
   const currency = venue?.currency ?? "PKR";
-  const tiles = data ? sortTiles(data.floor.tiles) : [];
-  const ageMs = data ? now - data.loadedAt : 0;
+  const tiles = data ? wallOrder(data.floor.tiles) : [];
+  const busy = actions.busy !== null;
 
-  const timer = (t: FloorTile) =>
-    data && t.since ? formatElapsed(elapsed(t.since, data.floor.server_time, now, data.loadedAt)) : null;
+  const onAction = (action: TileAction, t: FloorTile) => {
+    if (action === "open") void actions.openTable(t);
+    else if (action === "approve") void actions.answerOrder(t, "approve");
+    else if (action === "done") void actions.resolve(t);
+    else if (action === "clear") void actions.clear(t);
+    else router.push(`/bills?bill=${t.bill_id}`);
+  };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Floor" subtitle="Every table at a glance. Red first, then amber." />
+      <PageHeader title="Floor" subtitle="Every table. Red needs someone now, amber soon." />
 
-      {data && isStale(ageMs) && (
-        <p role="status" className="rounded-xl border border-warn-fg bg-warn-bg p-3 text-xs font-semibold text-warn-fg">
-          Reconnecting — last updated over 45 s ago
-          <span aria-hidden="true"> ({Math.round(ageMs / 1000)} s)</span>
+      {data && isStale(now - data.loadedAt) && (
+        <p role="status" className="rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
+          Not updating. Last updated {new Date(data.loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
         </p>
       )}
       {error && !data && (
-        <p role="alert" className="rounded-xl border border-danger-fg bg-danger-bg p-3 text-xs text-danger-fg">
+        <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg">
           {error.message}
         </p>
       )}
@@ -92,111 +87,50 @@ export default function FloorPage() {
       {data && tiles.length === 0 ? (
         <Card className="p-12 text-center text-sm text-ink-muted">No tables yet. Add them under Tables &amp; QR.</Card>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {tiles.map((t) => {
-            const level = levelText(t.level);
-            const time = timer(t);
-            return (
-              <li key={t.table_id}>
-                <Card className={`flex h-full flex-col gap-2 p-4 ${levelClass(t.level)}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-serif text-2xl font-bold">{t.label}</span>
-                    {level && <span className="text-xs font-semibold uppercase tracking-wider">{level}</span>}
-                  </div>
-                  {t.waiting_for_open ? (
-                    <p>
-                      <span className="chip chip-unverified motion-safe:animate-pulse">{waitingText(time)}</span>
-                    </p>
-                  ) : (
-                    <p className="flex items-center gap-2 text-sm font-semibold">
-                      <span aria-hidden="true">{stateIcon(t.state)}</span>
-                      {stateLabel(t.state)}
-                      {time && <span className="ml-auto font-mono tabular-nums">{time}</span>}
-                    </p>
-                  )}
-                  {t.state === "approval_needed" && t.pending_order_items !== null && t.pending_order_total !== null && (
-                    <p className="text-sm">
-                      {orderSummary(t.pending_order_items, formatPrice(Number(t.pending_order_total), currency))}
-                    </p>
-                  )}
-                  {t.reason_label && <p className="text-sm">{t.reason_label}</p>}
-                  {t.running_total !== null && (
-                    <p className="text-sm">{formatPrice(Number(t.running_total), currency)}</p>
-                  )}
-                  <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    {!t.sitting_open && (t.state === "free" || t.waiting_for_open) && (
-                      <Button
-                        aria-label={`Open table, ${t.label}`}
-                        className="w-full text-base"
-                        disabled={actions.busy !== null}
-                        onClick={() => actions.openTable(t)}
-                      >
-                        Open table
-                      </Button>
-                    )}
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-[3px] overflow-hidden rounded-lg">
+          {tiles.map((t) => (
+            <li key={t.table_id}>
+              <TableTile
+                tile={t}
+                currency={currency}
+                wait={data && t.since ? minutesText(elapsed(t.since, data.floor.server_time, now, data.loadedAt)) : null}
+                busy={busy}
+                onAction={onAction}
+              >
+                {(t.state === "approval_needed" || (t.bill_id ? t.state !== "paying" : t.sitting_open)) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4">
                     {t.state === "approval_needed" && (
-                      <>
-                        <Button
-                          aria-label={`Approve, ${t.label}`}
-                          disabled={actions.busy !== null}
-                          onClick={() => actions.answerOrder(t, "approve")}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          variant="outline"
-                          aria-label={`Not now, ${t.label}`}
-                          disabled={actions.busy !== null}
-                          onClick={() => actions.answerOrder(t, "decline")}
-                        >
-                          Not now
-                        </Button>
-                      </>
-                    )}
-                    {t.state === "called" && t.call_id && (
-                      <Button
-                        aria-label={`Done, ${t.label}`}
-                        disabled={actions.busy !== null}
-                        onClick={() => actions.resolve(t)}
+                      <button
+                        type="button"
+                        aria-label={`Not now, ${t.label}`}
+                        disabled={busy}
+                        onClick={() => actions.answerOrder(t, "decline")}
+                        className="btn-quiet text-inherit"
                       >
-                        Done
-                      </Button>
+                        Not now
+                      </button>
                     )}
-                    {t.state === "needs_clearing" && (
-                      <Button
-                        aria-label={`Mark cleared, ${t.label}`}
-                        disabled={actions.busy !== null}
-                        onClick={() => actions.clear(t)}
-                      >
-                        Mark cleared
-                      </Button>
-                    )}
-                    {t.bill_id && (
-                      <Link href={`/bills?bill=${t.bill_id}`} aria-label={`Open bill, ${t.label}`} className="btn-ghost">
+                    {t.bill_id && t.state !== "paying" && (
+                      <Link href={`/bills?bill=${t.bill_id}`} aria-label={`Open bill, ${t.label}`} className="btn-quiet text-inherit">
                         Open bill
                       </Link>
                     )}
-                    {t.sitting_open && (
-                      <Button
-                        variant="outline"
+                    {t.sitting_open && !t.bill_id && (
+                      <button
+                        type="button"
                         aria-label={`Close table, ${t.label}`}
-                        aria-describedby={t.bill_id ? `close-hint-${t.table_id}` : undefined}
-                        disabled={actions.busy !== null || t.bill_id !== null}
+                        disabled={busy}
                         onClick={() => actions.closeTable(t)}
+                        className="btn-quiet text-inherit"
                       >
                         Close table
-                      </Button>
-                    )}
-                    {t.sitting_open && t.bill_id && (
-                      <p id={`close-hint-${t.table_id}`} className="w-full text-xs">
-                        Settle the bill first
-                      </p>
+                      </button>
                     )}
                   </div>
-                </Card>
-              </li>
-            );
-          })}
+                )}
+              </TableTile>
+            </li>
+          ))}
         </ul>
       )}
     </div>
