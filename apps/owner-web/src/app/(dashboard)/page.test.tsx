@@ -205,6 +205,16 @@ describe("Today", () => {
     expect(screen.getByText("9 min")).toBeTruthy();
     expect(screen.queryByText("1 Raita")).toBeNull();
   });
+  it("names the guest's allergies on what is cooking, and only there", async () => {
+    const order = (id: string, avoid: string[]) => ({
+      id, status: "placed", placed_at: "2026-12-24T16:11:00Z", table_label: id, allergens_to_avoid: avoid, items: [{ quantity: 1, kitchen_name: "Naan" }],
+    });
+    serve({ "/kitchen/orders": { orders: [order("T2", ["milk", "tree_nuts"]), order("T3", [])] } });
+    render(<TodayPage />);
+    const allergies = await screen.findAllByText(/^Guest allergies/);
+    expect(allergies.map((el) => el.textContent)).toEqual(["Guest allergies: milk, tree nuts"]);
+    expect(allergies[0].closest("li")!.textContent).toContain("T2");
+  });
   it("on a phone, sends late food to the kitchen and lists no table twice", async () => {
     serve({ "/floor": { ...floor, tiles: [tile({ label: "T2", level: "red" }), tile({ label: "T3", state: "served" }), tile({ label: "T4", state: "needs_clearing" })] } });
     render(<TodayPage />);

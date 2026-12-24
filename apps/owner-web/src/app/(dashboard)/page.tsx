@@ -12,6 +12,7 @@ import { useFloorActions } from "../../hooks/use-floor-actions";
 import { useSse } from "../../hooks/use-sse";
 import { isBillEvent } from "../../lib/bill";
 import { elapsed, isStale, type FloorResponse, type FloorTile } from "../../lib/floor";
+import { allergenWords } from "../../lib/kitchen";
 import {
   clock, dayText, minutesText, needYou, paidWords, tileAction, tileColour, tileWords, wallOrder, type TileAction, type TodaySales,
 } from "../../lib/today";
@@ -24,6 +25,7 @@ interface KitchenOrder {
   table_label?: string | null;
   pickup_label?: string | null;
   pay_forward?: boolean;
+  allergens_to_avoid?: string[];
   items: { quantity: number; kitchen_name: string; option_label?: string | null }[];
 }
 interface Review {
@@ -277,6 +279,9 @@ export default function TodayPage() {
                       <span>{o.pay_forward ? "Shared chai" : (o.pickup_label ?? o.table_label ?? "Takeaway")}</span>
                       <span>{minutesText(Math.max(0, serverNow - Date.parse(o.placed_at)))}</span>
                     </p>
+                    {o.allergens_to_avoid && o.allergens_to_avoid.length > 0 && (
+                      <p className="font-semibold">Guest allergies: {allergenWords(o.allergens_to_avoid)}</p>
+                    )}
                     <p className="text-ink-muted">
                       {o.items.map((i) => `${i.quantity} ${i.kitchen_name}${i.option_label ? ` (${i.option_label})` : ""}`).join(", ")}
                     </p>
