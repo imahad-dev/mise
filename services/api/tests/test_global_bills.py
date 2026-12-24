@@ -613,7 +613,7 @@ async def test_uk_brief_excludes_vat_and_reports_service_apart(client, db_sessio
     # One VAT rate for every method: the payment mix says nothing worth narrating.
     assert "Digital payments" not in b["summary"]
     assert "revenue £17.50 (excl. VAT), average order £17.50 (excl. VAT)" in b["summary"]
-    assert "contribution margin £14.50 (excl. VAT;" in b["summary"]
+    assert "after ingredients you keep £14.50 (excl. VAT; 82.9% of revenue)" in b["summary"]
     assert "2.63" not in b["summary"]
 
 

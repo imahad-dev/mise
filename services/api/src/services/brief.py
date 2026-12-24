@@ -338,8 +338,8 @@ def template_summary(facts: dict) -> str:
     text = (
         f"In the {w['days']} days to {w['end']}: {k['orders']} orders, revenue "
         f"{fmt_money(cur, k['revenue'])}{net}, average order {fmt_money(cur, k['aov'])}{net}, "
-        f"contribution margin {fmt_money(cur, k['contribution_margin'])}{net_sep}"
-        f"{round(k['margin_pct'], 1)}%)."
+        f"and after ingredients you keep {fmt_money(cur, k['contribution_margin'])}{net_sep}"
+        f"{round(k['margin_pct'], 1)}% of revenue)."
     )
     money = [a for a in facts["actions"] if a["estimated_impact_per_week"] is not None]
     if money:
