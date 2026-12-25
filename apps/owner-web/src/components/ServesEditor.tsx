@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import type { OwnerMenuItem } from "../lib/menu";
 
 export interface OwnerSize {
   id: string;
   label: string;
   price: string | number;
+  unit_cost: string | number;
   serves_min: number | null;
   serves_max: number | null;
 }
@@ -16,7 +18,7 @@ interface ServesEditorProps {
   servesMin: number | null;
   servesMax: number | null;
   sizes: OwnerSize[];
-  onSaved: () => void;
+  onSaved: (updated: OwnerMenuItem) => void;
 }
 
 interface Row {
@@ -61,7 +63,7 @@ export function ServesEditor({ slug, itemId, servesMin, servesMax, sizes, onSave
             : `Could not save serves (${res.status})`,
         );
       }
-      onSaved();
+      onSaved(await res.json());
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -69,12 +71,11 @@ export function ServesEditor({ slug, itemId, servesMin, servesMax, sizes, onSave
     }
   };
 
-  const input = "w-16 rounded-lg border border-line bg-paper px-2 py-1 text-xs min-h-[44px]";
   return (
     <div className="space-y-2 pt-2">
       {rows.map((r, i) => (
-        <div key={r.key} className="flex items-center gap-2 text-xs">
-          <span className="w-24 truncate font-semibold text-ink">{r.label}</span>
+        <div key={r.key} className="flex items-center gap-2">
+          <span className="w-24 wrap-anywhere">{r.label}</span>
           <input
             type="number"
             min={1}
@@ -82,7 +83,7 @@ export function ServesEditor({ slug, itemId, servesMin, servesMax, sizes, onSave
             aria-label={`${r.label} serves from`}
             value={r.min}
             onChange={(e) => edit(i, "min", e.target.value)}
-            className={input}
+            className="field w-20"
           />
           <span className="text-ink-muted">to</span>
           <input
@@ -92,16 +93,16 @@ export function ServesEditor({ slug, itemId, servesMin, servesMax, sizes, onSave
             aria-label={`${r.label} serves up to`}
             value={r.max}
             onChange={(e) => edit(i, "max", e.target.value)}
-            className={input}
+            className="field w-20"
           />
         </div>
       ))}
       {error && (
-        <p role="alert" className="text-xs text-danger-fg">
+        <p role="alert" className="text-danger-fg">
           {error}
         </p>
       )}
-      <button type="button" onClick={save} disabled={busy} className="btn-ghost !min-h-[44px] !py-1.5 !px-3 text-xs">
+      <button type="button" onClick={save} disabled={busy} className="btn-ghost">
         Save serves
       </button>
     </div>

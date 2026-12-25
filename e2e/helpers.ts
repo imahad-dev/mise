@@ -105,9 +105,9 @@ const docker = (args: string[]) => execFileSync("docker", ["compose", ...args], 
 export const sql = (query: string) =>
   docker(["exec", "-T", "postgres", "sh", "-c", 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "$0"', query]);
 
-/** Per-IP demo-login limits would block repeated runs from one machine (as in verify_phase1.sh). */
+/** Per-IP demo-login and guest-session limits would block a full run from one machine (as in verify_phase1.sh). */
 export const clearDemoLimits = () =>
-  docker(["exec", "-T", "redis", "sh", "-c", "redis-cli --scan --pattern 'rate_limit:demo*' | xargs -r redis-cli DEL"]);
+  docker(["exec", "-T", "redis", "sh", "-c", "for p in demo guest_session; do redis-cli --scan --pattern \"rate_limit:$p*\" | xargs -r redis-cli DEL; done"]);
 
 export interface VenueTable {
   id: string;

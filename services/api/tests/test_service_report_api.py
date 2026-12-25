@@ -205,7 +205,7 @@ async def test_report_numbers_for_a_day(client, db_session, fv, day):  # noqa: F
         "bill_not_settled": 0,
     }
     assert body["summary"] == (
-        f"On {DAY}, 1 table was served, averaging 50 minutes per table, busiest at 12:00, "
+        "On 20 October, 1 table was served, averaging 50 minutes per table, busiest at 12 pm, "
         "with 1 red alert."
     )
 
@@ -224,7 +224,7 @@ async def test_an_empty_day_is_zeros_not_an_error(client, db_session, fv):  # no
     assert set(body["average_wait_seconds"].values()) == {None}
     assert body["busiest_hour"] is None and body["slowest_hour"] is None
     assert set(body["alerts"].values()) == {0}
-    assert body["summary"] == "No tables were served on 2020-01-01."
+    assert body["summary"] == "No tables were served on 1 January."
 
 
 async def test_bad_day_is_422(client, db_session, fv):  # noqa: F811
@@ -322,7 +322,7 @@ async def test_summary_from_the_model_must_pass_the_number_check(
     reply, sent = model_says
     await as_member(client, db_session, fv.r.id, "owner")
 
-    reply["text"] = "One table was served, staying 50 minutes, busiest at 12:00."
+    reply["text"] = "One table was served, staying 50 minutes, busiest at 12 pm."
     body = (await client.get(url(fv), params={"day": DAY})).json()
     assert (body["summary"], body["summary_source"]) == (reply["text"], "llm")
 
@@ -330,7 +330,7 @@ async def test_summary_from_the_model_must_pass_the_number_check(
     cache.store.clear()
     body = (await client.get(url(fv), params={"day": DAY})).json()
     assert body["summary_source"] == "template"
-    assert body["summary"].startswith(f"On {DAY}, 1 table was served")
+    assert body["summary"].startswith("On 20 October, 1 table was served")
 
     # The day is not a fact: its digits (2026, 10, 20) ground nothing.
     reply["text"] = "20 tables were served."

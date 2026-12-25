@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import re
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -325,27 +326,91 @@ def fmt_money(currency: str, amount: float | Decimal) -> str:
     return f"{sign}{_SYMBOLS.get(currency, currency + ' ')}{value:,.2f}"
 
 
+def _day(iso: str) -> str:
+    """2026-12-23 becomes "23 December", as the Sales page writes it."""
+    d = date.fromisoformat(iso)
+    return f"{d.day} {d:%B}"
+
+
+def plain_title(a: dict) -> str:
+    """An action as the Sales page names it (actionWords in owner-web's lib/analytics.ts)."""
+    item = a["item"]
+    if a["option_id"]:
+        item = re.sub(r" — ([^—]+)$", r" (\1)", item)
+    match a["type"]:
+        case "promote_puzzle":
+            return f"Put {item} where guests see it first"
+        case "reprice_plowhorse":
+            return f"Raise the price of {item} by {REPRICE_PCT:g}%"
+        case "review_dog":
+            return f"Rework, reprice or replace {item}"
+    iso = a["title"].rsplit(" ", 1)[-1]  # "Prep targets for 2026-12-24"
+    return f"Get ready for {date.fromisoformat(iso):%A} {_day(iso)}"
+
+
+_MODEL_NAMES = {
+    "aov": "average_order_value",
+    "contribution_margin": "kept_after_ingredients",
+    "margin_pct": "kept_percent_of_revenue",
+    "weekly_units": "sold_a_week",
+    "unit_margin": "kept_on_each",
+    "median_units": "typical_dish_sold_in_the_period",
+    "median_unit_margin": "typical_dish_kept_on_each",
+    "unit_cost": "ingredients_cost_of_each",
+}
+
+
+def model_facts(facts: dict) -> dict:
+    """The summary's facts under plain names: a model repeats the words it is given.
+
+    No figure is changed or added, so the numbers guard allows nothing new.
+    """
+
+    def plain(d: dict) -> dict:
+        return {
+            _MODEL_NAMES.get(k, k.replace("forecast / prep", "likely sales / have ready")): v
+            for k, v in d.items()
+        }
+
+    rest = {k: v for k, v in facts.items() if k not in ("window", "kpis", "actions")}
+    w = facts["window"]
+    return {
+        **rest,
+        "period": {"start": _day(w["start"]), "end": _day(w["end"]), "days": w["days"]},
+        "totals": plain(facts["kpis"]),
+        "ways_to_earn_more": [
+            {
+                "rank": a["rank"],
+                "title": a["title"],
+                "figures": plain(a["evidence"]),
+                "estimated_change_a_week": a["estimated_impact_per_week"],
+            }
+            for a in facts["actions"]
+        ],
+    }
+
+
 def template_summary(facts: dict) -> str:
     k, w = facts["kpis"], facts["window"]
     if not k["orders"]:
         return (
-            f"No orders between {w['start']} and {w['end']}. "
+            f"No orders between {_day(w['start'])} and {_day(w['end'])}. "
             "Generate demo data or take live orders to see analytics."
         )
     cur = facts["currency"]
     vat = facts.get("figures_exclude_vat")
     net, net_sep = (" (excl. VAT)", " (excl. VAT; ") if vat else ("", " (")
     text = (
-        f"In the {w['days']} days to {w['end']}: {k['orders']} orders, revenue "
+        f"In the {w['days']} days to {_day(w['end'])}: {k['orders']} orders, revenue "
         f"{fmt_money(cur, k['revenue'])}{net}, average order {fmt_money(cur, k['aov'])}{net}, "
-        f"contribution margin {fmt_money(cur, k['contribution_margin'])}{net_sep}"
-        f"{round(k['margin_pct'], 1)}%)."
+        f"and after ingredients you keep {fmt_money(cur, k['contribution_margin'])}{net_sep}"
+        f"{round(k['margin_pct'], 1)}% of revenue)."
     )
     money = [a for a in facts["actions"] if a["estimated_impact_per_week"] is not None]
     if money:
         text += (
-            f" Top action: {money[0]['title']} "
-            f"(estimated {fmt_money(cur, money[0]['estimated_impact_per_week'])} per week)."
+            f" Best way to earn more: {money[0]['title']} "
+            f"(estimated {fmt_money(cur, money[0]['estimated_impact_per_week'])} a week)."
         )
     pm = facts.get("payment_mix")
     if pm and (pm["bills"]["standard"] or pm["bills"]["digital"]):
@@ -400,12 +465,15 @@ async def compute_brief(
         "data_sources": sources,
         "kpis": kpis,
         "actions": [
-            {k: a[k] for k in ("rank", "title", "evidence", "estimated_impact_per_week")}
+            {
+                "rank": a["rank"],
+                "title": plain_title(a),
+                "evidence": a["evidence"],
+                "estimated_impact_per_week": a["estimated_impact_per_week"],
+            }
             for a in actions
         ],
-        "top_pairings": [
-            {"items": f"{p['a_name']} + {p['b_name']}", "lift": p["lift"]} for p in pairings
-        ],
+        "often_ordered_together": [f"{p['a_name']} + {p['b_name']}" for p in pairings],
         "peak_hours": peaks,
         # Only where cash and digital carry different rates does the mix mean something.
         # Decimals as strings: the number guard reads numbers inside strings.
@@ -425,14 +493,9 @@ async def compute_brief(
             if splits_by_method(restaurant.tax_jurisdiction)
             else {}
         ),
-        "forecast": {
-            "method": fc.get("method"),
-            "low_confidence": fc.get("low_confidence"),
-            "backtest_wape": {m: v["wape"] for m, v in backtest.items()},
-        },
     }
     summary, source = await narrate(
-        inference, db, facts, template_summary(facts), task="daily brief summary"
+        inference, db, model_facts(facts), template_summary(facts), task="daily brief summary"
     )
 
     menu = [
@@ -487,6 +550,32 @@ async def compute_brief(
     }
 
 
+_CHOSEN_NAMES = {
+    "change_pct": "price_change_percent",
+    "discount_pct": "discount_percent",
+    "multiplier": "times_as_busy",
+}
+
+
+def whatif_model_facts(result: dict) -> dict:
+    """The what-if's figures under plain names, as `model_facts` does for the summary.
+
+    Ids are dropped: their digits would otherwise count as "allowed" numbers. The guests'
+    reaction to a price is already in the assumptions.
+    """
+
+    def week(totals: dict) -> dict:
+        return {"revenue": totals["revenue"], "kept_after_ingredients": totals["margin"]}
+
+    return {
+        "chosen": {_CHOSEN_NAMES[k]: v for k, v in result["params"].items() if k in _CHOSEN_NAMES},
+        "a_normal_week": week(result["baseline"]),
+        "estimated_week_with_this_change": week(result["result"]),
+        "estimated_difference": week(result["delta"]),
+        "what_this_assumes": result["assumptions"],
+    }
+
+
 async def compute_whatif(
     db: AsyncSession,
     restaurant: Restaurant,
@@ -503,36 +592,39 @@ async def compute_whatif(
     sources = await analytics.order_counts_by_source(db, w)
     totals = analytics.item_totals(await analytics.daily_item_sales(db, w), w.days / 7)
     baselines = item_baselines(totals, names, await current_prices(db, restaurant))
-    result = run_whatif(scenario, baselines, params, restaurant.currency)
-    item_id = params.get("item_id")
-    if item_id and any(t["item_id"] == str(item_id) and t["option_id"] for t in totals.values()):
-        result["assumptions"].append(
-            "Price change applies to every portion; current price shown is the "
-            "units-weighted average of portion prices."
-        )
-    d = result["delta"]
     cur = restaurant.currency
     # Same rule as the brief: VAT-inclusive menu prices are analysed net of VAT.
     vat = price_tax_factor(restaurant.tax_jurisdiction, today) != 1
     net = " (excl. VAT)" if vat else ""
+    result = run_whatif(scenario, baselines, params, lambda p: fmt_money(cur, p) + net)
+    item_id = params.get("item_id")
+    if item_id and any(t["item_id"] == str(item_id) and t["option_id"] for t in totals.values()):
+        result["assumptions"].append(
+            "The change applies to every portion. The price here is the average "
+            "over the portions you sell."
+        )
+
+    def change(amount: float) -> str:
+        text = fmt_money(cur, amount)
+        return text if amount < 0 or text == fmt_money(cur, 0) else f"+{text}"
+
+    d = result["delta"]
     template = (
-        f"Estimated weekly change: revenue {cur} {d['revenue']:+.2f}{net}, contribution margin "
-        f"{cur} {d['margin']:+.2f}{net}, under the assumptions listed."
+        f"Estimated change in a week: revenue {change(d['revenue'])}{net} and what you keep "
+        f"after ingredients {change(d['margin'])}{net}, if the assumptions listed hold."
     )
-    # Ids are dropped: their digits would otherwise count as "allowed" numbers.
     llm_facts = {
-        **{k: v for k, v in result.items() if k != "params"},
-        "currency": restaurant.currency,
+        **whatif_model_facts(result),
+        "currency": cur,
         "figures_exclude_vat": vat,
         "item": names.get(str(item_id)) if item_id else None,
-        "params": {k: v for k, v in params.items() if k != "item_id"},
     }
     explanation, source = await narrate(
         inference, db, llm_facts, template, task="explanation of this what-if calculation"
     )
     return {
         **result,
-        "currency": restaurant.currency,
+        "currency": cur,
         "item": names.get(str(item_id)) if item_id else None,
         "window_start": w.start.isoformat(),
         "window_end": (w.end - timedelta(days=1)).isoformat(),

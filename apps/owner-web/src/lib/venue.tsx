@@ -33,6 +33,12 @@ export function pickVenue(venues: Venue[], stored: string | null): Venue | null 
   return venues.find((v) => v.slug === stored) ?? venues[0] ?? null;
 }
 
+/** The name; with its city only when another of the user's venues has the same name. */
+export function venueLabel(venue: Venue, venues: Venue[]): string {
+  const shared = venues.some((v) => v.slug !== venue.slug && v.name === venue.name);
+  return shared && venue.city ? `${venue.name} · ${venue.city}` : venue.name;
+}
+
 export type VenueError = "unauthorized" | "no_venues" | "failed" | null;
 
 /** Decide the provider error from the /api/restaurants response (status null = network failure). */

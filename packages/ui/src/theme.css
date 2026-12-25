@@ -25,14 +25,8 @@
   --color-safe-bg: #e3ead5;
   --color-safe-fg: #3b4d2c;
 
-  /* Kitchen display (dark). Text on the accent colours must be espresso (contrast >= 4.9). */
+  /* Kitchen display (dark). */
   --color-espresso: #17120d;
-  --color-kds-card: #221b14;
-  --color-kds-muted: #bbaa94;
-  --color-kds-accent: #e2673f;
-  --color-kds-fresh: #8db46a;
-  --color-kds-warn: #e0a33a;
-  --color-kds-late: #e5533d;
 
   --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Fraunces Variable", Georgia, "Times New Roman", serif;

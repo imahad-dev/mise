@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5",
     "api-client": "workspace:*",
     "next": "~15.3.3",
     "qrcode": "^1.5.4",

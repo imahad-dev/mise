@@ -12,8 +12,8 @@ describe("service report helpers", () => {
     expect(formatDuration(3_600)).toBe("60 minutes");
   });
   it("shows an hour as its span, wrapping at midnight", () => {
-    expect(hourSpan(9)).toBe("09:00–10:00");
-    expect(hourSpan(23)).toBe("23:00–00:00");
+    expect(hourSpan(9)).toBe("9 am–10 am");
+    expect(hourSpan(23)).toBe("11 pm–12 am");
   });
   it("names steps and alerts in everyday words", () => {
     expect(STAGE_LABELS.approval).toBe("Waiter confirming the first order");

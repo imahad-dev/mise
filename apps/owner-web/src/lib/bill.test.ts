@@ -5,7 +5,8 @@ import { formatPrice } from "ui";
 import {
   PAYMENT_METHODS, SAMPLE_BILL_FOOTER, amountDueText, billNo, claimChip, claimSummary, claimWarning, previewFor, sampleBillPieces, sampleBillText,
   nextFormState, serviceChangeKey, settlePayload, taxLabel, voidReason, warningKey, billFooter, ratePercent, serviceRateFraction, taxRuleText,
-  collectedUndoLeft, counterColumn, isExpiredUnpaid, pickupText, settingsBody, settingsErrors, undoSecondsLeft,
+  collectedUndoLeft, counterColumn, isBillEvent, isExpiredUnpaid, pickupText, settingsBody, settingsErrors, undoSecondsLeft,
+  requestLevel,
 } from "./bill";
 
 describe("sample bill", () => {
@@ -174,7 +175,7 @@ describe("confirm sheet helpers", () => {
 
 describe("counter helpers", () => {
   const row = (over: Record<string, unknown>) => ({
-    status: "open", pickup_label: "K-042", order_status: "awaiting_payment", collected_at: null, pickup_yesterday: false, ...over,
+    status: "open", pickup_label: "K-042", order_status: "awaiting_payment", collected_at: null, pickup_yesterday: false, opened_at: "2026-10-28T10:00:00Z", ...over,
   });
   it("puts each counter bill in its column", () => {
     expect(counterColumn(row({}))).toBe("awaiting");
@@ -192,6 +193,15 @@ describe("counter helpers", () => {
     expect(collectedUndoLeft(collected, at + 15_000)).toBe(45);
     expect(collectedUndoLeft(collected, at + 60_000)).toBe(0);
     expect(collectedUndoLeft({ ...collected, collected_at: null }, at)).toBe(0);
+  });
+  it("ages a bill request like the Floor does", () => {
+    const at = "2026-12-24T16:00:00Z";
+    const after = (min: number) => Date.parse(at) + min * 60_000;
+    expect(requestLevel(null, after(9))).toBe("none");
+    expect(requestLevel(at, after(2.99))).toBe("none");
+    expect(requestLevel(at, after(3))).toBe("amber");
+    expect(requestLevel(at, after(4.99))).toBe("amber");
+    expect(requestLevel(at, after(5))).toBe("red");
   });
   it("always sends every settings field; empty clears", () => {
     expect(settingsBody({ jazzcash: " 03001234567 ", account_title: "Kehwa", pickup_prefix: "", service_extra_label: "  ", wifi_name: " Kehwa-Guest ", wifi_password: "" }, false)).toEqual({
@@ -220,8 +230,20 @@ describe("counter helpers", () => {
     expect(settingsBody({ sitting_code_required: "" }, false).sitting_code_required).toBe(false);
   });
   it("tags yesterday's pickup numbers", () => {
-    expect(pickupText(row({}))).toBe("K-042");
-    expect(pickupText(row({ pickup_yesterday: true }))).toBe("K-042 · Yesterday");
+    const lahore = "Asia/Karachi";
+    const now = Date.parse("2026-12-25T06:00:00Z");
+    const early = (opened_at: string) => row({ pickup_yesterday: true, opened_at });
+    expect(pickupText(row({ opened_at: "2026-12-25T05:00:00Z" }), lahore, now)).toBe("K-042");
+    expect(pickupText(early("2026-12-24T08:00:00Z"), lahore, now)).toBe("K-042 · Yesterday");
+  });
+  it("names the day of an older pickup number, by the restaurant's own calendar", () => {
+    const lahore = "Asia/Karachi";
+    const now = Date.parse("2026-12-25T06:00:00Z");
+    const early = (opened_at: string) => row({ pickup_yesterday: true, opened_at });
+    expect(pickupText(early("2026-12-18T08:00:00Z"), lahore, now)).toBe("K-042 · 18 Dec");
+    // 23 Dec 19:30 in UTC is already 24 Dec in Lahore: yesterday there, two days ago in London.
+    expect(pickupText(early("2026-12-23T19:30:00Z"), lahore, now)).toBe("K-042 · Yesterday");
+    expect(pickupText(early("2026-12-23T19:30:00Z"), "Europe/London", now)).toBe("K-042 · 23 Dec");
   });
   it("offers a late payment only on a bill the expiry cancelled", () => {
     const expired = { status: "cancelled", cancel_reason: "Expired unpaid", pickup_label: "K-042" };
@@ -376,5 +398,16 @@ describe("the staff sheet follows the guest's service choice", () => {
   it("does nothing when the claim is unchanged", () => {
     expect(nextFormState(card(true), { ...card(true), claimed_at: "later" }, false)).toEqual({ apply: null, notice: null });
     expect(nextFormState(card(true), card(true), true)).toEqual({ apply: null, notice: null });
+  });
+});
+
+describe("bill events", () => {
+  it.each(["bill_opened", "bill_requested", "bill_settled", "bill_cancelled", "order_placed", "order_voided", "payment_claimed"])(
+    "%s can change a bill",
+    (event) => expect(isBillEvent(JSON.stringify({ event }))).toBe(true),
+  );
+  it("ignores other messages and keepalives", () => {
+    expect(isBillEvent('{"event":"heartbeat"}')).toBe(false);
+    expect(isBillEvent("ping")).toBe(false);
   });
 });

@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { PageHeader } from "ui";
+import { SummarySourceChip } from "../../../components/ServiceReportCard";
+import { exVat, impactText, money, type DataSources } from "../../../lib/analytics";
+import { dayText } from "../../../lib/today";
 import { useSlugRef, useVenue } from "../../../lib/venue";
-import { exVat, money, type DataSources } from "@/lib/analytics";
 
 type Scenario = "price_change" | "promotion" | "demand_surge";
 
@@ -32,13 +35,13 @@ interface MenuOption {
 }
 
 const SCENARIOS: { id: Scenario; label: string; desc: string }[] = [
-  { id: "price_change", label: "Price change", desc: "Change one item's price; demand reacts via elasticity." },
-  { id: "promotion", label: "Promotion", desc: "Discount one item; demand reacts via promotion elasticity." },
-  { id: "demand_surge", label: "Demand surge", desc: "Multiply every item's weekly demand." },
+  { id: "price_change", label: "Price change", desc: "Change the price of one dish. Guests buy less when it goes up." },
+  { id: "promotion", label: "Promotion", desc: "Take a discount off one dish. Guests buy more of it." },
+  { id: "demand_surge", label: "Busier than usual", desc: "Sell more, or less, of every dish." },
 ];
 
-const signed = (v: number, currency: string) =>
-  `${v >= 0 ? "+" : "−"}${money(Math.abs(v), currency)}`;
+const shortDay = (day: string) => dayText(day, { day: "numeric", month: "short" });
+const LABEL = "block space-y-1 text-[13px] text-ink-muted";
 
 export default function WhatIfPage() {
   const { venue } = useVenue();
@@ -112,63 +115,64 @@ export default function WhatIfPage() {
       if (!res.ok) {
         const detail = await res.json().catch(() => null);
         throw new Error(
-          typeof detail?.detail === "string" ? detail.detail : `What-if failed (${res.status})`,
+          typeof detail?.detail === "string" ? detail.detail : `Couldn't work this out (${res.status}). Try again.`,
         );
       }
       const data: WhatIfResult = await res.json();
       if (slugRef.current === slug) setResult(data);
     } catch (err: unknown) {
-      if (slugRef.current === slug) setError(err instanceof Error ? err.message : String(err));
+      // fetch rejects with a TypeError when there is no answer at all.
+      if (slugRef.current === slug) setError(err instanceof Error && !(err instanceof TypeError) ? err.message : "Network error. Try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const field = "w-full rounded-lg bg-paper border border-line px-3 py-2 min-h-[44px] text-sm";
+  const cash = (n: number) => money(n, result?.currency ?? "");
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">
-          What-if <span className="text-terracotta">Calculator</span>
-        </h1>
-        <p className="text-xs text-ink-muted mt-1">
-          Deterministic weekly estimate from the last 28 days of sales at current menu prices. Changes base prices only; extras stay as they are.
-          The AI model may only explain the result; it never produces the numbers.
+        <PageHeader title="What-if" subtitle="See what a change might do to a normal week. Based on the last 28 days of sales." />
+        <p className="mt-1 max-w-[75ch] text-[13px] text-ink-muted">
+          Only menu prices change; extras stay as they are. The AI may explain the result, but it never produces a figure.
         </p>
       </div>
 
-      <form onSubmit={submit} className="mise-card p-6 space-y-5">
+      <form onSubmit={submit} className="max-w-4xl space-y-5">
         <fieldset className="grid gap-3 md:grid-cols-3">
-          <legend className="text-xs font-bold text-terracotta uppercase tracking-wider mb-2">
-            Scenario
-          </legend>
+          <legend className="mb-2 text-[17px] font-[650]">What changes</legend>
           {SCENARIOS.map((s) => (
             <label
               key={s.id}
-              className={`mise-card p-4 cursor-pointer space-y-1 ${
-                scenario === s.id ? "border-terracotta ring-1 ring-terracotta" : ""
+              className={`flex cursor-pointer gap-3 rounded-[5px] border p-3 ${
+                scenario === s.id ? "border-terracotta bg-paper-2" : "border-field"
               }`}
             >
               <input
                 type="radio"
                 name="scenario"
                 value={s.id}
+                aria-labelledby={`${s.id}-name`}
+                aria-describedby={`${s.id}-desc`}
                 checked={scenario === s.id}
                 onChange={() => setScenario(s.id)}
-                className="mr-2"
+                className="mt-0.5 size-5 shrink-0 accent-terracotta"
               />
-              <span className="font-bold text-ink">{s.label}</span>
-              <p className="text-xs text-ink-muted">{s.desc}</p>
+              <span>
+                <span id={`${s.id}-name`} className="block font-semibold">{s.label}</span>
+                <span id={`${s.id}-desc`} className="block text-[13px] text-ink-muted">{s.desc}</span>
+              </span>
             </label>
           ))}
         </fieldset>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           {scenario !== "demand_surge" && (
-            <label className="space-y-1 text-xs text-ink-muted">
-              Menu item
-              <select className={field} value={itemId} onChange={(e) => setItemId(e.target.value)} required>
+            <label className={LABEL}>
+              <span className="block">Dish</span>
+              <select className="field" value={itemId} onChange={(e) => setItemId(e.target.value)} required>
+                {!items.length && <option value="">No dishes to choose from</option>}
                 {items.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name}
@@ -178,93 +182,111 @@ export default function WhatIfPage() {
             </label>
           )}
           {scenario === "price_change" && (
-            <label className="space-y-1 text-xs text-ink-muted">
-              Price change (%)
-              <input className={field} type="number" step="0.5" min={-90} max={100} value={changePct}
+            <label className={LABEL}>
+              <span className="block">Price change (%)</span>
+              <input className="field" type="number" step="0.5" min={-90} max={100} value={changePct}
                 onChange={(e) => setChangePct(e.target.value)} required />
             </label>
           )}
           {scenario === "promotion" && (
-            <label className="space-y-1 text-xs text-ink-muted">
-              Discount (%)
-              <input className={field} type="number" step="1" min={1} max={90} value={discountPct}
+            <label className={LABEL}>
+              <span className="block">Discount (%)</span>
+              <input className="field" type="number" step="1" min={1} max={90} value={discountPct}
                 onChange={(e) => setDiscountPct(e.target.value)} required />
             </label>
           )}
           {scenario === "demand_surge" && (
-            <label className="space-y-1 text-xs text-ink-muted">
-              Demand multiplier
-              <input className={field} type="number" step="0.05" min={0.1} max={5} value={multiplier}
+            <label className={LABEL}>
+              <span className="block">How many times busier (1.2 is 20% more)</span>
+              <input className="field" type="number" step="0.05" min={0.1} max={5} value={multiplier}
                 onChange={(e) => setMultiplier(e.target.value)} required />
-            </label>
-          )}
-          {scenario !== "demand_surge" && (
-            <label className="space-y-1 text-xs text-ink-muted">
-              Elasticity (optional)
-              <input className={field} type="number" step="0.1" min={-10} max={0} value={elasticity}
-                placeholder={scenario === "price_change" ? "-0.8 (default)" : "-2.0 (default)"}
-                onChange={(e) => setElasticity(e.target.value)} />
             </label>
           )}
         </div>
 
-        <button type="submit" disabled={loading} className="btn-primary min-h-[44px]">
+        {scenario !== "demand_surge" && (
+          <details>
+            <summary className="w-fit cursor-pointer py-3 text-sm font-medium text-ink-muted hover:text-ink">More options</summary>
+            <label className={`${LABEL} max-w-sm`}>
+              <span className="block">How strongly guests react to price (optional)</span>
+              <input className="field" type="number" step="0.1" min={-10} max={0} value={elasticity}
+                aria-describedby="reaction-help"
+                placeholder={scenario === "price_change" ? "-0.8 (default)" : "-2.0 (default)"}
+                // Inside a closed section the browser would refuse the form without showing why.
+                onInvalid={(e) => { e.currentTarget.closest("details")!.open = true; }}
+                onChange={(e) => setElasticity(e.target.value)} />
+            </label>
+            <p id="reaction-help" className="mt-1 text-[13px] text-ink-muted">
+              -0.8 means that for each 1% a price goes up, 0.8% fewer are sold.
+            </p>
+          </details>
+        )}
+
+        <button type="submit" disabled={loading} className="btn-primary">
           {loading ? "Calculating…" : "Calculate"}
         </button>
       </form>
 
       {error && (
-        <div role="alert" className="p-4 rounded-xl bg-danger-bg border border-danger-fg text-xs text-danger-fg">
+        <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg">
           {error}
-        </div>
+        </p>
       )}
 
       {result && !loading && (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {result.data_sources.simulated > 0 && (
-            <div role="status" className="p-4 rounded-xl bg-warn-bg border border-warn-fg/30 text-xs text-warn-fg font-semibold">
-              Baseline uses {result.data_sources.simulated} simulated demo orders
-              ({result.window_start} to {result.window_end}).
-            </div>
+            <p role="status" className="rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
+              {`Simulated data: ${result.data_sources.simulated} of ${result.data_sources.simulated + result.data_sources.live} orders from ${shortDay(result.window_start)} to ${shortDay(result.window_end)} are demo orders, not real sales.`}
+            </p>
           )}
-          <div className="grid gap-4 sm:grid-cols-3">
-            {(["baseline", "result", "delta"] as const).map((k) => (
-              <div key={k} className="stat-tile space-y-2">
-                <span className="text-xs text-ink-muted uppercase font-semibold">
-                  {k === "baseline" ? "Baseline / week" : k === "result" ? "Scenario / week" : "Change / week"}
-                </span>
-                <div className="text-sm text-ink">
-                  {exVat("Revenue", vat)}{" "}
-                  <span className="font-extrabold text-xl">
-                    {k === "delta" ? signed(result[k].revenue, result.currency) : money(result[k].revenue, result.currency)}
-                  </span>
-                </div>
-                <div className="text-sm text-ink">
-                  {exVat("Margin", vat)}{" "}
-                  <span className={`font-extrabold text-xl ${k === "delta" ? (result.delta.margin >= 0 ? "text-olive" : "text-danger-fg") : ""}`}>
-                    {k === "delta" ? signed(result[k].margin, result.currency) : money(result[k].margin, result.currency)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
 
-          <div className="mise-card p-5 space-y-2">
-            <h3 className="text-base font-bold text-ink">Assumptions</h3>
-            <ul className="list-disc pl-5 text-xs text-ink-muted space-y-1">
+          <section className="max-w-4xl">
+            <h2 id="whatif-result" className="mb-2 text-[17px]">Estimated result for a week</h2>
+            <table aria-labelledby="whatif-result" className="w-full">
+              <thead>
+                <tr className="align-bottom text-[13px] text-ink-muted">
+                  <td />
+                  <th scope="col" className="py-2 pl-2 text-right font-medium sm:pl-3">A normal week</th>
+                  <th scope="col" className="py-2 pl-2 text-right font-medium sm:pl-3">With this change, estimated</th>
+                  <th scope="col" className="py-2 pl-2 text-right font-medium sm:pl-3">The difference, estimated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {([
+                  ["revenue", "Revenue"],
+                  ["margin", "What you keep after ingredients"],
+                ] as const).map(([key, label]) => (
+                  <tr key={key} className="border-t border-line">
+                    <th scope="row" className="py-3 text-left font-normal">{exVat(label, vat)}</th>
+                    <td className="narrow whitespace-nowrap py-3 pl-2 text-right sm:pl-3">{cash(result.baseline[key])}</td>
+                    <td className="narrow whitespace-nowrap py-3 pl-2 text-right sm:pl-3">{cash(result.result[key])}</td>
+                    <td className={`narrow whitespace-nowrap py-3 pl-2 text-right sm:pl-3 sm:text-[22px] sm:leading-tight ${result.delta[key] > 0 ? "text-good" : ""}`}>
+                      {impactText(result.delta[key], result.currency)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section>
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="text-[17px]">In short</h2>
+              <SummarySourceChip source={result.explanation_source} />
+            </div>
+            <p className="max-w-[75ch]">{result.explanation}</p>
+          </section>
+
+          <section>
+            <h2 className="mb-2 text-[17px]">What this assumes</h2>
+            <ul className="max-w-[75ch] list-disc space-y-1 pl-5 text-ink-muted">
               {result.assumptions.map((a) => (
                 <li key={a}>{a}</li>
               ))}
-              {vat && <li>Prices, revenue and margin here exclude VAT (menu prices include it).</li>}
+              {vat && <li>Prices and money here exclude VAT. Your menu prices include it.</li>}
             </ul>
-          </div>
-
-          <div className="mise-card p-5 space-y-2">
-            <span className={`chip ${result.explanation_source === "llm" ? "chip-safe" : "chip-unverified"}`}>
-              {result.explanation_source === "llm" ? "AI explanation, numbers checked" : "Template explanation"}
-            </span>
-            <p className="text-sm text-ink leading-relaxed">{result.explanation}</p>
-          </div>
+          </section>
         </div>
       )}
     </div>

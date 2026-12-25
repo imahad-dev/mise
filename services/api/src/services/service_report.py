@@ -204,7 +204,7 @@ def _minutes(seconds: int | None) -> int | str | None:
 
 
 def _clock(hour: int | None) -> str | None:
-    return None if hour is None else f"{hour:02d}:00"
+    return None if hour is None else f"{hour % 12 or 12} {'am' if hour < 12 else 'pm'}"
 
 
 def summary_facts(report: ServiceReport) -> dict:

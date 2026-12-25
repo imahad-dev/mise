@@ -408,7 +408,7 @@ Safeguards (zero margin for money errors):
 7. **Expiry vs claims**: expiry skips claimed bills; cancelling a claimed counter bill requires a reason and shows "Guest said they paid by … — any refund happens outside Mise." A guest claim on an order that expired the same day revives it.
 8. **Collect undo** within 60 s; collecting an order that is not bumped is refused (409).
 9. **Payment detail validation** (`services/api/src/services/payment_details.py`): IBAN `PK` + 2 check digits + 4 letters + 16 digits with the mod-97 checksum; JazzCash and Easypaisa `03` + 9 digits (`+92`, `0092` and `92` prefixes normalised); Raast ID a mobile number or IBAN; account title 2–80 characters without control or direction characters, required with any method field. `sample: true` placeholders are allowed only on demo venues; 422 names the bad field.
-10. **Pickup numbers** unique per venue per day (`UNIQUE (restaurant_id, pickup_day, pickup_no)`), no wrap; uncollected orders from an earlier day are tagged "Yesterday".
+10. **Pickup numbers** unique per venue per day (`UNIQUE (restaurant_id, pickup_day, pickup_no)`), no wrap; uncollected orders from an earlier day are tagged "Yesterday" or with their date ("18 Dec").
 11. **Pay-forward balance** never below zero (locked check before each give); handouts are not revenue.
 12. **Privacy**: payment references and details never reach the language model or the brief facts.
 
@@ -492,12 +492,16 @@ unreachable the limits fail open and log a warning.
 - `POST /api/restaurants/{slug}/pay-forward/give` — `{quantity: 1, idempotency_key}`: hand out one chai.
 
 ### Kitchen Display (`owner-web`)
-- `GET /api/restaurants/{slug}/kitchen/orders` — Retrieves active placed orders with allergen snapshot banners.
+- `GET /api/restaurants/{slug}/kitchen/orders` — Active orders with their allergen snapshots, and the venue's `timezone` for the screen's clock.
 - `GET /api/restaurants/{slug}/kitchen/stream` — SSE stream of incoming and updated orders.
-- `POST /api/restaurants/{slug}/kitchen/orders/{id}/bump` — Idempotently marks ticket complete (`bumped`).
-- `POST /api/restaurants/{slug}/kitchen/orders/{id}/recall` — Reopens ticket if executed strictly within 60 seconds of bumping.
+- `POST /api/restaurants/{slug}/kitchen/orders/{id}/bump` — **Ready** on the screen: idempotently marks the ticket complete (`bumped`).
+- `POST /api/restaurants/{slug}/kitchen/orders/{id}/recall` — **Bring back** on the screen: reopens the ticket strictly within 60 seconds of bumping.
 
-### Owner Dashboard (`owner-web`)
+### Owner app (`owner-web`)
+
+Pages: Today `/`, Floor `/floor`, Bills `/bills` and Kitchen `/kitchen` for staff and owners; Sales `/sales` (`/brief` redirects there), Reviews `/reviews`, What-if `/ai`, Menu `/menu` with Add from a photo `/menu/ingest`, and Tables & QR `/tables` for owners. `AppShell` (`packages/ui`) is the frame: a side menu from 1024 px, below that four tabs and a More sheet. Shared parts, so pages cannot disagree: `TableTile` with the words, colours and order in `lib/today.ts` and the actions in `useFloorActions` (Today and Floor), `BillSheet` (Today and Bills), `SalesLine` (Today and Sales), `isStale` (the 45-second "Not updating" rule on Today, Floor, Bills and Kitchen).
+
+- `GET /api/restaurants/{slug}/today` — Owner only: money paid today, each paid bill, running totals by hour, and a usual day of the same weekday (null with fewer than two). See [analytics.md](analytics.md#today).
 - `GET /api/restaurants/{slug}/menu-items` — Menu catalog including `unit_cost` and verification status.
 - `PATCH /api/restaurants/{slug}/menu-items/{id}` — Updates menu item fields. Resets verification flags (with audit log) on allergen, ingredient or dietary edits.
 - `POST /api/restaurants/{slug}/menu-items/{id}/verify` — Marks allergens and dietary flags verified.

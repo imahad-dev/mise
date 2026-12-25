@@ -149,6 +149,7 @@ async def test_floor_follows_a_table(client, db_session, fv, monkeypatch):
     assert {t["state"] for t in d["tiles"]} == {"free"}
     assert d["counts"] == {"red": 0, "amber": 0}
     assert d["server_time"]
+    assert d["timezone"] == "Asia/Karachi"
     assert d["thresholds"]["seated"] == [180, 300]
     assert d["service_extra_label"] == "More naan / roti"
 

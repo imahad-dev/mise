@@ -2956,6 +2956,58 @@
         }
       }
     },
+    "/api/restaurants/{slug}/today": {
+      "get": {
+        "tags": [
+          "owner"
+        ],
+        "summary": "Get Today",
+        "description": "What has been paid today, bill by bill, against a usual day of the same weekday.",
+        "operationId": "get_today_api_restaurants__slug__today_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Unauthorized (Owner only)"
+          },
+          "404": {
+            "description": "Restaurant not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/restaurants/{slug}/menu-items/{item_id}/choice-groups": {
       "post": {
         "tags": [
@@ -4975,6 +5027,10 @@
             "format": "date-time",
             "title": "Server Time"
           },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
           "service_extra_label": {
             "anyOf": [
               {
@@ -4997,6 +5053,7 @@
           "counts",
           "thresholds",
           "server_time",
+          "timezone",
           "service_extra_label",
           "pay_forward_balance"
         ],
@@ -6515,11 +6572,16 @@
             },
             "type": "array",
             "title": "Orders"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
           }
         },
         "type": "object",
         "required": [
-          "orders"
+          "orders",
+          "timezone"
         ],
         "title": "KitchenOrdersListResponse"
       },
@@ -7653,6 +7715,10 @@
             "type": "string",
             "title": "Price"
           },
+          "unit_cost": {
+            "type": "string",
+            "title": "Unit Cost"
+          },
           "serves_min": {
             "anyOf": [
               {
@@ -7680,7 +7746,8 @@
         "required": [
           "id",
           "label",
-          "price"
+          "price",
+          "unit_cost"
         ],
         "title": "OwnerSize"
       },
@@ -7727,6 +7794,43 @@
           "kind"
         ],
         "title": "OwnerTableResponse"
+      },
+      "PaidBill": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "settled_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Settled At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "amount",
+          "settled_at"
+        ],
+        "title": "PaidBill"
       },
       "Pairing": {
         "properties": {
@@ -9310,6 +9414,78 @@
         ],
         "title": "TaxRule"
       },
+      "TodayResponse": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "weekday": {
+            "type": "string",
+            "title": "Weekday"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Server Time"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "paid_total": {
+            "type": "string",
+            "title": "Paid Total"
+          },
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/PaidBill"
+            },
+            "type": "array",
+            "title": "Bills"
+          },
+          "hourly": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hourly"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsualDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includes_simulated": {
+            "type": "boolean",
+            "title": "Includes Simulated"
+          },
+          "prices_include_tax": {
+            "type": "boolean",
+            "title": "Prices Include Tax"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "weekday",
+          "server_time",
+          "timezone",
+          "paid_total",
+          "bills",
+          "hourly",
+          "usual",
+          "includes_simulated",
+          "prices_include_tax"
+        ],
+        "title": "TodayResponse"
+      },
       "TopExtra": {
         "properties": {
           "label": {
@@ -9327,6 +9503,37 @@
           "count"
         ],
         "title": "TopExtra"
+      },
+      "UsualDay": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "by_now": {
+            "type": "string",
+            "title": "By Now"
+          },
+          "full_day": {
+            "type": "string",
+            "title": "Full Day"
+          },
+          "hourly": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hourly"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "by_now",
+          "full_day",
+          "hourly"
+        ],
+        "title": "UsualDay"
       },
       "ValidationError": {
         "properties": {

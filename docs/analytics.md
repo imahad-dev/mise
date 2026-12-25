@@ -1,12 +1,38 @@
 # Analytics, Forecast and What-if
 
-Everything on the owner **Revenue Brief** (`/brief`) and **What-if** (`/ai`) pages is computed
-deterministically from order history. The language model never produces a number: it may only
+Everything on the owner **Today** (`/`), **Sales** (`/sales`) and **What-if** (`/ai`) pages is computed
+deterministically from orders and bills. "The brief" below is the answer of `GET .../ai/brief`, the
+source of the Sales page's suggestions and of its **Last 28 days** tab. The language model never produces a number: it may only
 write a short plain-language summary of facts that were already computed, and that text is
 rejected unless every number in it appears in those facts.
 
-Code: `services/api/src/services/` — `analytics.py`, `forecast.py`, `brief.py`, `whatif.py`,
+Code: `services/api/src/services/` — `today.py`, `analytics.py`, `forecast.py`, `brief.py`, `whatif.py`,
 `narrative.py`, `simulator.py`.
+
+## Today
+
+`GET /api/restaurants/{slug}/today` (`today.py`, owner only) feeds the money line and the bar on Today
+and the Today tab of Sales.
+
+- **Paid, and dated by payment.** It sums the subtotals of `settled` bills whose `settled_at` falls on
+  the restaurant's local day. An open bill is never in it: Today shows open tables apart, as "still
+  on the tables".
+- **Subtotal.** Menu prices, before any tax added on top and before any service charge, the same money
+  a table's running total shows. Where menu prices include VAT the figure includes it, and the page
+  says "incl. VAT".
+- **A usual day** is the average of the latest 4 days of the same weekday, looking back 8 weeks. A day
+  without a paid bill was a closed day and is skipped, not averaged as zero. With fewer than 2 such
+  days there is no usual day and nothing is compared. `by_now` is what those days had taken by the
+  current local time of day, `full_day` their whole day, `hourly` their 24 running totals.
+- **Ahead or behind** is paid today minus `by_now`, so it compares the day so far with the same hours,
+  never with a whole day.
+- Live and simulated bills both count; `includes_simulated` is true when any simulated bill is in today
+  or in the days averaged, and the page then says so.
+
+**Why it differs from the last 28 days.** The report below dates a sale by when it was ordered,
+excludes VAT where prices include it, and ends yesterday. Today dates it by when it was paid. Guests
+pay about an hour after ordering, so order-dated figures would make every evening look behind.
+Both tabs of Sales state their rule.
 
 ## Data
 
@@ -39,7 +65,7 @@ Code: `services/api/src/services/` — `analytics.py`, `forecast.py`, `brief.py`
 - Analysis window for KPIs, menu engineering and what-if: the last **28 days** ending yesterday.
 - **Sales exclude VAT.** Where menu prices include VAT (UK and Dubai venues, `tax_pricing =
   'included'` on the bill), every sales figure built from order lines (revenue, margin, average
-  order value, menu engineering and peak-hour revenue, in the brief and on the Brief page) divides each
+  order value, menu engineering and peak-hour revenue, in the brief and on the Sales page) divides each
   line by its settled bill's own recorded ratio `subtotal / (subtotal − tax_amount)`, so report
   sales match the VAT recorded on the bills to the penny (`_NET` in `analytics.py`). Bills with tax
   on top (Pakistan) and simulated orders without a bill count as they are, so Pakistan figures
@@ -62,12 +88,15 @@ count as high):
 | **units ≥ median** | star | plowhorse |
 | **units < median** | puzzle | dog |
 
+The Sales page writes star as "Sells well, earns well", plowhorse as "Sells well, earns little", puzzle
+as "Earns well, sells little" and dog as "Sells little, earns little".
+
 Items with no sales in the window are not classified.
 
 **Portion rows.** A dish with sizes (`menu_item_option`) is analysed per (dish, size): "Chicken
 Karahi — ½ kg" and "Chicken Karahi — 1 kg" are separate rows with their own units and margins,
 because a half and a full portion sell and earn differently. Each row carries the dish's
-`item_id` and, for a size row, its `option_id` (null for a dish without sizes). Brief actions
+`item_id` and, for a size row, its `option_id` (null for a dish without sizes). The brief's actions
 name the row they apply to and carry the same two ids. The forecast stays per dish (its
 size rows summed). The What-if page works per dish: a price change applies to every size, and
 the current price it shows is the units-weighted average of the size prices (this is stated in
@@ -78,6 +107,7 @@ the assumptions).
 - Pair lift = P(A and B in an order) / (P(A) × P(B)) over orders in the window. Pairs seen
   together in fewer than 5 orders are dropped. Top 5 by lift.
 - Peak hours: the 3 local hours with the most orders, as average orders and revenue per day.
+- The Sales page does not list either; the written summary may use them.
 
 ## Payment mix and tax
 
@@ -147,7 +177,10 @@ guaranteed coverage.
   and forecast points, `params` the history range and order counts). It is reused until the
   history changes.
 
-## Brief actions
+## Ways to earn more
+
+The brief's `actions`. The Sales page puts each in plain words: "Put ... where guests see it first",
+"Raise ... from ... to ...", "Rework, reprice or replace ...", "Get ready for ...".
 
 3 to 5 actions, money actions ranked by estimated weekly impact, then a prep action:
 
@@ -180,7 +213,7 @@ included.
 ## Service report
 
 Code: `services/api/src/services/service_report.py` (pure), `GET …/service-report?day=` (owner
-only), shown on the Brief page. It reads one local day's table sittings (visits staff opened),
+only), shown on the Today tab of Sales. It reads one local day's table sittings (visits staff opened),
 those that closed that day, and their orders' timestamps.
 
 - **Tables served**: sittings closed by a settled or cancelled bill. Sittings closed by staff or
@@ -212,7 +245,7 @@ the assumptions applied.
 |---|---|---|
 | `price_change` | item, change % (−90…+100), elasticity (default −0.8) | price′ = p(1+c); units′ = units × max(0, 1 + e·c) |
 | `promotion` | item, discount % (1…90), elasticity (default −2.0) | price′ = p(1−d); units′ = units × max(0, 1 + e·(−d)) |
-| `demand_surge` | multiplier (0…5] | units′ = units × m for every item |
+| `demand_surge` ("Busier than usual") | multiplier (0…5] | units′ = units × m for every item |
 
 The what-if tool changes base prices only: extras keep their own prices (the owner What-if page says so).
 

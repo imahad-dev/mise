@@ -309,8 +309,8 @@ def test_summary_facts_carry_only_report_numbers():
     facts = summary_facts(report)
     assert facts["tables_served"] == 2
     assert facts["average_table_minutes"] == 58  # (47 + 68) / 2 = 57.5, rounded half to even
-    assert facts["busiest_hour"] == "12:00"
-    assert facts["slowest_hour"] == "12:00"
+    assert facts["busiest_hour"] == "12 pm"
+    assert facts["slowest_hour"] == "12 pm"
     assert set(facts) == {
         "tables_served",
         "closed_without_bill",

@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ["ui"],
   outputFileTracingRoot: path.join(process.cwd(), "../../"),
 
+  // Sales was the revenue brief; old links still open it.
+  async redirects() {
+    return [{ source: "/brief", destination: "/sales", permanent: false }];
+  },
+
   async rewrites() {
     return [
       // Owner/staff API paths only

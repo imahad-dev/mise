@@ -75,7 +75,7 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
     await page.getByRole("button", { name: "Open kitchen display (demo staff)" }).click();
     await expect(page).toHaveURL(/\/kitchen$/);
 
-    const bump = page.getByRole("button", { name: "BUMP" });
+    const bump = page.getByRole("button", { name: /^Ready, / });
     await expect(bump).toHaveCount(1);
     await expect(page.getByText("1 kg")).toBeVisible();
     await page.screenshot({ path: "test-results/screens/kitchen-desktop.png", fullPage: true });
@@ -135,24 +135,26 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
     await expect(switcher.getByRole("option")).toHaveCount(venues.length);
     for (const v of venues) await expect(switcher.getByRole("option").filter({ hasText: v.name })).toHaveCount(1);
     await switcher.selectOption(KEHWA);
-    await expect(page.getByText("Real-time kitchen stream for restaurant: Kehwa & Crumb")).toBeVisible();
+    await expect(switcher).toHaveValue(KEHWA);
+    await expect(page.getByRole("region", { name: "Tables" })).toBeVisible();
 
     await page.goto(`${OWNER}/brief`);
     await expect(switcher).toHaveValue(KEHWA);
-    await expect(page.getByRole("heading", { name: /Revenue Brief/ })).toBeVisible();
-    // The first brief after fresh demo data fits and backtests the forecast: seconds, not instant.
-    await expect(page.getByText("Crunching order history…")).toBeHidden({ timeout: 60_000 });
+    await expect(page).toHaveURL(/\/sales$/);
+    await expect(page.getByRole("heading", { name: "Sales", exact: true })).toBeVisible();
+    // The first report after fresh demo data fits and tests the forecast: seconds, not instant.
+    await expect(page.getByRole("heading", { name: "Ways to earn more" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("tab", { name: "Last 28 days" }).click();
     await expect(page.getByRole("heading", { name: "Payments and tax" })).toBeVisible();
     await expect(page.getByText("Average order value")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Ranked actions" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "7-day demand forecast" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What next week may bring" })).toBeVisible();
     await page.screenshot({ path: "test-results/screens/owner-brief-desktop.png", fullPage: true });
 
     await page.goto(`${OWNER}/ai`);
-    await page.getByLabel("Demand surge").check();
+    await page.getByLabel("Busier than usual").check();
     await page.getByRole("button", { name: "Calculate" }).click();
-    await expect(page.getByText("Change / week")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Assumptions" })).toBeVisible();
+    await expect(page.getByText("The difference")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What this assumes" })).toBeVisible();
   });
 
   test("café guest orders a regular cappuccino; Kehwa kitchen shows it", async ({ page, browser }) => {
@@ -168,7 +170,7 @@ test.describe.serial("two venues: guest, kitchen, bills, owner", () => {
     const kds = await kitchen.newPage();
     await staffPage(kds, KEHWA);
     await kds.goto(`${OWNER}/kitchen`);
-    await expect(kds.getByRole("button", { name: "BUMP" })).toHaveCount(1);
+    await expect(kds.getByRole("button", { name: /^Ready, / })).toHaveCount(1);
     await expect(kds.getByText("Cappuccino")).toBeVisible();
     await expect(kds.getByText("Regular")).toBeVisible();
     await kitchen.close();

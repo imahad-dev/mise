@@ -60,6 +60,7 @@ class FloorResponse(BaseModel):
     counts: dict[str, int]
     thresholds: dict[str, list[int]]  # state -> [amber, red] in seconds
     server_time: datetime
+    timezone: str  # the venue's, e.g. "Asia/Karachi"
     service_extra_label: str | None
     pay_forward_balance: int  # pay-it-forward chai bought and not yet handed out
 

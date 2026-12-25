@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LineChoice } from "ui";
 import { KitchenChoices } from "../../../components/KitchenChoices";
+import { Logo } from "../../../components/Logo";
 import { useSse } from "../../../hooks/use-sse";
 import { useVenue } from "../../../lib/venue";
-import { activeLabel, keepUnits } from "../../../lib/kitchen";
+import { activeLabel, allergenWords, keepUnits, ticketAge } from "../../../lib/kitchen";
+import { isStale } from "../../../lib/floor";
+import { clock } from "../../../lib/today";
 
 interface KitchenOrderItem {
   id: string;
@@ -40,6 +44,17 @@ interface KitchenOrder {
 
 interface OrdersResponse {
   orders: KitchenOrder[];
+  timezone: string;
+}
+
+type Loaded = OrdersResponse & { loadedAt: number };
+
+/** The ticket's name in large type, and as it is read out. */
+function ticketName(order: KitchenOrder): { label: string; spoken: string } {
+  if (order.pay_forward) return { label: "Shared chai", spoken: "Pay-it-forward · Chai" };
+  if (order.pickup_label) return { label: order.pickup_label, spoken: `Pickup ${order.pickup_label}` };
+  if (order.table_label) return { label: order.table_label, spoken: `Table ${order.table_label}` };
+  return { label: "Takeaway", spoken: "Takeaway" };
 }
 
 export default function KitchenDisplayPage() {
@@ -60,9 +75,9 @@ export default function KitchenDisplayPage() {
     audioRef.current = new Audio("/alert.wav");
   }, []);
 
-  // Update clock every 5 seconds for age calculations
+  // Every second: the clock, the ticket ages and the seconds left to bring an order back
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(Date.now()), 5000);
+    const timer = setInterval(() => setCurrentTime(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -94,7 +109,7 @@ export default function KitchenDisplayPage() {
   }, [slug]);
 
   // Fetch kitchen orders with server time offset tracking
-  const fetchOrders = useCallback(async (): Promise<OrdersResponse> => {
+  const fetchOrders = useCallback(async (): Promise<Loaded> => {
     if (!slug) throw new Error("No venue selected");
     const res = await fetch(`/api/restaurants/${slug}/kitchen/orders`);
     if (res.status === 401) {
@@ -112,19 +127,20 @@ export default function KitchenDisplayPage() {
       setServerTimeOffset(serverDate - Date.now());
     }
 
-    const data: OrdersResponse = await res.json();
-    return data;
+    return { ...((await res.json()) as OrdersResponse), loadedAt: Date.now() };
   }, [slug, router]);
 
-  // SSE hook with polling fallback
+  // Live updates, with polling as the fallback
   const {
     data,
     isReconnecting,
+    error: loadError,
     refetch,
-  } = useSse<OrdersResponse>({
+  } = useSse<Loaded>({
     url: slug ? `/api/restaurants/${slug}/kitchen/stream` : null,
     fetchState: fetchOrders,
     pollingIntervalMs: 4000,
+    reloadMs: 15_000, // a lost message must not hide an order for longer
     enabled: Boolean(slug),
   });
 
@@ -148,66 +164,43 @@ export default function KitchenDisplayPage() {
     }
   }, [data, soundEnabled]);
 
-  const handleBump = async (orderId: string) => {
+  const act = async (orderId: string, action: "bump" | "recall") => {
     setActionError(null);
     try {
-      const res = await fetch(`/api/restaurants/${slug}/kitchen/orders/${orderId}/bump`, {
+      const res = await fetch(`/api/restaurants/${slug}/kitchen/orders/${orderId}/${action}`, {
         method: "POST",
       });
       if (res.status === 401) {
         router.push("/login");
         return;
       }
-      if (!res.ok) {
-        throw new Error(`Failed to bump order (${res.status})`);
-      }
-      await refetch();
-    } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : String(err));
-    }
-  };
-
-  const handleRecall = async (orderId: string) => {
-    setActionError(null);
-    try {
-      const res = await fetch(`/api/restaurants/${slug}/kitchen/orders/${orderId}/recall`, {
-        method: "POST",
-      });
-      if (res.status === 401) {
-        router.push("/login");
+      if (action === "recall" && res.status === 409) {
+        setActionError("Too late to bring it back: only within 60 seconds.");
         return;
       }
-      if (res.status === 409) {
-        throw new Error("Recall window expired (must be within 60 seconds of bump).");
-      }
-      if (!res.ok) {
-        throw new Error(`Failed to recall order (${res.status})`);
-      }
+      if (!res.ok) throw new Error(`${action} failed (${res.status})`);
       await refetch();
-    } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : String(err));
+    } catch {
+      setActionError(action === "bump" ? "Couldn't mark it ready. Try again." : "Couldn't bring it back. Try again.");
     }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-espresso text-cream flex items-center justify-center">
-        <p className="text-xl font-bold">Initializing Kitchen System...</p>
+      <div className="flex flex-1 items-center justify-center p-4">
+        <p role="status" className="text-xl font-semibold">Loading the kitchen…</p>
       </div>
     );
   }
 
   if (venueError === "failed") {
     return (
-      <div className="min-h-screen bg-espresso text-cream flex flex-col items-center justify-center gap-4 p-4">
-        <p role="alert" className="text-lg font-bold">
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4">
+        <p role="alert" className="text-xl font-semibold">
           Couldn&apos;t load your restaurants. Try again.
         </p>
-        <button
-          onClick={retry}
-          className="min-h-[48px] rounded-xl bg-kds-accent px-6 py-3 font-black uppercase text-espresso"
-        >
-          Retry
+        <button type="button" onClick={retry} className="btn-tile px-6 text-lg">
+          Try again
         </button>
       </div>
     );
@@ -215,8 +208,8 @@ export default function KitchenDisplayPage() {
 
   if (venueError === "no_venues") {
     return (
-      <div className="min-h-screen bg-espresso text-cream flex items-center justify-center p-4">
-        <p className="text-lg font-bold">This account is not linked to a restaurant yet.</p>
+      <div className="flex flex-1 items-center justify-center p-4">
+        <p className="text-xl font-semibold">This account is not linked to a restaurant yet.</p>
       </div>
     );
   }
@@ -229,194 +222,133 @@ export default function KitchenDisplayPage() {
     .sort((a, b) => new Date(b.bumped_at!).getTime() - new Date(a.bumped_at!).getTime())[0];
 
   const nowServer = currentTime + serverTimeOffset;
+  // A stopped server can leave the stream open and silent, so the age of the last load counts too.
+  const stale = data !== null && isStale(currentTime - data.loadedAt);
 
   let recallRemainingSeconds = 0;
   if (mostRecentBumped && mostRecentBumped.bumped_at) {
     const elapsedBumpSeconds = Math.floor(
       (nowServer - new Date(mostRecentBumped.bumped_at).getTime()) / 1000
     );
-    recallRemainingSeconds = Math.max(0, 60 - elapsedBumpSeconds);
+    recallRemainingSeconds = Math.min(60, Math.max(0, 60 - elapsedBumpSeconds));
   }
 
   return (
-    <div className="min-h-screen bg-espresso text-cream flex flex-col p-4 sm:p-6 space-y-6">
-      {/* Action Error Banner */}
-      {actionError && (
-        <div className="p-4 bg-kds-late/20 border-2 border-kds-late text-cream text-sm font-bold rounded-2xl flex items-center justify-between">
-          <span>⚠️ {actionError}</span>
-          <button
-            onClick={() => setActionError(null)}
-            className="text-xs px-2 py-1 rounded bg-kds-late/20 hover:bg-kds-late/40"
-          >
-            ✕
+    <div className="flex flex-1 flex-col gap-4 p-4 sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Logo className="h-7 shrink-0" />
+        <h1 className="text-[26px] leading-none">Kitchen</h1>
+        {data && <span className="text-xl font-semibold">{activeLabel(placedOrders.length)}</span>}
+        {mostRecentBumped && recallRemainingSeconds > 0 && (
+          <button type="button" onClick={() => act(mostRecentBumped.id, "recall")} className="btn-tile px-4 text-lg">
+            Bring back {ticketName(mostRecentBumped).label} ({recallRemainingSeconds} s)
           </button>
-        </div>
-      )}
-
-      {/* Connection Lost Banner */}
-      {isReconnecting && (
-        <div
-          data-testid="kitchen-connection-lost-banner"
-          className="bg-kds-late text-espresso py-3 px-6 rounded-2xl text-center text-lg font-black tracking-wide uppercase flex items-center justify-center gap-3 animate-pulse shadow-2xl"
+        )}
+        <span className="narrow ml-auto text-[34px] leading-none">{clock(nowServer, data?.timezone)}</span>
+        <button
+          type="button"
+          aria-pressed={soundEnabled}
+          onClick={() => {
+            const next = !soundEnabled;
+            setSoundEnabled(next);
+            if (next && audioRef.current) {
+              audioRef.current.play().catch(() => {});
+            }
+          }}
+          className={`btn-tile px-4 ${soundEnabled ? "bg-rail-2 text-cream" : ""}`}
         >
-          <span className="w-3 h-3 rounded-full bg-espresso animate-ping" />
-          CONNECTION INTERRUPTED — POLLING FALLBACK ACTIVE
-        </div>
-      )}
-
-      {/* Top Controls Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-4 bg-kds-card p-4 rounded-2xl border border-cream/10">
-        <div className="flex items-center gap-4">
-          <span className="font-serif text-2xl font-black tracking-wider text-kds-fresh">KITCHEN</span>
-          <span className="text-sm text-kds-muted font-mono">
-            {new Date(nowServer).toLocaleTimeString()}
-          </span>
-          <span className="px-3 py-1 rounded-full bg-kds-card text-xs font-bold text-kds-muted">
-            {activeLabel(placedOrders.length)}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* Sound Alert Toggle */}
-          <button
-            onClick={() => {
-              const next = !soundEnabled;
-              setSoundEnabled(next);
-              if (next && audioRef.current) {
-                audioRef.current.play().catch(() => {});
-              }
-            }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition-all ${
-              soundEnabled
-                ? "bg-kds-fresh/20 text-kds-fresh border-kds-fresh"
-                : "bg-kds-card text-kds-muted border-cream/10 hover:border-cream/30"
-            }`}
-          >
-            <span>{soundEnabled ? "🔊 Sound Enabled" : "🔇 Enable Sound"}</span>
-          </button>
-
-          {/* Recall Button for most recently bumped order (visible for 60s) */}
-          {mostRecentBumped && recallRemainingSeconds > 0 && (
-            <button
-              onClick={() => handleRecall(mostRecentBumped.id)}
-              className="px-5 py-2.5 rounded-xl bg-kds-warn hover:opacity-90 text-espresso font-black text-sm uppercase tracking-wide shadow-lg animate-pulse"
-            >
-              ↺ RECALL {mostRecentBumped.pay_forward ? "PAY-IT-FORWARD" : mostRecentBumped.pickup_label ? `PICKUP ${mostRecentBumped.pickup_label}` : `TABLE ${mostRecentBumped.table_label || ""}`} ({recallRemainingSeconds}s)
-            </button>
-          )}
-        </div>
+          {soundEnabled ? "Sound is on" : "Turn on sound"}
+        </button>
+        <Link href="/" className="btn-quiet text-cream">
+          Leave kitchen
+        </Link>
       </header>
 
-      {/* Main Order Tickets Display */}
-      {placedOrders.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-12 text-center rounded-3xl bg-kds-card border border-cream/10">
-          <p className="text-3xl font-black text-kds-muted">ALL TICKETS CLEARED</p>
-          <p className="text-sm text-kds-muted mt-2">Standing by for incoming orders.</p>
-        </div>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
-          {placedOrders.map((order) => {
-            const placedTime = new Date(order.placed_at).getTime();
-            const elapsedMinutes = Math.max(0, Math.floor((nowServer - placedTime) / 60000));
+      {/* Stays in view, under the demo strip, while a cook works on a ticket further down. */}
+      <div className="sticky top-9 z-30 space-y-2 text-lg font-semibold empty:hidden">
+        {actionError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-[5px] bg-danger-bg px-4 py-2 text-danger-fg">
+            <span>{actionError}</span>
+            <button type="button" onClick={() => setActionError(null)} className="btn-quiet text-danger-fg">
+              Close
+            </button>
+          </div>
+        )}
+        {(isReconnecting || stale) && (
+          <p role="status" data-testid="kitchen-connection-lost-banner" className="rounded-[5px] bg-soon px-4 py-3 text-soon-ink">
+            {stale
+              ? `Not updating. Last updated ${clock(data.loadedAt + serverTimeOffset, data.timezone)}`
+              : "Not updating live. Checking every few seconds."}
+          </p>
+        )}
+      </div>
 
-            // Age colors:
-            // - fresh (<10 min): thick green border
-            // - warning (>=10 min): thick amber border
-            // - critical (>=20 min): thick red border
-            let ageBorder = "border-l-8 border-l-kds-fresh";
-            let ageBadge = "bg-kds-fresh text-espresso";
-            if (elapsedMinutes >= 20) {
-              ageBorder = "border-l-8 border-l-kds-late ring-1 ring-kds-late/40";
-              ageBadge = "bg-kds-late text-espresso font-black animate-pulse";
-            } else if (elapsedMinutes >= 10) {
-              ageBorder = "border-l-8 border-l-kds-warn";
-              ageBadge = "bg-kds-warn text-espresso font-black";
-            }
+      {placedOrders.length === 0 ? (
+        <p role="status" className="m-auto p-8 text-center text-[26px] font-semibold">
+          {data
+            ? "Nothing to cook. New orders appear here."
+            : loadError
+              ? "Couldn't load the orders. Trying again."
+              : "Loading the kitchen…"}
+        </p>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] items-start gap-3">
+          {placedOrders.map((order) => {
+            const elapsedMinutes = Math.max(0, Math.floor((nowServer - new Date(order.placed_at).getTime()) / 60000));
+            const { label, spoken } = ticketName(order);
 
             return (
-              <div
-                key={order.id}
-                className={`rounded-2xl bg-kds-card border border-cream/10 p-5 flex flex-col justify-between space-y-4 shadow-2xl transition-all ${ageBorder}`}
-              >
-                {/* Ticket Header */}
-                <div className="space-y-2 border-b border-cream/10 pb-3">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      {order.pay_forward ? (
-                        <h2 className="text-2xl font-black tracking-tight text-cream">PAY-IT-FORWARD · Chai</h2>
-                      ) : order.pickup_label ? (
-                        <h2 className="text-4xl font-black tracking-tight text-cream">PICKUP {order.pickup_label}</h2>
-                      ) : (
-                        <h2 className="text-2xl font-black tracking-tight text-cream">
-                          {order.table_label ? `TABLE ${order.table_label}` : "TAKEOUT"}
-                        </h2>
-                      )}
-                      <p className="text-xs font-mono text-kds-muted">
-                        {new Date(order.placed_at).toLocaleTimeString()}
-                      </p>
-                    </div>
-
-                    {/* Age Minutes as Text */}
-                    <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase ${ageBadge}`}>
-                      {elapsedMinutes} min ago
-                    </span>
-                  </div>
-
-                  {/* Guest allergens to avoid summary banner - SOLID RED */}
-                  {order.allergens_to_avoid && order.allergens_to_avoid.length > 0 && (
-                    <div className="p-2.5 rounded-xl bg-kds-late text-espresso text-xs font-black uppercase tracking-wide shadow-md">
-                      🚨 GUEST ALLERGIES: {order.allergens_to_avoid.join(", ")}
-                    </div>
-                  )}
-                </div>
-
-                {/* Items List */}
-                <div className="space-y-3 flex-1 py-1">
+              <article key={order.id} className="overflow-hidden rounded-lg bg-paper text-ink">
+                <header className={`flex items-center justify-between gap-3 px-4 py-3 ${ticketAge(elapsedMinutes)}`}>
+                  <h2
+                    aria-label={spoken}
+                    className={`narrow min-w-0 break-words leading-none ${label.length > 6 ? "text-4xl" : "text-[56px]"}`}
+                  >
+                    {label}
+                  </h2>
+                  <p className="shrink-0 text-right font-semibold leading-tight">
+                    <span className="block text-[26px]">{elapsedMinutes} min</span>
+                    <span className="block text-base">{clock(new Date(order.placed_at).getTime(), data?.timezone)}</span>
+                  </p>
+                </header>
+                {order.allergens_to_avoid.length > 0 && (
+                  <p className="bg-ink px-4 py-3 text-[19px] font-bold leading-snug text-cream">
+                    Guest allergies: {allergenWords(order.allergens_to_avoid)}
+                  </p>
+                )}
+                <ul className="px-4 py-1">
                   {order.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className={`p-3 rounded-xl border ${
-                        item.conflict_with_order_allergens
-                          ? "bg-kds-late/20 border-kds-late text-cream ring-1 ring-kds-late"
-                          : "bg-kds-card border-cream/10 text-cream"
-                      }`}
-                    >
-                      <div className="flex items-baseline justify-between text-base font-black">
-                        <span className="text-xl text-kds-accent font-mono">{item.quantity}x</span>
-                        <span className="flex-1 text-right text-lg text-cream">
-                          {keepUnits(item.kitchen_name)}
-                          {item.option_label && <span className="text-kds-accent"> — {keepUnits(item.option_label)}</span>}
-                        </span>
-                      </div>
-
-                      <KitchenChoices choices={item.choices} />
-
-                      {/* Prominent Solid Red Allergy Banner on Affected Items */}
-                      {item.conflict_with_order_allergens && (
-                        <div className="mt-2 py-1.5 px-2.5 rounded-lg bg-kds-late text-espresso text-xs font-black uppercase text-center tracking-wider shadow-sm">
-                          ⚠️ ALLERGY WARNING: {item.matched_allergens.join(", ")}
+                    <li key={item.id} className="border-t border-line py-3 text-[25px] font-semibold leading-tight first:border-t-0">
+                      <div className="grid grid-cols-[44px_minmax(0,1fr)]">
+                        <span className="narrow">{item.quantity}</span>
+                        <div className="break-words">
+                          <p>
+                            {keepUnits(item.kitchen_name)}
+                            {item.option_label && <> <span className="inline-block">— {keepUnits(item.option_label)}</span></>}
+                          </p>
+                          <KitchenChoices choices={item.choices} />
+                          {item.notes && <p className="mt-1 text-xl text-danger-fg">Note: {item.notes}</p>}
                         </div>
-                      )}
-
-                      {item.notes && (
-                        <p className="mt-1.5 text-xs text-kds-warn font-bold italic bg-espresso p-2 rounded-lg border border-kds-warn">
-                          NOTE: {item.notes}
+                      </div>
+                      {item.conflict_with_order_allergens && (
+                        <p className="mt-2 rounded-[5px] bg-now px-3 py-2 text-[19px] font-bold leading-snug text-cream">
+                          Allergy warning: contains {allergenWords(item.matched_allergens)}
                         </p>
                       )}
-                    </div>
+                    </li>
                   ))}
-                </div>
-
-                {/* One Large Bump Button */}
-                <div className="pt-2">
+                </ul>
+                <div className="p-3 pt-1">
                   <button
-                    onClick={() => handleBump(order.id)}
-                    className="w-full min-h-[48px] rounded-xl bg-kds-accent py-3.5 text-lg font-black uppercase tracking-wider text-espresso shadow-xl transition-all hover:opacity-90 active:scale-95"
+                    type="button"
+                    aria-label={`Ready, ${label}`}
+                    onClick={() => act(order.id, "bump")}
+                    className="btn-primary min-h-16 w-full text-[22px]"
                   >
-                    BUMP
+                    Ready
                   </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

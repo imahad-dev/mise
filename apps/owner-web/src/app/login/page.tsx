@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { Logo } from "../../components/Logo";
 import { landingPath, type Venue } from "../../lib/venue";
 
 export default function LoginPage() {
@@ -97,124 +97,86 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-paper text-ink flex flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
-      {/* Demo Environment Banner */}
-      {demoMode && (
-        <div className="fixed top-0 left-0 right-0 z-50 bg-warn-bg border-b border-warn-fg/30 text-warn-fg px-4 py-2 text-center text-xs font-semibold backdrop-blur-md">
-          ⚠️ Demo environment: synthetic data
-        </div>
-      )}
-
-      <div className="max-w-md w-full mx-auto space-y-8">
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mise-card p-2.5">
-            <Image
-              src="/brand/logo-mark.svg"
-              alt="Mise Logo"
-              width={40}
-              height={40}
-              className="w-10 h-10"
-              priority
-            />
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-tight">
-            Sign In to <span className="text-terracotta">Mise</span>
-          </h1>
-          <p className="text-xs text-ink-muted">
-            Restaurant Revenue Copilot & Kitchen Operations
+    <div className="grid min-h-screen grid-rows-[180px_1fr] bg-paper text-ink lg:grid-cols-2 lg:grid-rows-1">
+      <div className="grid place-items-center bg-terracotta text-cream">
+        <Logo className="h-24 lg:h-72" />
+      </div>
+      <main className="mx-auto w-full max-w-[412px] self-center px-4 py-10">
+        <h1 className="text-[32px] leading-tight">Sign in to Mise</h1>
+        {demoMode && (
+          <p role="status" className="mt-2 text-warn-fg">
+            Demo environment: synthetic data
           </p>
-        </div>
+        )}
 
         {error && (
-          <div role="alert" className="p-3.5 rounded-xl bg-danger-bg border border-danger-fg text-xs text-danger-fg font-medium text-center">
+          <p role="alert" className="mt-4 rounded-[5px] bg-danger-bg p-3 text-danger-fg">
             {error}
-          </div>
+          </p>
         )}
 
-        {/* Demo Mode Quick Access */}
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div className="space-y-1">
+            <label htmlFor="email" className="block font-semibold">
+              Email
+            </label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              disabled={demoLoading !== null}
+              className="field"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="password" className="block font-semibold">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              disabled={demoLoading !== null}
+              className="field"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading || demoLoading !== null || !email.trim() || !password}
+            className="btn-primary w-full"
+          >
+            {loading ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+
         {demoMode && (
-          <div className="mise-card p-6 space-y-4">
-            <div className="text-center space-y-1">
-              <h2 className="text-sm font-bold text-ink">
-                Try the demo
-              </h2>
-              <p className="text-xs text-ink-muted">
-                Instant demo sign-in with preloaded restaurant operations
-              </p>
-            </div>
-
-            <div className="space-y-3 pt-1">
-              <button
-                type="button"
-                onClick={() => handleDemoLogin("owner")}
-                disabled={demoLoading !== null}
-                className="btn-primary w-full shadow-lg shadow-ink/10"
-              >
-                {demoLoading === "owner" ? "Signing In..." : "Enter as demo owner"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleDemoLogin("staff")}
-                disabled={demoLoading !== null}
-                className="btn-ghost w-full"
-              >
-                {demoLoading === "staff" ? "Opening..." : "Open kitchen display (demo staff)"}
-              </button>
-            </div>
+          <div className="mt-8 space-y-3 border-t border-line pt-6">
+            <h2 className="text-[17px]">Try the demo</h2>
+            <button
+              type="button"
+              onClick={() => handleDemoLogin("owner")}
+              disabled={demoLoading !== null}
+              className="btn-ghost w-full"
+            >
+              {demoLoading === "owner" ? "Signing in…" : "Enter as demo owner"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDemoLogin("staff")}
+              disabled={demoLoading !== null}
+              className="btn-ghost w-full"
+            >
+              {demoLoading === "staff" ? "Opening…" : "Open kitchen display (demo staff)"}
+            </button>
           </div>
         )}
-
-        {/* Standard / Admin Sign-in */}
-        <div className="mise-card p-6 sm:p-8 space-y-6">
-          <div className="border-b border-line pb-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              {demoMode ? "Sign in with your account" : "Sign in"}
-            </h3>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-xs font-medium text-ink-muted mb-1.5">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={demoLoading !== null}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-paper border border-line text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-terracotta focus:ring-1 focus:ring-terracotta"
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="block text-xs font-medium text-ink-muted mb-1.5">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={demoLoading !== null}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-paper border border-line text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-terracotta focus:ring-1 focus:ring-terracotta"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || demoLoading !== null || !email.trim() || !password}
-              className="btn-ghost w-full disabled:opacity-40"
-            >
-              {loading ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
-        </div>
-      </div>
+      </main>
     </div>
   );
 }

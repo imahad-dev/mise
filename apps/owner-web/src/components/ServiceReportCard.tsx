@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Card, StatTile } from "ui";
+import { Badge, StatTile } from "ui";
 import { apiError } from "../lib/bill";
 import {
   ALERT_LABELS,
@@ -12,12 +12,10 @@ import {
   type Stage,
 } from "../lib/service-report";
 
-/** Where a summary's words came from; shared with the Brief's own summary. */
+/** Where a summary's words came from; shared with the 28-day summary on Sales. */
 export function SummarySourceChip({ source }: { source: "llm" | "template" }) {
   return (
-    <span className={`chip ${source === "llm" ? "chip-safe" : "chip-unverified"}`}>
-      {source === "llm" ? "AI-written, numbers checked against facts" : "Template summary"}
-    </span>
+    <Badge>{source === "llm" ? "Written by AI, every number checked" : "Standard wording, no AI"}</Badge>
   );
 }
 
@@ -59,17 +57,17 @@ export function ServiceReportCard({ slug }: { slug: string | undefined }) {
   const r = report && report.day === day ? report : null;
 
   return (
-    <Card className="p-6 space-y-4">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-ink">Service report</h3>
-          <p className="text-xs text-ink-muted">Tables closed on this day, and how long each step took.</p>
+          <h2 className="mb-1 text-[17px]">Service report</h2>
+          <p className="text-ink-muted">Tables closed on this day, and how long each step took.</p>
         </div>
-        <label className="space-y-1 text-xs text-ink-muted">
+        <label className="space-y-1 text-[13px] text-ink-muted">
           <span className="block">Day</span>
           <input
             type="date"
-            className="rounded-lg bg-paper border border-line px-3 py-2 min-h-[44px] text-sm text-ink"
+            className="field"
             value={day}
             max={today || undefined}
             onChange={(e) => e.target.value && setDay(e.target.value)}
@@ -78,20 +76,20 @@ export function ServiceReportCard({ slug }: { slug: string | undefined }) {
       </div>
 
       {error && (
-        <p role="alert" className="p-3 rounded-xl bg-danger-bg border border-danger-fg text-xs text-danger-fg">
+        <p role="alert" className="rounded-[5px] bg-danger-bg p-3 text-danger-fg">
           {error}
         </p>
       )}
 
       {!r ? (
-        !error && <p className="text-xs text-ink-muted animate-pulse">Loading…</p>
+        !error && <p className="text-ink-muted">Loading…</p>
       ) : r.tables_served === 0 ? (
-        <p className="text-sm text-ink-muted">No tables served on this day.</p>
+        <p className="text-ink-muted">No tables served on this day.</p>
       ) : (
         <>
           <div className="space-y-2">
             <SummarySourceChip source={r.summary_source} />
-            <p className="text-sm leading-relaxed text-ink">{r.summary}</p>
+            <p className="max-w-[75ch]">{r.summary}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <StatTile label="Tables served" value={String(r.tables_served)} />
@@ -102,46 +100,47 @@ export function ServiceReportCard({ slug }: { slug: string | undefined }) {
             />
           </div>
 
-          <div>
-            <h4 className="text-sm font-bold text-ink">Average wait</h4>
-            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              {(Object.keys(STAGE_LABELS) as Stage[]).map((s) => (
-                <React.Fragment key={s}>
-                  <dt className="text-ink-muted">{STAGE_LABELS[s]}</dt>
-                  <dd className="text-ink">{formatDuration(r.average_wait_seconds[s])}</dd>
-                </React.Fragment>
-              ))}
-            </dl>
+          <div className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
+            <div>
+              <h3 className="text-[15px]">Average wait</h3>
+              <dl className="mt-1">
+                {(Object.keys(STAGE_LABELS) as Stage[]).map((s) => (
+                  <div key={s} className="flex justify-between gap-4 border-t border-line py-2">
+                    <dt>{STAGE_LABELS[s]}</dt>
+                    <dd className="narrow whitespace-nowrap">{formatDuration(r.average_wait_seconds[s])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div>
+              <h3 className="text-[15px]">Red alerts</h3>
+              <dl className="mt-1">
+                {(Object.keys(ALERT_LABELS) as (keyof ServiceReport["alerts"])[]).map((k) => (
+                  <div key={k} className="flex justify-between gap-4 border-t border-line py-2">
+                    <dt>{ALERT_LABELS[k]}</dt>
+                    <dd className="narrow">{r.alerts[k]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </div>
 
           {r.slowest_hour && (
-            <p className="text-sm text-ink">
+            <p>
               Slowest hour: {hourSpan(r.slowest_hour.hour)}, {formatDuration(r.slowest_hour.average_table_seconds)} per
               table
               {r.slowest_hour.slowest_stage && `; slowest step: ${STAGE_LABELS[r.slowest_hour.slowest_stage]}`}
             </p>
           )}
-
-          <div>
-            <h4 className="text-sm font-bold text-ink">Red alerts</h4>
-            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              {(Object.keys(ALERT_LABELS) as (keyof ServiceReport["alerts"])[]).map((k) => (
-                <React.Fragment key={k}>
-                  <dt className="text-ink-muted">{ALERT_LABELS[k]}</dt>
-                  <dd className="text-ink font-mono">{r.alerts[k]}</dd>
-                </React.Fragment>
-              ))}
-            </dl>
-          </div>
         </>
       )}
 
       {r && (r.simulated_sittings > 0 || r.closed_without_bill > 0) && (
-        <div className="text-xs text-ink-muted">
+        <div className="text-[13px] text-ink-muted">
           {r.simulated_sittings > 0 && <p>Simulated tables: {r.simulated_sittings}</p>}
           {r.closed_without_bill > 0 && <p>Closed without a bill: {r.closed_without_bill}</p>}
         </div>
       )}
-    </Card>
+    </section>
   );
 }

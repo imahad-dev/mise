@@ -613,7 +613,7 @@ async def test_uk_brief_excludes_vat_and_reports_service_apart(client, db_sessio
     # One VAT rate for every method: the payment mix says nothing worth narrating.
     assert "Digital payments" not in b["summary"]
     assert "revenue £17.50 (excl. VAT), average order £17.50 (excl. VAT)" in b["summary"]
-    assert "contribution margin £14.50 (excl. VAT;" in b["summary"]
+    assert "after ingredients you keep £14.50 (excl. VAT; 82.9% of revenue)" in b["summary"]
     assert "2.63" not in b["summary"]
 
 
@@ -779,16 +779,16 @@ async def _whatif(db, r):
 async def test_uk_what_if_says_figures_exclude_vat(db_session, uk):
     text, facts = await _whatif(db_session, uk[0])
     assert facts["figures_exclude_vat"] is True
-    assert "revenue GBP +0.00 (excl. VAT), contribution margin GBP +0.00 (excl. VAT)," in text
+    assert "revenue £0.00 (excl. VAT) and what you keep after ingredients £0.00 (excl. VAT)" in text
 
 
-async def test_pakistan_what_if_text_unchanged(db_session):
+async def test_pakistan_what_if_text_names_no_vat(db_session):
     pk, *_ = await _venue(db_session, "PB", "PKR", "Asia/Karachi")
     text, facts = await _whatif(db_session, pk)
     assert facts["figures_exclude_vat"] is False
     assert text == (
-        "Estimated weekly change: revenue PKR +0.00, contribution margin PKR +0.00, "
-        "under the assumptions listed."
+        "Estimated change in a week: revenue Rs 0 and what you keep after ingredients Rs 0, "
+        "if the assumptions listed hold."
     )
 
 

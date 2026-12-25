@@ -50,7 +50,7 @@ export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
       }}
     >
       <div className="flex max-h-[90vh] flex-col">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 id={titleId} className="text-xl text-ink">
             {title}
           </h2>
@@ -58,7 +58,7 @@ export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="Close"
-            className="btn-ghost btn-icon text-base"
+            className="btn-ghost btn-icon shrink-0 text-base"
           >
             ✕
           </button>

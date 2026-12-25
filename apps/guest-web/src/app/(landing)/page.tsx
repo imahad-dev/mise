@@ -105,15 +105,14 @@ export default function HomePage() {
     return (
       <main className="min-h-screen bg-paper text-ink flex flex-col items-center justify-center p-6 text-center">
         <div className="mise-card p-8 sm:p-12 max-w-md w-full space-y-6">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mise-card p-3 mx-auto">
-            <Image
-              src="/brand/logo-mark.svg"
-              alt="Mise Logo"
-              width={48}
-              height={48}
-              priority
-            />
-          </div>
+          <Image
+            src="/brand/logo-mark.svg"
+            alt="Mise Logo"
+            width={64}
+            height={64}
+            className="mx-auto"
+            priority
+          />
           <div className="space-y-2">
             <h1 className="text-2xl font-extrabold tracking-tight">
               Welcome to <span className="text-terracotta">Mise</span>
@@ -201,7 +200,6 @@ export default function HomePage() {
                   width={160}
                   height={160}
                   priority
-                  className="opacity-90"
                 />
               </div>
             </div>
@@ -315,21 +313,21 @@ export default function HomePage() {
                   Owner dashboard
                 </h3>
                 <p className="text-xs text-ink-muted leading-relaxed">
-                  Revenue brief with menu engineering and a backtested forecast, what-if calculator, and VLM menu ingest.
+                  Today&apos;s sales and tables, a 28-day report with a menu chart and a tested forecast, a what-if calculator, and dishes added from a photo.
                 </p>
 
                 <div className="space-y-2">
                   <a
-                    href={`${ownerUrl}/brief`}
+                    href={`${ownerUrl}/sales`}
                     className="block p-2.5 rounded-xl bg-paper border border-line hover:border-terracotta transition-colors text-xs text-ink font-semibold"
                   >
-                    📈 Revenue Brief & Forecast →
+                    📈 Sales & Forecast →
                   </a>
                   <a
                     href={`${ownerUrl}/menu/ingest`}
                     className="block p-2.5 rounded-xl bg-paper border border-line hover:border-terracotta transition-colors text-xs text-ink font-semibold"
                   >
-                    📸 VLM Menu Ingest & Verification →
+                    📸 Add from a Photo →
                   </a>
                   <a
                     href={`${ownerUrl}/ai`}
@@ -382,7 +380,7 @@ export default function HomePage() {
                 Minute 2: Kitchen Display (KDS)
               </h4>
               <p className="text-xs text-ink-muted leading-relaxed">
-                Switch to <span className="text-warn-fg">Kitchen Display</span>. The order arrives instantly via SSE with bold allergy banners and age-color borders. Bump to complete.
+                Switch to <span className="text-warn-fg">Kitchen Display</span>. The order arrives instantly via SSE with bold allergy banners and age colors. Press Ready to complete.
               </p>
             </div>
 
@@ -394,7 +392,7 @@ export default function HomePage() {
                 Minute 3: Owner Copilot
               </h4>
               <p className="text-xs text-ink-muted leading-relaxed">
-                Open the <span className="text-olive">Owner Dashboard</span>. Generate demo data on the Revenue Brief, try the menu image ingest with VLM, and run a what-if price change.
+                Open the <span className="text-olive">Owner Dashboard</span>. Generate demo data on Sales (Last 28 days), add a dish from a menu photo, and run a what-if price change.
               </p>
             </div>
           </div>

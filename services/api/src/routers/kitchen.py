@@ -144,7 +144,7 @@ async def get_kitchen_orders(
     combined_orders = placed_orders + recent_bumped
     pickups = await _pickup_labels(db, restaurant, combined_orders)
     result = [_build_kitchen_order_response(o, table_labels, pickups) for o in combined_orders]
-    return KitchenOrdersListResponse(orders=result)
+    return KitchenOrdersListResponse(orders=result, timezone=restaurant.timezone)
 
 
 @router.get(

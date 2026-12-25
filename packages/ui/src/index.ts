@@ -4,7 +4,7 @@ export type { ButtonProps, PageHeaderProps, StatTileProps, StatusChipProps } fro
 export { Sheet } from "./sheet";
 export type { SheetProps } from "./sheet";
 export { AppShell } from "./app-shell";
-export type { AppShellProps, NavGroup, NavItem } from "./app-shell";
+export type { AppShellProps, NavItem } from "./app-shell";
 export { choiceLine } from "./choices";
 export type { LineChoice } from "./choices";
 export { NEUTRAL_TOKENS, VENUE_BRANDS, contrast, venueBrand } from "./venue-brands";

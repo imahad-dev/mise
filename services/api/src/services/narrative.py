@@ -73,6 +73,7 @@ async def narrate(
             "role": "system",
             "content": (
                 f"You write the {task} for a restaurant owner in plain English, {length}. "
+                "Use everyday words, never finance or statistics terms. "
                 "Use only the facts in the user's JSON. Do not compute, estimate or invent "
                 "any number; only repeat numbers exactly as written in the facts. "
                 'Return JSON: {"summary": "<text>"}.'

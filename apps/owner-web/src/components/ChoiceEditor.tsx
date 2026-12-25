@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useRef, useState } from "react";
 import { Button } from "ui";
+import { allergenWords } from "../lib/kitchen";
 
 export const ALLERGENS = [
   "gluten", "milk", "eggs", "fish", "crustaceans", "molluscs", "tree_nuts", "peanuts", "soy",
@@ -68,7 +69,18 @@ function moveRequests(base: string, ids: string[], i: number, by: number): Req[]
   return order.map((id, n): Req => [`${base}/${id}`, "PATCH", { sort_order: n }]);
 }
 
-const input = "mt-1 block rounded-lg border border-line bg-card p-2 text-sm text-ink";
+const input = "field mt-1 block";
+const label13 = "block text-[13px] text-ink-muted";
+const nameLabel = `${label13} w-full sm:w-44`; // on a phone the name has its own line, the numbers share the next
+const check = "flex min-h-11 cursor-pointer items-center gap-1.5";
+const box = "size-5 shrink-0 accent-terracotta";
+const summary = "min-h-11 cursor-pointer py-3 text-ink-muted";
+
+const Arrow = ({ down = false }: { down?: boolean }) => (
+  <svg aria-hidden="true" viewBox="0 0 16 16" className={`size-4 ${down ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M8 14V3M3 8l5-5 5 5" />
+  </svg>
+);
 
 export function ChoiceEditor({ slug, itemId, groups, money, onChanged }: Props) {
   const [error, setError] = useState<string | null>(null);
@@ -113,34 +125,35 @@ export function ChoiceEditor({ slug, itemId, groups, money, onChanged }: Props) 
 
   return (
     <div className="space-y-3 border-t border-line pt-3" aria-busy={busy}>
-      <h4 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-ink">Choices</h4>
-      {error && <p role="alert" className="text-sm text-danger-fg">{error}</p>}
+      <h3 ref={headingRef} tabIndex={-1} className="text-[17px]">Choices</h3>
+      {error && <p role="alert" className="text-danger-fg">{error}</p>}
       <Busy.Provider value={busy}>
       <div className="space-y-3">
         {groups.map((g, i) => (
-          <div key={g.id} className="space-y-2 rounded-xl bg-paper-2 p-3">
-            <div className="flex items-center justify-between gap-2 text-sm font-semibold text-ink">
-              <span id={`choice-group-${g.id}`} tabIndex={-1}>
+          <div key={g.id} className="space-y-3 border-t border-line pt-3 first:border-t-0 first:pt-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+              <span className="min-w-0 wrap-anywhere" id={`choice-group-${g.id}`} tabIndex={-1}>
                 {g.label} · {KINDS[g.kind]} · {g.min_select > 0 ? "required" : "optional"}, up to {g.max_select}
               </span>
               <span className="flex gap-1">
-                <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${g.label} up`} disabled={i === 0} onClick={() => void send(moveRequests("/choice-groups", groupIds, i, -1))}>↑</Button>
-                <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${g.label} down`} disabled={i === groups.length - 1} onClick={() => void send(moveRequests("/choice-groups", groupIds, i, 1))}>↓</Button>
-                <Button
+                <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${g.label} up`} disabled={i === 0} onClick={() => void send(moveRequests("/choice-groups", groupIds, i, -1))}><Arrow /></Button>
+                <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${g.label} down`} disabled={i === groups.length - 1} onClick={() => void send(moveRequests("/choice-groups", groupIds, i, 1))}><Arrow down /></Button>
+                <button
                   aria-disabled={busy}
-                  variant="outline"
+                  type="button"
+                  className="btn-quiet ml-2"
                   aria-label={`Delete ${g.label}`}
                   onClick={() => void send([[`/choice-groups/${g.id}`, "DELETE"]]).then((ok) => ok && headingRef.current?.focus())}
                 >
                   Delete
-                </Button>
+                </button>
               </span>
             </div>
             {g.choices.filter((c) => c.available).length < g.min_select && (
-              <p className="text-xs text-danger-fg">Guests can&apos;t order this dish until this group has a choice.</p>
+              <p className="text-[13px] font-semibold text-danger-fg">Guests can&apos;t order this dish until this group has a choice.</p>
             )}
             <GroupEdit key={`${g.label}|${g.min_select}|${g.max_select}`} group={g} send={send} />
-            <ul className="space-y-2">
+            <ul>
               {g.choices.map((c, ci) => (
                 <ChoiceRow
                   key={c.id}
@@ -166,13 +179,13 @@ export function ChoiceEditor({ slug, itemId, groups, money, onChanged }: Props) 
             void send([[`/menu-items/${itemId}/choice-groups`, "POST", { label, kind, ...PRESET[kind] }]]).then((ok) => ok && setLabel(""));
           }}
         >
-          <label className="text-xs text-ink-muted">
+          <label className={nameLabel}>
             New group
             <input aria-disabled={busy} required value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
           </label>
-          <label className="text-xs text-ink-muted">
+          <label className={label13}>
             Type
-            <select aria-disabled={busy} value={kind} onChange={(e) => setKind(e.target.value as keyof typeof KINDS)} className={input}>
+            <select aria-disabled={busy} value={kind} onChange={(e) => setKind(e.target.value as keyof typeof KINDS)} className={`${input} w-36`}>
               {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
@@ -198,15 +211,15 @@ function GroupEdit({ group: g, send }: { group: OwnerChoiceGroup; send: Send }) 
         void send([[`/choice-groups/${g.id}`, "PATCH", { label, min_select: Number(min), max_select: Number(max) }]]);
       }}
     >
-      <label className="text-xs text-ink-muted">
+      <label className={nameLabel}>
         Group name
         <input aria-disabled={busy} required aria-label={`Name of ${g.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
       </label>
-      <label className="text-xs text-ink-muted">
+      <label className={label13}>
         At least
         <input aria-disabled={busy} type="number" min="0" max="20" aria-label={`At least, ${g.label}`} value={min} onChange={(e) => setMin(e.target.value)} className={num} />
       </label>
-      <label className="text-xs text-ink-muted">
+      <label className={label13}>
         At most
         <input aria-disabled={busy} type="number" min="1" max="20" aria-label={`At most, ${g.label}`} value={max} onChange={(e) => setMax(e.target.value)} className={num} />
       </label>
@@ -233,26 +246,28 @@ function ChoiceRow({
     patch({ allergens: c.allergens.includes(a) ? c.allergens.filter((x) => x !== a) : [...c.allergens, a] });
   const leaveOut = kind === "leave_out";
   return (
-    <li className="space-y-1 text-sm text-ink">
+    <li className="border-t border-line py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">
+        <span className="min-w-0 wrap-anywhere">
           {c.label}
-          {Number(c.price_delta) > 0 && <span className="tabular-nums"> +{money(Number(c.price_delta))}</span>}
-          {!leaveOut && <span className="tabular-nums text-xs font-normal text-ink-muted"> · cost {money(Number(c.cost_delta))}</span>}
+          {Number(c.price_delta) > 0 && <span className="narrow"> +{money(Number(c.price_delta))}</span>}
+          {!leaveOut && <span className="text-ink-muted"> · cost {money(Number(c.cost_delta))}</span>}
         </span>
-        <span className="flex flex-wrap items-center gap-3 text-xs">
-          <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} up`} disabled={first} onClick={() => void move(-1)}>↑</Button>
-          <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} down`} disabled={last} onClick={() => void move(1)}>↓</Button>
-          <label className="flex items-center gap-1">
-            <input aria-disabled={busy} type="checkbox" aria-label={`On sale: ${c.label}`} checked={c.available} onChange={(e) => patch({ available: e.target.checked })} /> On sale
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+          <span className="flex gap-1">
+            <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} up`} disabled={first} onClick={() => void move(-1)}><Arrow /></Button>
+            <Button aria-disabled={busy} variant="outline" size="icon" aria-label={`Move ${c.label} down`} disabled={last} onClick={() => void move(1)}><Arrow down /></Button>
+          </span>
+          <label className={check}>
+            <input aria-disabled={busy} type="checkbox" className={box} aria-label={`On sale: ${c.label}`} checked={c.available} onChange={(e) => patch({ available: e.target.checked })} /> On sale
           </label>
-          <label className="flex items-center gap-1">
-            <input aria-disabled={busy} type="checkbox" aria-label={`Starts selected: ${c.label}`} checked={c.is_default} onChange={(e) => patch({ is_default: e.target.checked })} /> Starts selected
+          <label className={check}>
+            <input aria-disabled={busy} type="checkbox" className={box} aria-label={`Starts selected: ${c.label}`} checked={c.is_default} onChange={(e) => patch({ is_default: e.target.checked })} /> Starts selected
           </label>
           <button
             aria-disabled={busy}
             type="button"
-            className="underline"
+            className="btn-quiet"
             aria-label={`Delete ${c.label}`}
             onClick={() => void send([[`/choices/${c.id}`, "DELETE"]]).then((ok) => ok && afterDelete())}
           >
@@ -262,28 +277,28 @@ function ChoiceRow({
       </div>
       <ChoiceEdit key={`${c.label}|${c.price_delta}|${c.cost_delta}`} choice={c} leaveOut={leaveOut} send={send} />
       {leaveOut ? (
-        <p className="text-xs text-ink-muted">Leave-outs need no allergen check</p>
+        <p className="text-[13px] text-ink-muted">Leave-outs need no allergen check</p>
       ) : (
-        <details className="text-xs">
-          <summary className="cursor-pointer">
-            Allergens: {c.allergens.join(", ") || "none"} · {c.allergen_verified ? "Confirmed" : "Unconfirmed"}
+        <details className="text-[13px]">
+          <summary className={summary}>
+            Allergens: {allergenWords(c.allergens) || "none"} · {c.allergen_verified ? "Confirmed" : "Unconfirmed"}
           </summary>
-          <div className="mt-1 flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-x-3 sm:grid-cols-3">
             {ALLERGENS.map((a) => (
-              <label key={a} className="flex items-center gap-1">
-                <input aria-disabled={busy} type="checkbox" aria-label={`${a} in ${c.label}`} checked={c.allergens.includes(a)} onChange={() => toggleAllergen(a)} /> {a}
+              <label key={a} className={check}>
+                <input aria-disabled={busy} type="checkbox" className={box} aria-label={`${allergenWords([a])} in ${c.label}`} checked={c.allergens.includes(a)} onChange={() => toggleAllergen(a)} /> {allergenWords([a])}
               </label>
             ))}
           </div>
-          <div className="mt-1 flex flex-wrap gap-3">
-            <label className="flex items-center gap-1">
-              <input aria-disabled={busy} type="checkbox" aria-label={`Allergens confirmed for ${c.label}`} checked={c.allergen_verified} onChange={(e) => patch({ allergen_verified: e.target.checked })} /> Allergens confirmed
+          <div className="mt-1 flex flex-wrap gap-x-4 border-t border-line pt-1">
+            <label className={check}>
+              <input aria-disabled={busy} type="checkbox" className={box} aria-label={`Allergens confirmed for ${c.label}`} checked={c.allergen_verified} onChange={(e) => patch({ allergen_verified: e.target.checked })} /> Allergens confirmed
             </label>
-            <label className="flex items-center gap-1">
-              <input aria-disabled={busy} type="checkbox" aria-label={`Vegetarian: ${c.label}`} checked={c.is_vegetarian} onChange={(e) => patch({ is_vegetarian: e.target.checked })} /> Vegetarian
+            <label className={check}>
+              <input aria-disabled={busy} type="checkbox" className={box} aria-label={`Vegetarian: ${c.label}`} checked={c.is_vegetarian} onChange={(e) => patch({ is_vegetarian: e.target.checked })} /> Vegetarian
             </label>
-            <label className="flex items-center gap-1">
-              <input aria-disabled={busy} type="checkbox" aria-label={`Vegan: ${c.label}`} checked={c.is_vegan} onChange={(e) => patch({ is_vegan: e.target.checked })} /> Vegan
+            <label className={check}>
+              <input aria-disabled={busy} type="checkbox" className={box} aria-label={`Vegan: ${c.label}`} checked={c.is_vegan} onChange={(e) => patch({ is_vegan: e.target.checked })} /> Vegan
             </label>
           </div>
         </details>
@@ -299,26 +314,26 @@ function ChoiceEdit({ choice: c, leaveOut, send }: { choice: OwnerChoice; leaveO
   const [cost, setCost] = useState(c.cost_delta);
   const num = `${input} w-24`;
   return (
-    <details className="text-xs">
-      <summary className="cursor-pointer">Edit {c.label}</summary>
+    <details className="text-[13px]">
+      <summary className={summary}>Edit {c.label}</summary>
       <form
-        className="mt-1 flex flex-wrap items-end gap-2"
+        className="flex flex-wrap items-end gap-2 pb-2"
         onSubmit={(e) => {
           e.preventDefault();
           void send([[`/choices/${c.id}`, "PATCH", leaveOut ? { label } : { label, price_delta: price, cost_delta: cost }]]);
         }}
       >
-        <label className="text-ink-muted">
+        <label className={nameLabel}>
           Name
           <input aria-disabled={busy} required aria-label={`Name of ${c.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
         </label>
         {!leaveOut && (
           <>
-            <label className="text-ink-muted">
+            <label className={label13}>
               Price
               <input aria-disabled={busy} type="number" min="0" step="0.01" aria-label={`Price of ${c.label}`} value={price} onChange={(e) => setPrice(e.target.value)} className={num} />
             </label>
-            <label className="text-ink-muted">
+            <label className={label13}>
               Cost
               <input aria-disabled={busy} type="number" min="0" step="0.01" aria-label={`Cost of ${c.label}`} value={cost} onChange={(e) => setCost(e.target.value)} className={num} />
             </label>
@@ -347,17 +362,17 @@ function NewChoice({ group: g, send }: { group: OwnerChoiceGroup; send: Send }) 
         void send([[`/choice-groups/${g.id}/choices`, "POST", { label, ...amounts }]]).then((ok) => ok && setLabel(""));
       }}
     >
-      <label className="text-xs text-ink-muted">
+      <label className={nameLabel}>
         New choice
-        <input aria-disabled={busy} required aria-label={`New choice name for ${g.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={`${input} w-40`} />
+        <input aria-disabled={busy} required aria-label={`New choice name for ${g.label}`} value={label} onChange={(e) => setLabel(e.target.value)} className={input} />
       </label>
       {!leaveOut && (
         <>
-          <label className="text-xs text-ink-muted">
+          <label className={label13}>
             Price
             <input aria-disabled={busy} type="number" min="0" step="0.01" aria-label={`New choice price for ${g.label}`} value={price} onChange={(e) => setPrice(e.target.value)} className={num} />
           </label>
-          <label className="text-xs text-ink-muted">
+          <label className={label13}>
             Cost
             <input aria-disabled={busy} type="number" min="0" step="0.01" aria-label={`New choice cost for ${g.label}`} value={cost} onChange={(e) => setCost(e.target.value)} className={num} />
           </label>

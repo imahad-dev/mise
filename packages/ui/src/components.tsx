@@ -43,11 +43,11 @@ export interface StatTileProps {
 export function StatTile({ label, value, sub }: StatTileProps) {
   return (
     <div className="stat-tile space-y-1">
-      <span className="block text-xs font-semibold uppercase tracking-wider text-ink-muted">
+      <span className="block text-sm font-medium text-ink-muted">
         {label}
       </span>
-      <div className="font-serif text-3xl font-bold text-ink">{value}</div>
-      {sub && <div className="text-xs text-ink-muted">{sub}</div>}
+      <div className="narrow text-3xl text-ink">{value}</div>
+      {sub && <div className="text-[13px] text-ink-muted">{sub}</div>}
     </div>
   );
 }
@@ -62,7 +62,7 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-3xl text-ink">{title}</h1>
+        <h1 className="text-[26px] leading-tight text-ink">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
       </div>
       {actions}

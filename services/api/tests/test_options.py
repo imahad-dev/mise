@@ -105,6 +105,17 @@ async def test_menu_lists_options(client, karahi_setup):
     assert naan["options"] == []
 
 
+async def test_owner_menu_has_each_sizes_cost(client, db_session, karahi_setup):
+    s = karahi_setup
+    await as_member(client, db_session, s.restaurant.id, "owner")
+    menu = (await client.get(f"/api/restaurants/{s.restaurant.slug}/menu-items")).json()
+    karahi = next(i for i in menu if i["id"] == str(s.karahi.id))
+    assert [(z["label"], z["price"], z["unit_cost"]) for z in karahi["sizes"]] == [
+        ("Half", "1100.00", "500.00"),
+        ("Full", "2100.00", "950.00"),
+    ]
+
+
 async def test_order_snapshots_option_price(client, karahi_setup):
     s = karahi_setup
     resp = await client.post(

@@ -1,6 +1,7 @@
 """Analytics, forecast, what-if and narration tests on a golden synthetic dataset (no database)."""
 
 import json
+import re
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
@@ -14,6 +15,8 @@ from src.services.brief import (
     build_actions,
     fmt_money,
     item_baselines,
+    model_facts,
+    plain_title,
     row_names,
     template_summary,
 )
@@ -223,7 +226,23 @@ def test_whatif_price_change():
     assert r["baseline"] == {"revenue": 1600.0, "margin": 960.0}
     assert r["result"] == {"revenue": 95 * 11 + 600, "margin": 95 * 7 + 360}
     assert r["delta"] == {"revenue": 45.0, "margin": 65.0}
-    assert any("elasticity -0.5" in s for s in r["assumptions"])
+    assert "For each 1% the price goes up, 0.5% fewer are sold." in r["assumptions"]
+
+
+def test_whatif_assumptions_are_plain_and_keep_their_numbers():
+    """The owner reads these, and the model repeats them."""
+    up = run_whatif("price_change", ITEMS, {"item_id": "a", "change_pct": 5}, "£{:.2f}".format)
+    down = run_whatif("promotion", ITEMS, {"item_id": "b", "discount_pct": 20}, "£{:.2f}".format)
+    flat = run_whatif("price_change", ITEMS, {"item_id": "a", "change_pct": -5, "elasticity": 0})
+    busy = run_whatif("demand_surge", ITEMS, {"multiplier": 1.25})
+    assert "The price of Pasta goes up by 5% to £10.50." in up["assumptions"]
+    assert "For each 1% the price goes up, 0.8% fewer are sold." in up["assumptions"]
+    assert "The price of Steak goes down by 20% to £24.00." in down["assumptions"]
+    assert "For each 1% the price goes down, 2% more are sold." in down["assumptions"]
+    assert "Guests buy as many as before at the new price." in flat["assumptions"]
+    assert any("1.25 times" in s for s in busy["assumptions"])
+    words = " ".join(s for r in (up, down, flat, busy) for s in r["assumptions"])
+    assert re.findall(r"baseline|elastic|margin|surge|model|\bunits\b|\bmix\b", words, re.I) == []
 
 
 def test_whatif_promotion():
@@ -240,6 +259,8 @@ def test_whatif_demand_surge():
 
 def test_whatif_rejects_bad_input():
     with pytest.raises(ValueError):
+        run_whatif("price_change", ITEMS, {"item_id": "missing"})
+    with pytest.raises(ValueError, match=r"^This dish has no recent sales"):  # the owner sees it
         run_whatif("price_change", ITEMS, {"item_id": "missing"})
     with pytest.raises(ValueError):
         run_whatif("weather", ITEMS, {})
@@ -633,6 +654,90 @@ def test_template_summary_no_top_action_without_impact():
             "margin_pct": 50.0,
         },
         "data_sources": {"live": 3, "simulated": 0},
-        "actions": [{"title": "Prep", "estimated_impact_per_week": None}],
+        "actions": [{"title": "Get ready for Friday", "estimated_impact_per_week": None}],
     }
-    assert "Top action" not in template_summary(facts)
+    text = template_summary(facts)
+    assert "Best way to earn more" not in text and "Friday" not in text
+
+
+def test_template_summary_reads_like_the_sales_page():
+    facts = {
+        **FACTS,
+        "currency": "PKR",
+        "kpis": {
+            "orders": 3,
+            "revenue": 100.0,
+            "aov": 33.0,
+            "contribution_margin": 50.0,
+            "margin_pct": 50.0,
+        },
+        "data_sources": {"live": 3, "simulated": 0},
+        "actions": [
+            {"title": "Put Naan where guests see it first", "estimated_impact_per_week": 6.0}
+        ],
+    }
+    text = template_summary(facts)
+    assert text.startswith("In the 28 days to 19 October: 3 orders")
+    assert text.endswith(
+        "Best way to earn more: Put Naan where guests see it first (estimated Rs 6 a week)."
+    )
+    empty = template_summary({**facts, "kpis": {"orders": 0}})
+    assert empty.startswith("No orders between 22 September and 19 October.")
+
+
+def _action(kind: str, item: str = "Naan", option_id: str | None = None) -> dict:
+    return {
+        "type": kind,
+        "item": item,
+        "option_id": option_id,
+        "title": "Prep targets for 2026-12-24",
+    }
+
+
+def test_plain_title_says_what_the_sales_page_says():
+    assert plain_title(_action("promote_puzzle", "Karahi — 1 kg", "o")) == (
+        "Put Karahi (1 kg) where guests see it first"
+    )
+    # Only a size row has an option: a dish's own dash stays.
+    assert plain_title(_action("review_dog", "Fish — of the day")) == (
+        "Rework, reprice or replace Fish — of the day"
+    )
+    assert plain_title(_action("reprice_plowhorse")) == "Raise the price of Naan by 5%"
+    assert plain_title(_action("prep_target")) == "Get ready for Thursday 24 December"
+
+
+def test_model_facts_rename_every_figure_and_change_none():
+    evidence = {
+        "weekly_units": 12.5,
+        "unit_margin": 51.0,
+        "median_units": 94,
+        "price": 60.0,
+        "unit_cost": 9.0,
+        "median_unit_margin": 370.0,
+        "Naan forecast / prep": "15.2 / 26",
+    }
+    facts = {
+        **FACTS,
+        "kpis": {
+            "orders": 3,
+            "revenue": 100.0,
+            "aov": 33.0,
+            "contribution_margin": 50.0,
+            "margin_pct": 50.0,
+        },
+        "actions": [
+            {"rank": 1, "title": "T", "evidence": evidence, "estimated_impact_per_week": 101.5}
+        ],
+    }
+    sent = model_facts(facts)
+    assert sent["period"] == {"start": "22 September", "end": "19 October", "days": 28}
+    assert sent["totals"] == {
+        "orders": 3,
+        "revenue": 100.0,
+        "average_order_value": 33.0,
+        "kept_after_ingredients": 50.0,
+        "kept_percent_of_revenue": 50.0,
+    }
+    [action] = sent["ways_to_earn_more"]
+    assert action["estimated_change_a_week"] == 101.5
+    assert list(action["figures"].values()) == list(evidence.values())

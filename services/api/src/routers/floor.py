@@ -222,6 +222,7 @@ async def get_floor(
             s: [int(a.total_seconds()), int(r.total_seconds())] for s, (a, r) in THRESHOLDS.items()
         },
         server_time=now,
+        timezone=access.restaurant.timezone,
         service_extra_label=extra,
         pay_forward_balance=await pay_forward.balance(db, rid),
     )

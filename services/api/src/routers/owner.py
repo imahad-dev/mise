@@ -829,7 +829,7 @@ async def _compute_service_report(
         inference,
         db,
         facts,
-        template_summary(facts, day.isoformat()),
+        template_summary(facts, f"{day.day} {day:%B}"),
         task="daily service report summary",
         length="one sentence",
     )
