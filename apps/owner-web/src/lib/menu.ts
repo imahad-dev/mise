@@ -23,6 +23,8 @@ export interface OwnerMenuItem {
   is_vegan: boolean;
   is_gluten_free: boolean;
   available: boolean;
+  /** Read from a photo: guests don't see it until the owner checks it. */
+  held: boolean;
   is_pay_forward: boolean;
   choice_groups: OwnerChoiceGroup[];
   serves_min: number | null;
@@ -55,7 +57,7 @@ export function missingCheck(i: OwnerMenuItem): string | null {
 export interface MenuFilter {
   text: string;
   section: string;
-  status: "" | "on_menu" | "sold_out" | "unchecked";
+  status: "" | "on_menu" | "sold_out" | "held" | "unchecked";
 }
 
 export const NO_FILTER: MenuFilter = { text: "", section: "", status: "" };
@@ -64,8 +66,9 @@ export function matches(i: OwnerMenuItem, f: MenuFilter): boolean {
   const text = f.text.trim().toLowerCase();
   if (text && !i.translations.some((t) => t.name.toLowerCase().includes(text))) return false;
   if (f.section && i.category !== f.section) return false;
-  if (f.status === "on_menu") return i.available;
+  if (f.status === "on_menu") return i.available && !i.held;
   if (f.status === "sold_out") return !i.available;
+  if (f.status === "held") return i.held;
   if (f.status === "unchecked") return missingCheck(i) !== null;
   return true;
 }

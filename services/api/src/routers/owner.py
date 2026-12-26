@@ -90,6 +90,7 @@ def _build_owner_item_response(item: MenuItem) -> OwnerMenuItemResponse:
         is_vegan=item.is_vegan,
         is_gluten_free=item.is_gluten_free,
         available=item.available,
+        held=item.held,
         featured=item.featured,
         is_pay_forward=item.is_pay_forward,
         sort_order=item.sort_order,
@@ -318,7 +319,10 @@ async def verify_menu_item(
     access: RestaurantAccess = Depends(owner_access),
     db: AsyncSession = Depends(get_db),
 ) -> OwnerMenuItemResponse:
-    """Mark menu item as verified for both allergens and dietary preferences with audit log."""
+    """Mark menu item as verified for both allergens and dietary preferences with audit log.
+
+    A dish read from a menu photo is shown to guests from now on.
+    """
     restaurant = access.restaurant
 
     stmt = (
@@ -342,6 +346,7 @@ async def verify_menu_item(
 
     item.allergen_verified = True
     item.dietary_verified = True
+    item.held = False
 
     audit = AuditLog(
         restaurant_id=restaurant.id,
@@ -604,7 +609,9 @@ async def patch_settings(
         401: {"description": "Unauthenticated"},
         403: {"description": "Unauthorized (Owner only)"},
         404: {"description": "Restaurant not found"},
+        422: {"description": "Not a web address, or a language this venue doesn't offer"},
         429: {"description": "Demo mode limit reached (max 3 per hour per IP)"},
+        503: {"description": "The model gave no usable menu; nothing was added"},
     },
 )
 async def ingest_menu(
@@ -614,8 +621,13 @@ async def ingest_menu(
     db: AsyncSession = Depends(get_db),
     inference: InferenceClient = Depends(get_inference_client),
 ) -> MenuIngestResponse:
-    """Analyze a menu photo via VLM and create menu items automatically."""
+    """Analyze a menu photo via VLM; its dishes wait for the owner's check (`held`)."""
     restaurant = access.restaurant
+    if payload.language not in restaurant.languages:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="This venue doesn't offer that language",
+        )
 
     if settings.demo_mode:
         await enforce_ip_limit(
@@ -632,6 +644,7 @@ async def ingest_menu(
         restaurant_id=restaurant.id,
         image_url=payload.image_url,
         language=payload.language,
+        user_id=access.user.id,
     )
 
     return MenuIngestResponse(
@@ -979,7 +992,7 @@ async def reset_demo_data(
         logger.error("Failed to reset demo data: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to reset demo data: {e}",
+            detail="Failed to reset demo data",
         ) from e
 
     await publish_declined(access.restaurant.id, cancelled)

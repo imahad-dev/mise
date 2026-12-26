@@ -144,6 +144,8 @@ class OwnerMenuItemResponse(BaseModel):
     is_vegan: bool
     is_gluten_free: bool
     available: bool
+    # Read from a menu photo; guests don't see it until the owner checks it (POST .../verify).
+    held: bool
     featured: bool
     is_pay_forward: bool = False
     sort_order: int
@@ -166,7 +168,7 @@ class PatchMenuItemRequest(BaseModel):
     featured: bool | None = None
     sort_order: int | None = None
     ingredients: list[str] | None = None
-    allergens: list[str] | None = None
+    allergens: list[EU14Allergen] | None = None
     is_vegetarian: bool | None = None
     is_vegan: bool | None = None
     is_gluten_free: bool | None = None
@@ -267,10 +269,14 @@ class StatusOkResponse(BaseModel):
 
 
 class MenuIngestRequest(BaseModel):
-    """Request to analyze a menu photo or text via AI."""
+    """Request to analyze a menu photo via AI."""
 
-    image_url: str
+    image_url: str = Field(..., pattern=r"^https?://", max_length=2000)
     language: Literal["en", "ur", "ar"] = "en"
+
+
+# What a numeric(10, 2) column holds.
+Price = Annotated[Decimal, Field(ge=0, lt=Decimal("1e8"), allow_inf_nan=False)]
 
 
 class AIMenuItemParsed(BaseModel):
@@ -279,13 +285,22 @@ class AIMenuItemParsed(BaseModel):
     name: str
     description: str | None = None
     category: str = "other"
-    price: float = 0.0
-    unit_cost: float = 0.0
+    price: Price = Decimal(0)
+    unit_cost: Price = Decimal(0)
     ingredients: list[str] = []
-    allergens: list[str] = []
+    # Only the EU 14: any other word would never match a guest's allergies.
+    allergens: list[EU14Allergen] = []
     is_vegetarian: bool = False
     is_vegan: bool = False
     is_gluten_free: bool = False
+
+    @field_validator("allergens", mode="before")
+    @classmethod
+    def _as_codes(cls, v: Any) -> Any:
+        """Accept the EU 14 written as words: "Tree nuts" is tree_nuts."""
+        if not isinstance(v, list):
+            return v
+        return [a.strip().lower().replace(" ", "_") if isinstance(a, str) else a for a in v]
 
 
 class AIMenuIngestResult(BaseModel):

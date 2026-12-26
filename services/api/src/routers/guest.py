@@ -341,6 +341,7 @@ async def get_guest_menu(
         .where(
             MenuItem.restaurant_id == session.restaurant_id,
             MenuItem.deleted_at.is_(None),
+            MenuItem.held.is_(False),
         )
         .order_by(MenuItem.sort_order, MenuItem.category)
     )

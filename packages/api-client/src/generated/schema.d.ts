@@ -918,6 +918,8 @@ export interface paths {
         /**
          * Verify Menu Item
          * @description Mark menu item as verified for both allergens and dietary preferences with audit log.
+         *
+         *     A dish read from a menu photo is shown to guests from now on.
          */
         post: operations["verify_menu_item_api_restaurants__slug__menu_items__id__verify_post"];
         delete?: never;
@@ -985,7 +987,7 @@ export interface paths {
         put?: never;
         /**
          * Ingest Menu
-         * @description Analyze a menu photo via VLM and create menu items automatically.
+         * @description Analyze a menu photo via VLM; its dishes wait for the owner's check (`held`).
          */
         post: operations["ingest_menu_api_restaurants__slug__menu_items_ingest_post"];
         delete?: never;
@@ -2396,7 +2398,7 @@ export interface components {
         };
         /**
          * MenuIngestRequest
-         * @description Request to analyze a menu photo or text via AI.
+         * @description Request to analyze a menu photo via AI.
          */
         MenuIngestRequest: {
             /** Image Url */
@@ -2676,6 +2678,8 @@ export interface components {
             is_gluten_free: boolean;
             /** Available */
             available: boolean;
+            /** Held */
+            held: boolean;
             /** Featured */
             featured: boolean;
             /**
@@ -2878,7 +2882,7 @@ export interface components {
             /** Ingredients */
             ingredients?: string[] | null;
             /** Allergens */
-            allergens?: string[] | null;
+            allergens?: ("gluten" | "milk" | "eggs" | "fish" | "crustaceans" | "molluscs" | "tree_nuts" | "peanuts" | "soy" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin")[] | null;
             /** Is Vegetarian */
             is_vegetarian?: boolean | null;
             /** Is Vegan */
@@ -5806,17 +5810,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Not a web address, or a language this venue doesn't offer */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
             /** @description Demo mode limit reached (max 3 per hour per IP) */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The model gave no usable menu; nothing was added */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

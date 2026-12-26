@@ -270,6 +270,7 @@ async def create_order(
             MenuItem.id.in_(item_ids),
             MenuItem.restaurant_id == session.restaurant_id,
             MenuItem.deleted_at.is_(None),
+            MenuItem.held.is_(False),
         )
     )
     res_items = await db.execute(stmt_items)
@@ -389,6 +390,7 @@ async def create_order(
             select(func.avg(MenuItem.price)).where(
                 MenuItem.restaurant_id == session.restaurant_id,
                 MenuItem.deleted_at.is_(None),
+                MenuItem.held.is_(False),
                 MenuItem.available.is_(True),
             )
         )

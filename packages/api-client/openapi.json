@@ -2334,7 +2334,7 @@
           "owner"
         ],
         "summary": "Verify Menu Item",
-        "description": "Mark menu item as verified for both allergens and dietary preferences with audit log.",
+        "description": "Mark menu item as verified for both allergens and dietary preferences with audit log.\n\nA dish read from a menu photo is shown to guests from now on.",
         "operationId": "verify_menu_item_api_restaurants__slug__menu_items__id__verify_post",
         "parameters": [
           {
@@ -2559,7 +2559,7 @@
           "owner"
         ],
         "summary": "Ingest Menu",
-        "description": "Analyze a menu photo via VLM and create menu items automatically.",
+        "description": "Analyze a menu photo via VLM; its dishes wait for the owner's check (`held`).",
         "operationId": "ingest_menu_api_restaurants__slug__menu_items_ingest_post",
         "parameters": [
           {
@@ -2602,18 +2602,14 @@
           "404": {
             "description": "Restaurant not found"
           },
+          "422": {
+            "description": "Not a web address, or a language this venue doesn't offer"
+          },
           "429": {
             "description": "Demo mode limit reached (max 3 per hour per IP)"
           },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+          "503": {
+            "description": "The model gave no usable menu; nothing was added"
           }
         }
       }
@@ -6806,6 +6802,8 @@
         "properties": {
           "image_url": {
             "type": "string",
+            "maxLength": 2000,
+            "pattern": "^https?://",
             "title": "Image Url"
           },
           "language": {
@@ -6824,7 +6822,7 @@
           "image_url"
         ],
         "title": "MenuIngestRequest",
-        "description": "Request to analyze a menu photo or text via AI."
+        "description": "Request to analyze a menu photo via AI."
       },
       "MenuIngestResponse": {
         "properties": {
@@ -7473,6 +7471,10 @@
             "type": "boolean",
             "title": "Available"
           },
+          "held": {
+            "type": "boolean",
+            "title": "Held"
+          },
           "featured": {
             "type": "boolean",
             "title": "Featured"
@@ -7581,6 +7583,7 @@
           "is_vegan",
           "is_gluten_free",
           "available",
+          "held",
           "featured",
           "sort_order",
           "translations"
@@ -8226,7 +8229,23 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "gluten",
+                    "milk",
+                    "eggs",
+                    "fish",
+                    "crustaceans",
+                    "molluscs",
+                    "tree_nuts",
+                    "peanuts",
+                    "soy",
+                    "celery",
+                    "mustard",
+                    "sesame",
+                    "sulphites",
+                    "lupin"
+                  ]
                 },
                 "type": "array"
               },
