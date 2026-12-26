@@ -74,6 +74,8 @@ afterEach(() => {
   venueValue.venue = { slug: "v", currency: "PKR", role: "owner" };
 });
 
+const dish = (over: object) => ({ id: "i1", quantity: 1, kitchen_name: "Naan", allergen_verified: true, matched_allergens: [], ...over });
+
 describe("Today", () => {
   it("leads with sales, the comparison and the room", async () => {
     serve();
@@ -144,7 +146,7 @@ describe("Today", () => {
   it("shows the five oldest orders and links to the rest", async () => {
     const orders = Array.from({ length: 7 }, (_, i) => ({
       id: `o${i}`, status: "placed", placed_at: "2026-12-24T16:00:00Z", table_label: `T${i}`,
-      items: [{ quantity: 2, kitchen_name: "Naan", option_label: null }],
+      allergens_to_avoid: [], items: [dish({ quantity: 2 })],
     }));
     serve({ "/kitchen/orders": { orders } });
     render(<TodayPage />);
@@ -198,7 +200,7 @@ describe("Today", () => {
     expect(await screen.findByText("Couldn't load the kitchen. Trying again.")).toBeTruthy();
   });
   it("lists only what is still cooking", async () => {
-    const order = (status: string, name: string) => ({ id: name, status, placed_at: "2026-12-24T16:11:00Z", table_label: "T2", items: [{ quantity: 1, kitchen_name: name }] });
+    const order = (status: string, name: string) => ({ id: name, status, placed_at: "2026-12-24T16:11:00Z", table_label: "T2", allergens_to_avoid: [], items: [dish({ kitchen_name: name })] });
     serve({ "/kitchen/orders": { orders: [order("bumped", "Raita"), order("placed", "Naan")] } });
     render(<TodayPage />);
     expect(await screen.findByText("1 Naan")).toBeTruthy();
@@ -207,13 +209,27 @@ describe("Today", () => {
   });
   it("names the guest's allergies on what is cooking, and only there", async () => {
     const order = (id: string, avoid: string[]) => ({
-      id, status: "placed", placed_at: "2026-12-24T16:11:00Z", table_label: id, allergens_to_avoid: avoid, items: [{ quantity: 1, kitchen_name: "Naan" }],
+      id, status: "placed", placed_at: "2026-12-24T16:11:00Z", table_label: id, allergens_to_avoid: avoid, items: [dish({})],
     });
     serve({ "/kitchen/orders": { orders: [order("T2", ["milk", "tree_nuts"]), order("T3", [])] } });
     render(<TodayPage />);
     const allergies = await screen.findAllByText(/^Guest allergies/);
     expect(allergies.map((el) => el.textContent)).toEqual(["Guest allergies: milk, tree nuts"]);
     expect(allergies[0].closest("li")!.textContent).toContain("T2");
+  });
+  it("warns about each cooking dish that contains a named allergen or was never checked for it", async () => {
+    const order = {
+      id: "o1", status: "placed", placed_at: "2026-12-24T16:11:00Z", table_label: "T2", allergens_to_avoid: ["milk", "tree_nuts"],
+      items: [
+        dish({ id: "a", kitchen_name: "Korma", allergen_verified: false, matched_allergens: ["milk"] }),
+        dish({ id: "b", kitchen_name: "Naan" }),
+      ],
+    };
+    serve({ "/kitchen/orders": { orders: [order] } });
+    render(<TodayPage />);
+    expect(await screen.findByText("Korma contains milk")).toBeTruthy();
+    expect(screen.getByText("Korma not checked: may contain tree nuts")).toBeTruthy();
+    expect(screen.queryByText(/^Naan (contains|not checked)/)).toBeNull();
   });
   it("on a phone, sends late food to the kitchen and lists no table twice", async () => {
     serve({ "/floor": { ...floor, tiles: [tile({ label: "T2", level: "red" }), tile({ label: "T3", state: "served" }), tile({ label: "T4", state: "needs_clearing" })] } });

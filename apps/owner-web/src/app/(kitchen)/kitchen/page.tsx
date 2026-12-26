@@ -8,7 +8,7 @@ import { KitchenChoices } from "../../../components/KitchenChoices";
 import { Logo } from "../../../components/Logo";
 import { useSse } from "../../../hooks/use-sse";
 import { useVenue } from "../../../lib/venue";
-import { activeLabel, allergenWords, keepUnits, ticketAge } from "../../../lib/kitchen";
+import { activeLabel, allergenWords, keepUnits, ticketAge, uncheckedAllergens } from "../../../lib/kitchen";
 import { isStale } from "../../../lib/floor";
 import { clock } from "../../../lib/today";
 
@@ -21,7 +21,7 @@ interface KitchenOrderItem {
   quantity: number;
   notes?: string | null;
   allergens: string[];
-  allergen_status: string;
+  allergen_verified: boolean;
   conflict_with_order_allergens: boolean;
   matched_allergens: string[];
 }
@@ -317,7 +317,9 @@ export default function KitchenDisplayPage() {
                   </p>
                 )}
                 <ul className="px-4 py-1">
-                  {order.items.map((item) => (
+                  {order.items.map((item) => {
+                    const unchecked = uncheckedAllergens(item, order.allergens_to_avoid);
+                    return (
                     <li key={item.id} className="border-t border-line py-3 text-[25px] font-semibold leading-tight first:border-t-0">
                       <div className="grid grid-cols-[44px_minmax(0,1fr)]">
                         <span className="narrow">{item.quantity}</span>
@@ -335,8 +337,14 @@ export default function KitchenDisplayPage() {
                           Allergy warning: contains {allergenWords(item.matched_allergens)}
                         </p>
                       )}
+                      {unchecked.length > 0 && (
+                        <p className="mt-2 rounded-[5px] bg-soon px-3 py-2 text-[19px] font-bold leading-snug text-soon-ink">
+                          Allergens not checked: may contain {allergenWords(unchecked)}
+                        </p>
+                      )}
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
                 <div className="p-3 pt-1">
                   <button

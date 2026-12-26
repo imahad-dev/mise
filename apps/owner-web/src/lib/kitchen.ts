@@ -8,6 +8,13 @@ export const ticketAge = (minutes: number) =>
 /** ["milk", "tree_nuts"] as "milk, tree nuts". */
 export const allergenWords = (allergens: string[]) => allergens.join(", ").replaceAll("_", " ");
 
+/**
+ * The guest's allergens nobody has checked this dish for. Not from allergen_status: its "contains"
+ * would hide that the guest's other allergies are unchecked.
+ */
+export const uncheckedAllergens = (item: { allergen_verified: boolean; matched_allergens: string[] }, avoid: string[]) =>
+  item.allergen_verified ? [] : avoid.filter((a) => !item.matched_allergens.includes(a));
+
 /** Keeps "1 kg" on one line: a non-breaking space (U+00A0) between a number and its unit. */
 export function keepUnits(text: string): string {
   return text.replace(/(\d) (kg|g|ml|l|pc|pcs)\b/gi, "$1\u00a0$2");

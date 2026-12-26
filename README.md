@@ -43,6 +43,7 @@ Mise is an ordering, kitchen and revenue analytics platform for independent rest
   - Each ticket line shows the chosen size ("Chicken Karahi — 1 kg").
   - The table name, or a counter order's pickup number (`K-001`), is the ticket's large title; a pay-it-forward handout reads "Shared chai". Unpaid counter orders and first orders waiting for staff approval never appear.
   - The ticket's head changes with its age: lavender under 10 minutes, amber from 10 minutes, red from 20 minutes. The minutes are always written on it.
+  - When the guest named an allergy, a dish known to contain it carries a red "Allergy warning", and a dish nobody has checked carries an amber "Allergens not checked: may contain ..." naming the allergies still in doubt.
   - **Ready** takes a ticket off the screen; **Bring back** returns the last one for 60 seconds.
 
 - **Accounts and venues**
