@@ -908,3 +908,25 @@ async def test_order_integrity_error_non_idempotency_reraised(
                 "acknowledge_allergen_risk": True,
             },
         )
+
+
+async def test_a_good_login_does_not_clear_earlier_failures(client: AsyncClient, db_session):
+    """Else an attacker with any account resets the count between guesses at another one."""
+    await make_user(db_session, [], email="own@example.com", password="pw-own")
+    rl_key = "rate_limit:login:127.0.0.1"
+    await redis_client.delete(rl_key)
+
+    async def login(email: str, password: str) -> int:
+        resp = await client.post("/api/auth/login", json={"email": email, "password": password})
+        return resp.status_code
+
+    try:
+        for _ in range(3):
+            assert await login("victim@example.com", "guess") == 401
+        assert await login("own@example.com", "pw-own") == 200
+        assert await redis_client.get(rl_key) == "3"
+        assert await login("victim@example.com", "guess") == 401
+        assert await login("victim@example.com", "guess") == 429
+        assert await login("own@example.com", "pw-own") == 429
+    finally:
+        await redis_client.delete(rl_key)
