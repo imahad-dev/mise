@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from src.inference.metrics import record_metrics
 from src.inference.validation import extract_content, parse_json_content
+from src.services.waiter_text import has_spelled_number
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,19 @@ logger = logging.getLogger(__name__)
 
 # "1,234.50", "12.5", "7" — thousands separators allowed, sign ignored.
 _NUMBER_RE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+
+
+_WORDS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen twenty"
+)
+_WORD_VALUES = {w: str(v) for v, w in enumerate(_WORDS.split())}
+_WORD_RE = re.compile(rf"\b({'|'.join(_WORD_VALUES)})\b", re.IGNORECASE)
+
+
+def _digits(text: str) -> str:
+    """English number words as digits, so "one table" is checked like "1 table"."""
+    return _WORD_RE.sub(lambda m: _WORD_VALUES[m[0].lower()], text)
 
 
 def numbers_in_text(text: str) -> list[tuple[float, int]]:
@@ -90,7 +104,9 @@ async def narrate(
         return template, "template"
     if not isinstance(text, str) or not text.strip():
         return template, "template"
-    if not numbers_grounded(text, facts):
+    checked = _digits(text)
+    # A number the check can't read ("doubled", "a hundred") is refused like an invented one.
+    if has_spelled_number(checked) or not numbers_grounded(checked, facts):
         logger.info("Narration rejected: contains numbers not present in the facts")
         return template, "template"
     return text.strip(), "llm"

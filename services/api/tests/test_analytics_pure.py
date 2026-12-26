@@ -467,6 +467,13 @@ async def test_narrate_rejects_invented_number_and_uses_template():
     assert (text, source) == ("TEMPLATE", "template")
 
 
+@pytest.mark.parametrize(
+    "text", ["Orders rose by twenty percent.", "Revenue doubled.", "\u0661\u0665 orders"]
+)
+async def test_narrate_rejects_a_number_the_check_cannot_read(text):
+    assert await narrate(_FakeInference(text), _FakeDb(), FACTS, "T", "t") == ("T", "template")
+
+
 @pytest.mark.asyncio
 async def test_narrate_accepts_grounded_text():
     text, source = await narrate(
