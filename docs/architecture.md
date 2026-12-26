@@ -72,7 +72,8 @@ A guest only ever sees the venue whose QR code they scanned. `[lang]/layout.tsx`
 set the page title, theme colour, icon and per-venue manifest (`/venues/<slug>/manifest.webmanifest`)
 and wrap the page in `BrandShell`. Colours, names and font stacks live in
 `packages/ui/src/venue-brands.ts` (contrast-tested); each venue's fonts, motif, welcome animation and
-loader live in `apps/guest-web/src/brands/<slug>/` and load lazily. `BrandShell` sets `--brand-*`
+loader live in `apps/guest-web/src/brands/<slug>/` and load lazily. Font files come from npm packages and
+are served by the app itself; neither the build nor a guest's phone contacts a font service. `BrandShell` sets `--brand-*`
 CSS variables that `globals.css` maps onto the theme, so the shared screens carry no venue
 conditions; ink, allergen colours and money (`.figure`) keep fixed styles. The welcome plays once
 per visit, can be tapped away and closes within 3 s. A bad QR code, an expired visit or a missing

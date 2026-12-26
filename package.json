@@ -11,6 +11,13 @@
     "build": "pnpm -r build"
   },
   "devDependencies": {
-    "@playwright/test": "1.49.1"
+    "@playwright/test": "1.58.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "next>postcss": "^8.5.23",
+      "next>sharp": "^0.35.5",
+      "sharp>semver": "^7.8.6"
+    }
   }
 }
