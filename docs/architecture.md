@@ -419,7 +419,7 @@ Per-IP limits (Redis fixed windows, `services/api/src/request_limits.py`):
 
 | Endpoint | Limit |
 |---|---|
-| `POST /api/auth/login` | 5 failed attempts per 5 minutes |
+| `POST /api/auth/login` | 5 failed attempts per 5 minutes; a successful login does not clear them |
 | `POST /api/auth/demo-login` | 20 per minute |
 | `POST /api/restaurants/{slug}/menu-items/ingest` (DEMO_MODE) | 3 per hour |
 | `POST /api/restaurants/{slug}/demo/simulate-orders` | 3 per hour |

@@ -116,10 +116,13 @@ async def login(
     """
     rl_key = f"rate_limit:login:{client_ip(request)}"
 
-    # 1. Check rate limit in Redis
+    # 1. Count this try before checking the password: parallel tries can't all slip under the limit
+    count = 0
     try:
-        failures = await redis_client.get(rl_key)
-        if failures and int(failures) >= 5:
+        count = await redis_client.incr(rl_key)
+        if count == 1:
+            await redis_client.expire(rl_key, 300)
+        if count > 5:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Too many failed login attempts",
@@ -127,7 +130,7 @@ async def login(
     except HTTPException:
         raise
     except Exception as e:
-        logger.warning("Redis error reading rate limit: %s", e)
+        logger.warning("Redis error checking rate limit: %s", e)
 
     # 2. Verify password; an unknown email still costs one hash verification
     user = await _user_by_email(db, payload.email)
@@ -138,31 +141,22 @@ async def login(
         is_valid = await run_in_threadpool(verify_password, payload.password, user.password_hash)
 
     if not is_valid or user is None:
-        # Increment failure count
-        try:
-            count = await redis_client.incr(rl_key)
-            if count == 1:
-                await redis_client.expire(rl_key, 300)
-            if count >= 5:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail="Too many failed login attempts",
-                )
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.warning("Redis error setting rate limit: %s", e)
-
+        if count >= 5:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts",
+            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
         )
 
-    # 3. Successful authentication: clear failure count and set cookie
+    # 3. Take back only this try: clearing the count would let anyone with an account of their own
+    # reset it between guesses at someone else's password
     try:
-        await redis_client.delete(rl_key)
+        await redis_client.decr(rl_key)
     except Exception as e:
-        logger.warning("Redis error clearing rate limit: %s", e)
+        logger.warning("Redis error updating rate limit: %s", e)
 
     set_auth_cookie(response, user.id)
     return LoginResponse(status="ok", name=user.name, email=user.email)
