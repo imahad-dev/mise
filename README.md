@@ -386,7 +386,6 @@ LLM_PROVIDER=mock DEMO_MODE=true make verify-f
 ## Roadmap
 
 - [ ] **Table-Side Payment Integrations**: Stripe Terminal and Apple Pay web-checkout hooks.
-- [ ] **Inventory Depletion Engine**: Real-time 86'ing of menu items when kitchen stock runs low.
 - [ ] **Audio KDS Annunciations**: Web Audio synthesized spoken ticket callouts for kitchen expediters.
 - [ ] **Multi-Location Hierarchy**: Master tenant dashboard for multi-unit restaurant groups.
 
