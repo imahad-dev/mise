@@ -425,9 +425,9 @@ Per-IP limits (Redis fixed windows, `services/api/src/request_limits.py`):
 | `POST /api/restaurants/{slug}/menu-items/ingest` (DEMO_MODE) | 3 per hour |
 | `POST /api/restaurants/{slug}/demo/simulate-orders` | 3 per hour |
 
-The client address comes from the TCP peer. Only when the peer is inside `TRUSTED_PROXY_CIDRS`
 Per guest session, at tables and counters alike: 3 orders per 5 minutes.
 
+The client address comes from the TCP peer. Only when the peer is inside `TRUSTED_PROXY_CIDRS`
 (JSON list, default `["172.16.0.0/12"]`, the Docker bridge networks the Next.js apps run on) is
 `X-Forwarded-For` used: the API walks it from the right and takes the first hop that is not a
 trusted proxy, because hops further left were written by the client. Next.js rewrites only set
