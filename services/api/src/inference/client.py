@@ -181,7 +181,6 @@ class InferenceClient:
         Retries once on validation failure.
         """
         await check_global_rate_limit()
-        await check_daily_request_cap()
 
         resolved_model = self._resolve_model(
             model or settings.llm_model,
@@ -238,7 +237,6 @@ class InferenceClient:
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Send a vision request with image parts. Returns (parsed_or_body, metrics)."""
         await check_global_rate_limit()
-        await check_daily_request_cap()
 
         resolved_model = self._resolve_model(
             model or settings.vlm_model,
@@ -289,18 +287,22 @@ class InferenceClient:
         """Low-level POST to /chat/completions with semaphore, 429 retry, and timing."""
         async with self._semaphore:
             start = time.monotonic()
+            # Counted here, once per request sent: a retry spends the provider's quota too.
+            await check_daily_request_cap(str(client.base_url))
             try:
                 resp = await client.post("/chat/completions", json=payload)
                 latency_ms = int((time.monotonic() - start) * 1000)
                 resp.raise_for_status()
             except httpx.HTTPStatusError as exc:
                 if exc.response.status_code == 429:
-                    retry_after = min(
-                        float(exc.response.headers.get("Retry-After", "1")),
-                        _MAX_RETRY_AFTER_S,
-                    )
+                    try:
+                        asked = float(exc.response.headers.get("Retry-After", "1"))
+                    except ValueError:  # an HTTP date is allowed too
+                        asked = _MAX_RETRY_AFTER_S
+                    retry_after = min(max(asked, 0.0), _MAX_RETRY_AFTER_S)
                     logger.warning("Provider 429; retrying after %.1fs", retry_after)
                     await asyncio.sleep(retry_after)
+                    await check_daily_request_cap(str(client.base_url))
                     try:
                         resp = await client.post("/chat/completions", json=payload)
                         latency_ms = int((time.monotonic() - start) * 1000)

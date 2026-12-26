@@ -439,7 +439,7 @@ gateway (e.g. `172.18.0.1`), so all local visitors share one bucket. If Redis is
 unreachable the limits fail open and log a warning.
 
 ### Free-Only Policy & Rate Limits
-- Non-local inference calls enforce a Redis-backed daily ceiling (`LLM_DAILY_REQUEST_CAP`, default 200) keyed by UTC day (`mise:llm:daily_cap:YYYY-MM-DD`).
+- Non-local inference calls enforce a Redis-backed daily ceiling (`LLM_DAILY_REQUEST_CAP`, default 200) keyed by UTC day (`mise:llm:daily_cap:YYYY-MM-DD`). Every request sent counts, retries included; whether a server is local is decided by its own address (text or vision).
 - When the daily cap or a provider 429 rate limit is reached, the backend cleanly returns HTTP `503` with `detail: "ai_unavailable"`. The revenue brief and what-if never fail on this: they fall back to a template summary.
 - The frontend gracefully hides real-time chat widgets and displays fallback status badges without disrupting core ordering and kitchen operations.
 

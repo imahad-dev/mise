@@ -291,7 +291,7 @@ Mise follows a strict **Free-Only Policy** (`LLM_FREE_ONLY=true`). The project n
 
 #### 3. OpenRouter Free Tier (`LLM_PRESET=openrouter`)
 - **Setup**: Sign up at [OpenRouter](https://openrouter.ai).
-- **Policy Enforcement**: Under `LLM_FREE_ONLY=true`, the model name **must end with `:free`** (e.g. `meta-llama/llama-3.3-70b-instruct:free`). The API refuses to boot if a non-free model is configured.
+- **Policy Enforcement**: Under `LLM_FREE_ONLY=true`, every model name, for text, vision and their fallbacks, **must end with `:free`** (e.g. `meta-llama/llama-3.3-70b-instruct:free`). The API refuses to boot if a non-free model is configured.
 - **Environment**:
   ```bash
   LLM_PROVIDER=openai_compatible
@@ -378,7 +378,8 @@ LLM_PROVIDER=mock DEMO_MODE=true make verify-f
 2. **Server-Side Idempotency**: Flaky mobile restaurant Wi-Fi can trigger duplicate network requests. Mise computes a deterministic SHA-256 payload hash on the server. If an identical `idempotency_key` is re-sent, the existing order is returned without duplicating tickets.
 3. **Signed Cookies**: Two HMAC-signed, httpOnly, `SameSite=Lax` cookies: `mise_auth` (user id, 8 hours; the role comes from the user's membership in each restaurant) and `mise_guest` (guest session, 4 hours), keeping guest sessions separate from restaurant management.
 4. **Per-IP Limits Behind a Proxy**: Login, demo login, demo ingest and demo data generation are limited per client IP. For public deployments run `docker compose --profile edge up -d` and expose only Caddy's ports (8080 guest, 8081 owner); Caddy replaces client-sent `X-Forwarded-For`, so the limits cannot be bypassed. Details in [docs/architecture.md](docs/architecture.md).
-5. **Daily Request Safeguards**: Non-local AI provider usage is capped via Redis UTC day keys (`LLM_DAILY_REQUEST_CAP`). When the cap or provider 429 limits are reached, AI endpoints return HTTP 503 `ai_unavailable`; the revenue brief and what-if fall back to template text, and dining and kitchen operations are unaffected.
+5. **Daily Request Safeguards**: Non-local AI provider usage is capped via Redis UTC day keys (`LLM_DAILY_REQUEST_CAP`), and retries count. When the cap or provider 429 limits are reached, AI endpoints return HTTP 503 `ai_unavailable`; the revenue brief and what-if fall back to template text, and dining and kitchen operations are unaffected.
+6. **No Framing**: Every page of both apps is sent with `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`, so another site cannot show it in a frame and trick someone into tapping a button.
 
 ---
 

@@ -43,6 +43,10 @@ services:
       PUBLIC_GUEST_URL: ${PUBLIC_GUEST_URL:-http://localhost:3000}
       PUBLIC_OWNER_URL: ${PUBLIC_OWNER_URL:-http://localhost:3001}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_PRESET: ${LLM_PRESET:-custom}
+      LLM_PROVIDER_LABEL: ${LLM_PROVIDER_LABEL:-OpenAI-compatible endpoint}
+      LLM_FREE_ONLY: ${LLM_FREE_ONLY:-true}
+      LLM_DAILY_REQUEST_CAP: ${LLM_DAILY_REQUEST_CAP:-200}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-http://inference:8080/v1}
       LLM_MODEL: ${LLM_MODEL:-mock-llm}
