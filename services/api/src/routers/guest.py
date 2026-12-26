@@ -917,13 +917,15 @@ async def current_service_call(
     kind = call = None
     if session.table_id is not None:
         kind = await db.scalar(select(DiningTable.kind).where(DiningTable.id == session.table_id))
-        call = (
-            await db.execute(
-                select(ServiceCall).where(
-                    ServiceCall.table_id == session.table_id, ServiceCall.resolved_at.is_(None)
+        # A phone from an ended visit must not see the next party's call.
+        if await session_is_current(db, session):
+            call = (
+                await db.execute(
+                    select(ServiceCall).where(
+                        ServiceCall.table_id == session.table_id, ServiceCall.resolved_at.is_(None)
+                    )
                 )
-            )
-        ).scalar_one_or_none()
+            ).scalar_one_or_none()
     return CurrentCallResponse(
         call=call_response(call, extra) if call else None,
         available=kind == "table",

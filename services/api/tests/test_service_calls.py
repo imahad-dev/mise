@@ -27,6 +27,7 @@ from src.models.dining_table import DiningTable
 from src.models.restaurant import Restaurant
 from src.models.service_call import ServiceCall
 from src.models.session import GuestSession
+from src.services.bills import mark_table_reset, session_started_at
 
 fv = test_floor_api.fv  # shared fixture
 
@@ -268,3 +269,19 @@ async def test_parallel_calls_on_one_table(committed_tables):
     finally:
         if saved_override is not None:
             app.dependency_overrides[get_db] = saved_override
+
+
+async def test_a_phone_from_an_ended_visit_does_not_see_the_next_partys_call(
+    client, db_session, fv
+):
+    old = await seat(db_session, fv, fv.t1)
+    await mark_table_reset(db_session, fv.t1.id)
+    await db_session.flush()
+    new = await seat(db_session, fv, fv.t1)
+    new.created_at = await session_started_at(db_session, fv.t1.id)
+    await db_session.flush()
+    guest(client, new)
+    assert (await client.post(CALLS, json={"reason": "water"})).status_code == 201
+    assert (await current(client))["call"]["reason"] == "water"
+    guest(client, old)
+    assert (await current(client))["call"] is None
