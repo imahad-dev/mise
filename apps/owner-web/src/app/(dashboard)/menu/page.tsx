@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Button, PageHeader, Sheet, formatPrice } from "ui";
 import { ChoiceEditor } from "../../../components/ChoiceEditor";
+import { DishEditor } from "../../../components/DishEditor";
 import { ServesEditor } from "../../../components/ServesEditor";
 import { SpiceEditor } from "../../../components/SpiceEditor";
 import { allergenWords } from "../../../lib/kitchen";
@@ -20,6 +21,7 @@ export default function MenuManagementPage() {
   const [busy, setBusy] = useState<string[]>([]);
   const [filter, setFilter] = useState(NO_FILTER);
   const [editing, setEditing] = useState<string | null>(null);
+  const [unsaved, setUnsaved] = useState(false);
   const writes = useRef(0);
 
   const loadMenuItems = useCallback(async () => {
@@ -84,7 +86,14 @@ export default function MenuManagementPage() {
     });
 
   // One request confirms allergens and diet together, so one button says both.
-  const handleVerify = (item: OwnerMenuItem) => change(item, "/verify", { method: "POST" });
+  // It confirms what is saved, so never while the form shows something else.
+  const handleVerify = (item: OwnerMenuItem) => {
+    if (unsaved) {
+      setError("Save the dish first, then mark it checked.");
+      return;
+    }
+    return change(item, "/verify", { method: "POST" });
+  };
 
   if (loading || !venue) return <p className="text-ink-muted">Loading the menu…</p>;
 
@@ -280,6 +289,16 @@ export default function MenuManagementPage() {
               Price <span className="narrow">{open.price}</span>, cost <span className="narrow">{open.cost}</span>, price less cost{" "}
               <span className="narrow">{open.less}</span>
             </p>
+            <DishEditor
+              slug={slug}
+              dish={dish}
+              sections={sections}
+              onSaved={(updated) => {
+                setError(null);
+                showSaved(updated);
+              }}
+              onUnsaved={setUnsaved}
+            />
             <section>
               <h3 className="text-[17px]">Serves</h3>
               <ServesEditor
@@ -306,7 +325,7 @@ export default function MenuManagementPage() {
                   {dish.dietary_verified ? "Diet checked" : "Diet not checked"}
                 </span>
               </p>
-              {dish.held && <p>Guests see this dish once you mark it checked. Check its name and price too.</p>}
+              {dish.held && <p>Guests see this dish once you mark it checked. Correct its name, price and allergens first.</p>}
               <Button
                 variant={missingCheck(dish) ? "primary" : "outline"}
                 aria-disabled={busy.includes(dish.id)}

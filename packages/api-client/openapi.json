@@ -807,7 +807,7 @@
             "description": "The table code is required or wrong"
           },
           "409": {
-            "description": "Table not open, already sent under this key (with its order_id), unavailable items or choices, or allergen ack required"
+            "description": "Table not open, already sent under this key (with its order_id), unavailable items or choices, allergen ack required, or prices changed"
           },
           "429": {
             "description": "Too many orders or wrong table codes from this phone"
@@ -2196,7 +2196,7 @@
           "owner"
         ],
         "summary": "Patch Menu Item",
-        "description": "Update menu item fields.\n\nChanging allergens or ingredients sets allergen_verified=False with audit log.\nChanging dietary flags sets dietary_verified=False with audit log.",
+        "description": "Update menu item fields.\n\nChanging allergens or ingredients sets allergen_verified=False with audit log.\nChanging dietary flags sets dietary_verified=False with audit log.\nPast orders keep the name and price they were placed with.",
         "operationId": "patch_menu_item_api_restaurants__slug__menu_items__id__patch",
         "parameters": [
           {
@@ -4627,6 +4627,21 @@
             "type": "boolean",
             "title": "Acknowledge Allergen Risk",
             "default": false
+          },
+          "expected_total": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Total"
           },
           "code": {
             "anyOf": [
@@ -8148,6 +8163,33 @@
       },
       "PatchMenuItemRequest": {
         "properties": {
+          "translations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PatchMenuText"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translations"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
           "price": {
             "anyOf": [
               {
@@ -8342,7 +8384,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/SizeServes"
+                  "$ref": "#/components/schemas/PatchSize"
                 },
                 "type": "array"
               },
@@ -8355,6 +8397,44 @@
         },
         "type": "object",
         "title": "PatchMenuItemRequest"
+      },
+      "PatchMenuText": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur",
+              "ar"
+            ],
+            "title": "Language"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "language",
+          "name"
+        ],
+        "title": "PatchMenuText",
+        "description": "A dish's name and description in one language, saved together."
       },
       "PatchSettingsRequest": {
         "properties": {
@@ -8463,6 +8543,77 @@
         },
         "type": "object",
         "title": "PatchSettingsRequest"
+      },
+      "PatchSize": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          },
+          "serves_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Min"
+          },
+          "serves_max": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "PatchSize",
+        "description": "A size's amounts; its serves are a pair, kept when neither is sent."
       },
       "PayForwardTotals": {
         "properties": {
@@ -9184,46 +9335,6 @@
           "assumptions"
         ],
         "title": "SimulateOrdersResponse"
-      },
-      "SizeServes": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "serves_min": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 50.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Serves Min"
-          },
-          "serves_max": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 50.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Serves Max"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "title": "SizeServes"
       },
       "SlowestHour": {
         "properties": {

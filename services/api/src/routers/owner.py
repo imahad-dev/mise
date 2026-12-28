@@ -27,6 +27,8 @@ from src.models.sitting import TableSitting
 from src.redis_client import publish_declined, redis_client
 from src.request_limits import enforce_ip_limit
 from src.schemas.owner import (
+    ANIMAL,
+    SEAFOOD,
     DailyBriefResponse,
     MenuIngestRequest,
     MenuIngestResponse,
@@ -65,6 +67,31 @@ from src.services.tax import TaxRateError, charge_for, jurisdiction_of
 
 router = APIRouter(prefix="/api/restaurants/{slug}", tags=["owner"])
 logger = logging.getLogger(__name__)
+
+
+def _check_diet(item: MenuItem) -> None:
+    """Refuse a diet claim the dish's own allergens contradict, before the database does."""
+    found = set(item.allergens)
+    if item.is_vegan and (not item.is_vegetarian or ANIMAL & found):
+        detail = "A vegan dish must be vegetarian and can't contain milk, eggs, fish or shellfish"
+    elif item.is_vegetarian and SEAFOOD & found:
+        detail = "A vegetarian dish can't contain fish or shellfish"
+    elif item.is_gluten_free and "gluten" in found:
+        detail = "A gluten-free dish can't contain gluten"
+    else:
+        return
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+def _dish_details(item: MenuItem) -> dict[str, object]:
+    """What a guest reads and pays, for the audit log."""
+    return {
+        "category": item.category,
+        "price": str(item.price),
+        "unit_cost": str(item.unit_cost),
+        "translations": {t.language: [t.name, t.description] for t in item.translations},
+        "sizes": {str(o.id): [str(o.price), str(o.unit_cost)] for o in item.options},
+    }
 
 
 def _build_owner_item_response(item: MenuItem) -> OwnerMenuItemResponse:
@@ -162,6 +189,7 @@ async def patch_menu_item(
 
     Changing allergens or ingredients sets allergen_verified=False with audit log.
     Changing dietary flags sets dietary_verified=False with audit log.
+    Past orders keep the name and price they were placed with.
     """
     restaurant = access.restaurant
 
@@ -206,6 +234,17 @@ async def patch_menu_item(
             await pay_forward.ensure_can_remove(db, restaurant.id)
         item.is_pay_forward = payload.is_pay_forward
 
+    details_before = _dish_details(item)
+    for text in payload.translations or []:
+        row = next((t for t in item.translations if t.language == text.language), None)
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="This dish has no name in that language",
+            )
+        row.name, row.description = text.name, text.description or None
+    if payload.category is not None:
+        item.category = payload.category
     if payload.price is not None:
         item.price = payload.price
     if payload.unit_cost is not None:
@@ -276,6 +315,9 @@ async def patch_menu_item(
         )
         db.add(audit_diet)
 
+    if allergen_changed or veg_changed or vegan_changed or gf_changed:
+        _check_diet(item)
+
     if {"serves_min", "serves_max"} & payload.model_fields_set:
         item.serves_min = payload.serves_min
         item.serves_max = payload.serves_max
@@ -287,7 +329,29 @@ async def patch_menu_item(
             size = by_id.get(s.id)
             if size is None:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Size not found")
-            size.serves_min, size.serves_max = s.serves_min, s.serves_max
+            if {"serves_min", "serves_max"} & s.model_fields_set:
+                size.serves_min, size.serves_max = s.serves_min, s.serves_max
+            if s.price is not None:
+                size.price = s.price
+            if s.unit_cost is not None:
+                size.unit_cost = s.unit_cost
+        cheapest = min(item.options, key=lambda o: o.price)
+        item.price, item.unit_cost = cheapest.price, cheapest.unit_cost
+
+    details_after = _dish_details(item)
+    if details_after != details_before:
+        db.add(
+            AuditLog(
+                restaurant_id=restaurant.id,
+                event_type="owner_dish_edit",
+                actor=f"user:{access.user.id}",
+                payload={
+                    "menu_item_id": str(item.id),
+                    "before": details_before,
+                    "after": details_after,
+                },
+            )
+        )
 
     await db.commit()
     res_item = await db.execute(

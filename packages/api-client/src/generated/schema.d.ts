@@ -902,6 +902,7 @@ export interface paths {
          *
          *     Changing allergens or ingredients sets allergen_verified=False with audit log.
          *     Changing dietary flags sets dietary_verified=False with audit log.
+         *     Past orders keep the name and price they were placed with.
          */
         patch: operations["patch_menu_item_api_restaurants__slug__menu_items__id__patch"];
         trace?: never;
@@ -1632,6 +1633,8 @@ export interface components {
              * @default false
              */
             acknowledge_allergen_risk: boolean;
+            /** Expected Total */
+            expected_total?: number | string | null;
             /** Code */
             code?: string | null;
         };
@@ -2869,6 +2872,10 @@ export interface components {
         };
         /** PatchMenuItemRequest */
         PatchMenuItemRequest: {
+            /** Translations */
+            translations?: components["schemas"]["PatchMenuText"][] | null;
+            /** Category */
+            category?: string | null;
             /** Price */
             price?: number | string | null;
             /** Unit Cost */
@@ -2898,7 +2905,22 @@ export interface components {
             /** Spice Level */
             spice_level?: number | null;
             /** Sizes */
-            sizes?: components["schemas"]["SizeServes"][] | null;
+            sizes?: components["schemas"]["PatchSize"][] | null;
+        };
+        /**
+         * PatchMenuText
+         * @description A dish's name and description in one language, saved together.
+         */
+        PatchMenuText: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "ur" | "ar";
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
         };
         /** PatchSettingsRequest */
         PatchSettingsRequest: {
@@ -2920,6 +2942,25 @@ export interface components {
             wifi_password?: string | null;
             /** Google Review Url */
             google_review_url?: string | null;
+        };
+        /**
+         * PatchSize
+         * @description A size's amounts; its serves are a pair, kept when neither is sent.
+         */
+        PatchSize: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Price */
+            price?: number | string | null;
+            /** Unit Cost */
+            unit_cost?: number | string | null;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
         };
         /** PayForwardTotals */
         PayForwardTotals: {
@@ -3195,18 +3236,6 @@ export interface components {
             assumptions: {
                 [key: string]: unknown;
             };
-        };
-        /** SizeServes */
-        SizeServes: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Serves Min */
-            serves_min?: number | null;
-            /** Serves Max */
-            serves_max?: number | null;
         };
         /** SlowestHour */
         SlowestHour: {
@@ -4249,7 +4278,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Table not open, already sent under this key (with its order_id), unavailable items or choices, or allergen ack required */
+            /** @description Table not open, already sent under this key (with its order_id), unavailable items or choices, allergen ack required, or prices changed */
             409: {
                 headers: {
                     [name: string]: unknown;

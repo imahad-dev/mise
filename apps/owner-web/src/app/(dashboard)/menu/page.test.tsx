@@ -139,6 +139,15 @@ describe("Menu page", () => {
     }
   });
 
+  it("never marks a dish checked while the form shows allergens that aren't saved", async () => {
+    const fetchMock = await open([item("1", "Latte", { allergen_verified: false })]);
+    edit("Latte");
+    fireEvent.click(sheet().getByLabelText("milk"));
+    fireEvent.click(sheet().getByRole("button", { name: "Mark allergens and diet checked" }));
+    expect(sheet().getByRole("alert").textContent).toContain("Save the dish first");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("says a failed check inside the open sheet and leaves the dish unchecked", async () => {
     await open([item("1", "Latte", { allergen_verified: false })]);
     edit("Latte");
