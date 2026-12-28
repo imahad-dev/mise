@@ -42,7 +42,7 @@ describe("DishEditor", () => {
       price: "950",
       unit_cost: "300",
     });
-    expect(onUnsaved).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(onUnsaved).toHaveBeenLastCalledWith(false));
   });
 
   it("corrects allergens, and ticking one twice is no change", async () => {
