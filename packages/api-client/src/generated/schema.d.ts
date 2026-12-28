@@ -872,7 +872,11 @@ export interface paths {
          */
         get: operations["list_owner_menu_items_api_restaurants__slug__menu_items_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Menu Item
+         * @description Add a dish at the end of the menu, hidden from guests until the owner checks it.
+         */
+        post: operations["create_menu_item_api_restaurants__slug__menu_items_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -920,7 +924,7 @@ export interface paths {
          * Verify Menu Item
          * @description Mark menu item as verified for both allergens and dietary preferences with audit log.
          *
-         *     A dish read from a menu photo is shown to guests from now on.
+         *     A new dish is shown to guests from now on.
          */
         post: operations["verify_menu_item_api_restaurants__slug__menu_items__id__verify_post"];
         delete?: never;
@@ -1621,6 +1625,40 @@ export interface components {
              * @default []
              */
             allergens_to_avoid: ("gluten" | "milk" | "eggs" | "fish" | "crustaceans" | "molluscs" | "tree_nuts" | "peanuts" | "soy" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin")[];
+        };
+        /**
+         * CreateMenuItemRequest
+         * @description A dish the owner types in; it waits for the allergen check like one read from a photo.
+         */
+        CreateMenuItemRequest: {
+            /** Translations */
+            translations: components["schemas"]["PatchMenuText"][];
+            /** Category */
+            category: string;
+            /** Price */
+            price: number | string;
+            /** Unit Cost */
+            unit_cost: number | string;
+            /**
+             * Allergens
+             * @default []
+             */
+            allergens: ("gluten" | "milk" | "eggs" | "fish" | "crustaceans" | "molluscs" | "tree_nuts" | "peanuts" | "soy" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin")[];
+            /**
+             * Is Vegetarian
+             * @default false
+             */
+            is_vegetarian: boolean;
+            /**
+             * Is Vegan
+             * @default false
+             */
+            is_vegan: boolean;
+            /**
+             * Is Gluten Free
+             * @default false
+             */
+            is_gluten_free: boolean;
         };
         /** CreateOrderRequest */
         CreateOrderRequest: {
@@ -2463,6 +2501,8 @@ export interface components {
             city: string | null;
             /** Currency */
             currency: string;
+            /** Languages */
+            languages: string[];
             /**
              * Role
              * @enum {string}
@@ -5449,6 +5489,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    create_menu_item_api_restaurants__slug__menu_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMenuItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerMenuItemResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized (Owner only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Restaurant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A missing name, or a diet the allergens contradict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

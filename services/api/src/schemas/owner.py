@@ -156,7 +156,7 @@ class OwnerMenuItemResponse(BaseModel):
     is_vegan: bool
     is_gluten_free: bool
     available: bool
-    # Read from a menu photo; guests don't see it until the owner checks it (POST .../verify).
+    # New; guests don't see it until the owner checks it (POST .../verify).
     held: bool
     featured: bool
     is_pay_forward: bool = False
@@ -183,12 +183,27 @@ class PatchMenuText(BaseModel):
     )
 
 
+Section = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+class CreateMenuItemRequest(BaseModel):
+    """A dish the owner types in; it waits for the allergen check like one read from a photo."""
+
+    # One must be in the venue's default language: the kitchen and bills print that name.
+    translations: list[PatchMenuText] = Field(..., min_length=1)
+    category: Section
+    price: Money
+    unit_cost: Money
+    allergens: list[EU14Allergen] = []
+    is_vegetarian: bool = False
+    is_vegan: bool = False
+    is_gluten_free: bool = False
+
+
 class PatchMenuItemRequest(BaseModel):
-    # Only languages the dish already has a name in.
+    # In the venue's languages, or one the dish already has. A language not sent is kept.
     translations: list[PatchMenuText] | None = None
-    category: (
-        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)] | None
-    ) = None
+    category: Section | None = None
     price: Money | None = None
     unit_cost: Money | None = None
     available: bool | None = None

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { landingPath, pickVenue, readStoredSlug, storeSlug, venueError, venueLabel } from "./venue";
 
 const venues = [
-  { slug: "angeethi-house", name: "Angeethi House", city: "Lahore", currency: "PKR", role: "owner" as const },
-  { slug: "kehwa-and-crumb", name: "Kehwa & Crumb", city: "Islamabad", currency: "PKR", role: "owner" as const },
+  { slug: "angeethi-house", name: "Angeethi House", city: "Lahore", currency: "PKR", languages: ["en", "ur"], role: "owner" as const },
+  { slug: "kehwa-and-crumb", name: "Kehwa & Crumb", city: "Islamabad", currency: "PKR", languages: ["en", "ur"], role: "owner" as const },
 ];
 
 afterEach(() => {

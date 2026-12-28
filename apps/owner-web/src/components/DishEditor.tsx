@@ -7,7 +7,9 @@ import { ALLERGENS, serverMessage } from "./ChoiceEditor";
 
 interface DishEditorProps {
   slug: string;
-  dish: OwnerMenuItem;
+  /** The dish to correct; none to add a new one. */
+  dish?: OwnerMenuItem;
+  languages: string[];
   /** The venue's section names, offered while typing: the guest menu groups by the exact words. */
   sections: string[];
   onSaved: (updated: OwnerMenuItem) => void;
@@ -22,13 +24,24 @@ const DIETS = [
   ["is_gluten_free", "Gluten-free"],
 ] as const;
 
+const amount = (n: string | number) => (n === "" ? "" : String(Number(n)));
 const amounts = (o: { price: string | number; unit_cost: string | number }) => ({
-  price: String(Number(o.price)),
-  unit_cost: String(Number(o.unit_cost)),
+  price: amount(o.price),
+  unit_cost: amount(o.unit_cost),
 });
 
-const start = (d: OwnerMenuItem) => ({
-  translations: d.translations.map((t) => ({ language: t.language, name: t.name, description: t.description ?? "" })),
+type Details = Pick<OwnerMenuItem, "translations" | "category" | "price" | "unit_cost" | "sizes" | "allergens" | "is_vegetarian" | "is_vegan" | "is_gluten_free">;
+const NEW_DISH: Details = {
+  translations: [], category: "", price: "", unit_cost: "", sizes: [], allergens: [],
+  is_vegetarian: false, is_vegan: false, is_gluten_free: false,
+};
+
+const start = (d: Details, languages: string[]) => ({
+  // Every language of the venue, and any other the dish already has.
+  translations: [...new Set([...languages, ...d.translations.map((t) => t.language)])].map((language) => {
+    const t = d.translations.find((x) => x.language === language);
+    return { language, name: t?.name ?? "", description: t?.description ?? "" };
+  }),
   category: d.category,
   // A dish with sizes is priced by them; the server keeps the dish's own price at the cheapest.
   amounts: d.sizes.length
@@ -46,7 +59,9 @@ function changes(from: Form, to: Form): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   for (const key of Object.keys(to) as (keyof Form)[]) {
     if (JSON.stringify(from[key]) === JSON.stringify(to[key])) continue;
-    if (key !== "amounts") body[key] = to[key];
+    if (key === "translations") {
+      body.translations = to.translations.filter((t, i) => JSON.stringify(t) !== JSON.stringify(from.translations[i]));
+    } else if (key !== "amounts") body[key] = to[key];
     else if (to.amounts[0].id) body.sizes = to.amounts.map(({ id, price, unit_cost }) => ({ id, price, unit_cost }));
     else Object.assign(body, { price: to.amounts[0].price, unit_cost: to.amounts[0].unit_cost });
   }
@@ -59,8 +74,8 @@ const check = "flex min-h-11 cursor-pointer items-center gap-1.5";
 const box = "size-5 shrink-0 accent-terracotta";
 
 /** Everything a guest reads about a dish: its name, section, price, allergens and diet. */
-export function DishEditor({ slug, dish, sections, onSaved, onUnsaved }: DishEditorProps) {
-  const [saved, setSaved] = useState(() => start(dish));
+export function DishEditor({ slug, dish, languages, sections, onSaved, onUnsaved }: DishEditorProps) {
+  const [saved, setSaved] = useState(() => start(dish ?? NEW_DISH, languages));
   const [form, setForm] = useState(saved);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,8 +98,8 @@ export function DishEditor({ slug, dish, sections, onSaved, onUnsaved }: DishEdi
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/restaurants/${slug}/menu-items/${dish.id}`, {
-        method: "PATCH",
+      const res = await fetch(`/api/restaurants/${slug}/menu-items${dish ? `/${dish.id}` : ""}`, {
+        method: dish ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
@@ -108,12 +123,14 @@ export function DishEditor({ slug, dish, sections, onSaved, onUnsaved }: DishEdi
       {/* Locked while saving, so nothing is typed that the save would miss. */}
       <fieldset disabled={busy} className="space-y-4">
         {form.translations.map((t, i) => {
+          // A second language is optional until something is typed in it; a saved name is never blanked.
+          const required = i === 0 || Boolean(saved.translations[i].name || t.description);
           const suffix = many ? ` in ${LANGUAGES[t.language] ?? t.language}` : "";
           return (
             <div key={t.language} className="space-y-2">
               <label className={label13}>
                 {`Name${suffix}`}
-                <input required maxLength={120} lang={t.language} dir="auto" value={t.name} onChange={(e) => setText(i, { name: e.target.value })} className={input} />
+                <input required={required} maxLength={120} lang={t.language} dir="auto" value={t.name} onChange={(e) => setText(i, { name: e.target.value })} className={input} />
               </label>
               <label className={label13}>
                 {`Description${suffix}`}
@@ -159,7 +176,7 @@ export function DishEditor({ slug, dish, sections, onSaved, onUnsaved }: DishEdi
         </fieldset>
       </fieldset>
       {error && <p role="alert" className="text-danger-fg">{error}</p>}
-      <button type="submit" aria-disabled={busy || !unsaved} className="btn-ghost">Save dish</button>
+      <button type="submit" aria-disabled={busy || !unsaved} className="btn-ghost">{dish ? "Save dish" : "Add dish"}</button>
     </form>
   );
 }

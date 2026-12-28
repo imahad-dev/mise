@@ -370,6 +370,7 @@ async def seed_data(
                 session.add(tr)
             items_created += 1
         else:
+            target_item.deleted_at = None  # an owner may have removed it
             target_item.category = item_data["category"]
             target_item.price = item_data["price"]
             target_item.unit_cost = item_data["unit_cost"]

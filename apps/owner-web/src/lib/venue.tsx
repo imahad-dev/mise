@@ -8,6 +8,8 @@ export interface Venue {
   name: string;
   city: string | null;
   currency: string;
+  /** What the guest menu is offered in; the kitchen reads the first. */
+  languages: string[];
   role: "owner" | "staff";
 }
 

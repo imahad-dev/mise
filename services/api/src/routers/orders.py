@@ -269,7 +269,6 @@ async def create_order(
         .where(
             MenuItem.id.in_(item_ids),
             MenuItem.restaurant_id == session.restaurant_id,
-            MenuItem.deleted_at.is_(None),
             MenuItem.held.is_(False),
         )
     )
@@ -285,11 +284,11 @@ async def create_order(
             detail=f"Menu items not found: {missing}",
         )
 
-    # 3. Check item availability
+    # 3. Check item availability; a dish the owner removed is told like a sold-out one
     unavailable_items = [
         {"menu_item_id": str(item.id), "category": item.category}
         for item in found_items.values()
-        if not item.available or not can_be_ordered(item)
+        if item.deleted_at is not None or not item.available or not can_be_ordered(item)
     ]
     if unavailable_items:
         raise HTTPException(

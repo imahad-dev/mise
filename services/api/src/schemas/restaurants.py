@@ -10,6 +10,8 @@ class MyRestaurant(BaseModel):
     name: str
     city: str | None
     currency: str
+    # What the guest menu is offered in, the venue's default language first.
+    languages: list[str]
     role: Literal["owner", "staff"]
 
 

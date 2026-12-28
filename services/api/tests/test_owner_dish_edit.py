@@ -1,4 +1,6 @@
-"""Owners correct a dish's words, prices, allergens and diet; guests never pay an unseen price."""
+"""Owners add, correct and remove dishes; guests never pay a price they did not see."""
+
+import uuid
 
 import pytest
 from sqlalchemy import select
@@ -7,8 +9,9 @@ from tests.test_menu_ingest import DISH, ingest  # noqa: F401
 from tests.test_owner_serves import _url, venue  # noqa: F401
 from tests.test_table_ordering import open_table, post_order, tv  # noqa: F401
 
+from src.auth import GUEST_COOKIE_NAME, sign_value
 from src.models.audit import AuditLog
-from src.models.menu import MenuTranslation
+from src.models.menu import MenuItem, MenuTranslation
 
 
 @pytest.fixture
@@ -48,7 +51,7 @@ async def test_owner_corrects_a_misread_dish_and_the_audit_log_has_both(client, 
     "bad",
     [
         {"translations": [{"language": "en", "name": "  "}]},
-        {"translations": [{"language": "ur", "name": "قورمہ"}]},  # the dish has no Urdu name
+        {"translations": [{"language": "ur", "name": "قورمہ"}]},  # the venue is English only
         {"category": " "},
         {"price": "-1"},
         {"price": "1.234"},
@@ -121,3 +124,83 @@ async def test_a_guest_never_orders_at_a_price_they_did_not_see(client, db_sessi
     ordered = await post_order(client, tv.s1, tv.naan, 2, expected_total="1554.00")
     assert ordered.status_code == 201, ordered.text
     assert ordered.json()["total"] == "1554.00"
+
+
+NEW = {
+    "translations": [{"language": "en", "name": "Seekh Kebab"}],
+    "category": "Grill",
+    "price": "1200",
+    "unit_cost": "450",
+    "allergens": ["milk"],
+}
+
+
+async def test_a_new_dish_waits_for_the_check_then_can_be_ordered_and_removed(
+    client,
+    db_session,
+    tv,  # noqa: F811
+):
+    await as_member(client, db_session, tv.r.id, "owner")
+    base = f"/api/restaurants/{tv.r.slug}/menu-items"
+    made = await client.post(base, json=NEW)
+    assert made.status_code == 201, made.text
+    got = made.json()
+    assert (got["held"], got["allergen_verified"], got["price"]) == (True, False, "1200.00")
+    listed = (await client.get(base)).json()
+    assert listed[-1]["id"] == got["id"]  # at the end of the menu
+
+    await open_table(db_session, tv.t1.id)
+    dish = await db_session.get(MenuItem, uuid.UUID(got["id"]))
+    client.cookies.set(GUEST_COOKIE_NAME, sign_value(str(tv.s1.id)))
+    assert "Seekh Kebab" not in (await client.get("/api/guest/menu")).text
+    assert (await client.post(f"{base}/{got['id']}/verify")).status_code == 200
+    assert "Seekh Kebab" in (await client.get("/api/guest/menu")).text
+    ordered = await post_order(client, tv.s1, dish)
+    assert ordered.status_code == 201, ordered.text
+
+    assert (await client.delete(f"{base}/{got['id']}")).status_code == 200
+    assert "Seekh Kebab" not in (await client.get("/api/guest/menu")).text
+    # A phone that still has it in the cart is told which dish to take off.
+    refused = await post_order(client, tv.s1, dish)
+    assert refused.status_code == 409
+    gone = refused.json()["detail"]["unavailable_items"]
+    assert [i["menu_item_id"] for i in gone] == [got["id"]]
+    order = await client.get(f"/api/orders/{ordered.json()['id']}")
+    assert order.json()["items"][0]["item_name"] == "Seekh Kebab"  # the order keeps it
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"translations": []},
+        {"translations": [{"language": "ur", "name": "سیخ کباب"}]},  # nothing for the kitchen
+        {"translations": [*NEW["translations"], {"language": "ar", "name": "كباب"}]},
+        {"price": None},
+        {"is_vegetarian": True, "is_vegan": True},  # it contains milk
+        {"allergens": ["dairy"]},
+    ],
+)
+async def test_an_unusable_new_dish_adds_nothing(client, db_session, tv, bad):  # noqa: F811
+    await as_member(client, db_session, tv.r.id, "owner")
+    base = f"/api/restaurants/{tv.r.slug}/menu-items"
+    before = len((await client.get(base)).json())
+    assert (await client.post(base, json={**NEW, **bad})).status_code == 422
+    assert len((await client.get(base)).json()) == before
+
+
+async def test_staff_cannot_add_or_remove_a_dish(client, db_session, tv):  # noqa: F811
+    await as_member(client, db_session, tv.r.id, "staff")
+    base = f"/api/restaurants/{tv.r.slug}/menu-items"
+    assert (await client.post(base, json=NEW)).status_code == 403
+    assert (await client.delete(f"{base}/{tv.naan.id}")).status_code == 403
+
+
+async def test_owner_adds_the_name_a_photo_left_out(client, db_session, named):
+    r, plain = named
+    r.languages = ["en", "ur"]
+    await db_session.flush()
+    body = {"translations": [{"language": "ur", "name": "قورمہ"}]}
+    got = (await client.patch(_url(r, plain), json=body)).json()
+    assert {t["language"]: t["name"] for t in got["translations"]} == {"en": "Kroma", "ur": "قورمہ"}
+    mine = (await client.get("/api/restaurants")).json()["restaurants"]
+    assert [v["languages"] for v in mine if v["slug"] == r.slug] == [["en", "ur"]]

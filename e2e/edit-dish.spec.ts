@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { OWNER, TIKKA, acknowledgeAllergens, openTable, openTableMenu, placeOrder, resetVenue, sql, venueTables } from "./helpers";
+import { ANGEETHI, OWNER, TIKKA, acknowledgeAllergens, openTable, openTableMenu, placeOrder, resetVenue, sql, venueTables } from "./helpers";
 
 // An owner corrects a dish while a guest already has it in the cart.
 const DISH = "Garlic Naan";
@@ -55,5 +55,61 @@ test("an owner's new price and allergens reach a cart before the guest can order
       `UPDATE menu_item SET price = ${price}, allergens = '${allergens}', is_gluten_free = '${gf}', allergen_verified = '${verified}' WHERE id = '${id}'`,
     );
     await resetVenue(TIKKA);
+  }
+});
+
+test("an owner adds a dish, checks it, and removes it again", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const NAME = `Seekh Kebab ${Date.now()}`;
+  await resetVenue(ANGEETHI);
+  await openTable(ANGEETHI, "T1");
+  const phone = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const desk = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  try {
+    const guest = await phone.newPage();
+    await openTableMenu(guest, (await venueTables(ANGEETHI)).T1.qr_token);
+    const add = guest.getByRole("button", { name: `Add ${NAME}`, exact: true });
+
+    const owner = await desk.newPage();
+    expect((await owner.request.post(`${OWNER}/api/auth/demo-login`, { data: { role: "owner" } })).ok()).toBeTruthy();
+    await owner.addInitScript((slug) => localStorage.setItem("mise.venue", slug), ANGEETHI);
+    await owner.goto(`${OWNER}/menu`);
+    await owner.getByRole("button", { name: "Add a dish" }).click();
+    const form = owner.getByRole("dialog", { name: "Add a dish" });
+    await owner.screenshot({ path: "test-results/screens/add-dish-390.png" });
+    await form.getByLabel("Name in English").fill(NAME);
+    await form.getByLabel("Name in Urdu").fill("سیخ کباب");
+    await form.getByLabel("Section").fill("Grill");
+    await form.getByLabel("Price").fill("1200");
+    await form.getByLabel("Cost").fill("450");
+    await form.getByRole("button", { name: "Add dish" }).click();
+    const sheet = owner.getByRole("dialog", { name: NAME });
+    await expect(sheet.getByText("Allergens not checked")).toBeVisible();
+    await guest.reload();
+    await expect(guest.getByRole("heading", { name: "Angeethi House" })).toBeVisible();
+    await expect(add).toBeHidden();
+
+    await sheet.getByRole("button", { name: "Mark allergens and diet checked" }).click();
+    await expect(sheet.getByText("Allergens checked")).toBeVisible();
+    await guest.reload();
+    await add.click();
+
+    await sheet.getByRole("button", { name: "Remove this dish" }).click();
+    await owner.screenshot({ path: "test-results/screens/remove-dish-390.png" });
+    await sheet.getByRole("button", { name: "Remove it" }).click();
+    await expect(sheet).toBeHidden();
+    await owner.screenshot({ path: "test-results/screens/menu-390.png" });
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // The guest who still has it in the cart is told, and it leaves the order.
+    await guest.getByRole("button", { name: /View order/ }).click();
+    await acknowledgeAllergens(guest);
+    await guest.getByRole("button", { name: "Confirm Order" }).click();
+    await expect(guest.getByText(`Sorry, sold out today: ${NAME}`)).toBeVisible();
+  } finally {
+    await phone.close();
+    await desk.close();
+    sql(`DELETE FROM menu_item WHERE id IN (SELECT menu_item_id FROM menu_translation WHERE name = '${NAME}')`);
+    await resetVenue(ANGEETHI);
   }
 });

@@ -2188,6 +2188,59 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "owner"
+        ],
+        "summary": "Create Menu Item",
+        "description": "Add a dish at the end of the menu, hidden from guests until the owner checks it.",
+        "operationId": "create_menu_item_api_restaurants__slug__menu_items_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMenuItemRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMenuItemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Unauthorized (Owner only)"
+          },
+          "404": {
+            "description": "Restaurant not found"
+          },
+          "422": {
+            "description": "A missing name, or a diet the allergens contradict"
+          }
+        }
       }
     },
     "/api/restaurants/{slug}/menu-items/{id}": {
@@ -2334,7 +2387,7 @@
           "owner"
         ],
         "summary": "Verify Menu Item",
-        "description": "Mark menu item as verified for both allergens and dietary preferences with audit log.\n\nA dish read from a menu photo is shown to guests from now on.",
+        "description": "Mark menu item as verified for both allergens and dietary preferences with audit log.\n\nA new dish is shown to guests from now on.",
         "operationId": "verify_menu_item_api_restaurants__slug__menu_items__id__verify_post",
         "parameters": [
           {
@@ -4606,6 +4659,96 @@
           "qr_token"
         ],
         "title": "CreateGuestSessionRequest"
+      },
+      "CreateMenuItemRequest": {
+        "properties": {
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/PatchMenuText"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Translations"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Category"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Unit Cost"
+          },
+          "allergens": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "gluten",
+                "milk",
+                "eggs",
+                "fish",
+                "crustaceans",
+                "molluscs",
+                "tree_nuts",
+                "peanuts",
+                "soy",
+                "celery",
+                "mustard",
+                "sesame",
+                "sulphites",
+                "lupin"
+              ]
+            },
+            "type": "array",
+            "title": "Allergens",
+            "default": []
+          },
+          "is_vegetarian": {
+            "type": "boolean",
+            "title": "Is Vegetarian",
+            "default": false
+          },
+          "is_vegan": {
+            "type": "boolean",
+            "title": "Is Vegan",
+            "default": false
+          },
+          "is_gluten_free": {
+            "type": "boolean",
+            "title": "Is Gluten Free",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "translations",
+          "category",
+          "price",
+          "unit_cost"
+        ],
+        "title": "CreateMenuItemRequest",
+        "description": "A dish the owner types in; it waits for the allergen check like one read from a photo."
       },
       "CreateOrderRequest": {
         "properties": {
@@ -6951,6 +7094,13 @@
             "type": "string",
             "title": "Currency"
           },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -6966,6 +7116,7 @@
           "name",
           "city",
           "currency",
+          "languages",
           "role"
         ],
         "title": "MyRestaurant"

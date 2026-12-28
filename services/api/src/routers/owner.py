@@ -20,7 +20,7 @@ from src.inference.client import (
 from src.models.audit import AuditLog
 from src.models.bill import Bill
 from src.models.dining_table import DiningTable
-from src.models.menu import MenuChoiceGroup, MenuItem, MenuItemOption
+from src.models.menu import MenuChoiceGroup, MenuItem, MenuItemOption, MenuTranslation
 from src.models.order import Order
 from src.models.restaurant import Restaurant
 from src.models.sitting import TableSitting
@@ -29,6 +29,7 @@ from src.request_limits import enforce_ip_limit
 from src.schemas.owner import (
     ANIMAL,
     SEAFOOD,
+    CreateMenuItemRequest,
     DailyBriefResponse,
     MenuIngestRequest,
     MenuIngestResponse,
@@ -37,6 +38,7 @@ from src.schemas.owner import (
     OwnerSize,
     OwnerTableResponse,
     PatchMenuItemRequest,
+    PatchMenuText,
     PatchSettingsRequest,
     SettingsResponse,
     SimulateOrdersRequest,
@@ -81,6 +83,20 @@ def _check_diet(item: MenuItem) -> None:
     else:
         return
     raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+def _write_texts(item: MenuItem, texts: list[PatchMenuText], offered: list[str]) -> None:
+    for text in texts:
+        row = next((t for t in item.translations if t.language == text.language), None)
+        if row is None:
+            if text.language not in offered:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="This venue doesn't offer that language",
+                )
+            row = MenuTranslation(language=text.language)
+            item.translations.append(row)
+        row.name, row.description = text.name, text.description or None
 
 
 def _dish_details(item: MenuItem) -> dict[str, object]:
@@ -168,6 +184,73 @@ async def list_owner_menu_items(
     return [_build_owner_item_response(item) for item in items]
 
 
+@router.post(
+    "/menu-items",
+    response_model=OwnerMenuItemResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {"description": "Unauthenticated"},
+        403: {"description": "Unauthorized (Owner only)"},
+        404: {"description": "Restaurant not found"},
+        422: {"description": "A missing name, or a diet the allergens contradict"},
+    },
+)
+async def create_menu_item(
+    payload: CreateMenuItemRequest,
+    access: RestaurantAccess = Depends(owner_access),
+    db: AsyncSession = Depends(get_db),
+) -> OwnerMenuItemResponse:
+    """Add a dish at the end of the menu, hidden from guests until the owner checks it."""
+    restaurant = access.restaurant
+    if restaurant.default_language not in {t.language for t in payload.translations}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The dish needs a name in the menu's main language",
+        )
+    last = await db.scalar(
+        select(func.max(MenuItem.sort_order)).where(
+            MenuItem.restaurant_id == restaurant.id, MenuItem.deleted_at.is_(None)
+        )
+    )
+    item = MenuItem(
+        id=uuid.uuid4(),
+        restaurant_id=restaurant.id,
+        sort_order=0 if last is None else last + 1,
+        held=True,
+        translations=[],
+        options=[],
+        choice_groups=[],
+        **payload.model_dump(exclude={"translations"}),
+    )
+    _write_texts(item, payload.translations, restaurant.languages)
+    _check_diet(item)
+    db.add(item)
+    db.add(
+        AuditLog(
+            restaurant_id=restaurant.id,
+            event_type="menu_item_added",
+            actor=f"user:{access.user.id}",
+            payload={
+                "menu_item_id": str(item.id),
+                "allergens": item.allergens,
+                **_dish_details(item),
+            },
+        )
+    )
+    await db.commit()
+    res = await db.execute(
+        select(MenuItem)
+        .options(
+            selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
+            selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
+        )
+        .execution_options(populate_existing=True)
+        .where(MenuItem.id == item.id)
+    )
+    return _build_owner_item_response(res.scalar_one())
+
+
 @router.patch(
     "/menu-items/{id}",
     response_model=OwnerMenuItemResponse,
@@ -235,14 +318,7 @@ async def patch_menu_item(
         item.is_pay_forward = payload.is_pay_forward
 
     details_before = _dish_details(item)
-    for text in payload.translations or []:
-        row = next((t for t in item.translations if t.language == text.language), None)
-        if row is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="This dish has no name in that language",
-            )
-        row.name, row.description = text.name, text.description or None
+    _write_texts(item, payload.translations or [], restaurant.languages)
     if payload.category is not None:
         item.category = payload.category
     if payload.price is not None:
@@ -385,7 +461,7 @@ async def verify_menu_item(
 ) -> OwnerMenuItemResponse:
     """Mark menu item as verified for both allergens and dietary preferences with audit log.
 
-    A dish read from a menu photo is shown to guests from now on.
+    A new dish is shown to guests from now on.
     """
     restaurant = access.restaurant
 

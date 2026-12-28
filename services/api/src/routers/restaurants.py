@@ -37,6 +37,7 @@ async def list_my_restaurants(
                 name=r.name,
                 city=r.city,
                 currency=r.currency,
+                languages=sorted(r.languages, key=lambda x: x != r.default_language),
                 role=role,
             )
             for r, role in rows.all()

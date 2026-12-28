@@ -3,7 +3,7 @@
 import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Button, PageHeader, Sheet, formatPrice } from "ui";
-import { ChoiceEditor } from "../../../components/ChoiceEditor";
+import { ChoiceEditor, serverMessage } from "../../../components/ChoiceEditor";
 import { DishEditor } from "../../../components/DishEditor";
 import { ServesEditor } from "../../../components/ServesEditor";
 import { SpiceEditor } from "../../../components/SpiceEditor";
@@ -21,6 +21,8 @@ export default function MenuManagementPage() {
   const [busy, setBusy] = useState<string[]>([]);
   const [filter, setFilter] = useState(NO_FILTER);
   const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const writes = useRef(0);
 
@@ -51,6 +53,7 @@ export default function MenuManagementPage() {
     setError(null);
     setFilter(NO_FILTER);
     setEditing(null);
+    setAdding(false);
     setLoading(true);
     void loadMenuItems();
   }, [loadMenuItems]);
@@ -93,6 +96,34 @@ export default function MenuManagementPage() {
       return;
     }
     return change(item, "/verify", { method: "POST" });
+  };
+
+  const handleAdded = (made: OwnerMenuItem) => {
+    if (slugRef.current !== slug) return;
+    writes.current += 1;
+    setItems((prev) => [...prev, made]);
+    setAdding(false);
+    setRemoving(false);
+    setEditing(made.id); // on to its serving size, choices and allergen check
+  };
+
+  const handleRemove = async (item: OwnerMenuItem) => {
+    if (busy.includes(item.id)) return;
+    setBusy((ids) => [...ids, item.id]);
+    setError(null);
+    try {
+      const res = await fetch(`/api/restaurants/${slug}/menu-items/${item.id}`, { method: "DELETE" });
+      // 404: already removed on another screen.
+      if (!res.ok && res.status !== 404) throw new Error(serverMessage((await res.json().catch(() => null))?.detail));
+      if (slugRef.current !== slug) return;
+      writes.current += 1;
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      setEditing(null);
+    } catch (err: unknown) {
+      if (slugRef.current === slug) setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy((ids) => ids.filter((id) => id !== item.id));
+    }
   };
 
   if (loading || !venue) return <p className="text-ink-muted">Loading the menu…</p>;
@@ -154,6 +185,7 @@ export default function MenuManagementPage() {
           aria-label={`Edit, ${main}`}
           onClick={() => {
             setError(null); // it may be about another dish
+            setRemoving(false);
             setEditing(i.id);
           }}
           className="btn-quiet"
@@ -173,18 +205,23 @@ export default function MenuManagementPage() {
           items.length > 0 &&
           `${items.length} ${items.length === 1 ? "dish" : "dishes"}${unchecked ? `, ${unchecked} not checked for allergens or diet` : ""}`
         }
-        actions={<Link href="/menu/ingest" className="btn-primary">Add from a photo</Link>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setAdding(true)} className="btn-ghost">Add a dish</button>
+            <Link href="/menu/ingest" className="btn-primary">Add from a photo</Link>
+          </div>
+        }
       />
       {!dish && alert}
       {held > 0 && (
         <p className="rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
-          {held === 1 ? "1 dish from a photo is hidden from guests until you check it. " : `${held} dishes from a photo are hidden from guests until you check them. `}
+          {held === 1 ? "1 new dish is hidden from guests until you check it. " : `${held} new dishes are hidden from guests until you check them. `}
           <button type="button" onClick={() => setFilter({ ...NO_FILTER, status: "held" })} className="btn-quiet">
             {held === 1 ? "Show it" : "Show them"}
           </button>
         </p>
       )}
-      {items.length === 0 && !error && <p>No dishes yet. Add them from a photo of your menu.</p>}
+      {items.length === 0 && !error && <p>No dishes yet. Add one yourself, or all of them from a photo of your menu.</p>}
       {items.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <input
@@ -292,6 +329,7 @@ export default function MenuManagementPage() {
             <DishEditor
               slug={slug}
               dish={dish}
+              languages={venue.languages}
               sections={sections}
               onSaved={(updated) => {
                 setError(null);
@@ -334,7 +372,28 @@ export default function MenuManagementPage() {
                 {missingCheck(dish) ? "Mark allergens and diet checked" : "Mark checked again"}
               </Button>
             </section>
+            <section className="space-y-3 border-t border-line pt-3">
+              {removing ? (
+                <>
+                  <p>Remove {dishNames(dish).main} from the menu? Past orders and bills keep it.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="danger" aria-disabled={busy.includes(dish.id)} onClick={() => void handleRemove(dish)}>Remove it</Button>
+                    <Button variant="outline" onClick={() => setRemoving(false)}>Keep it</Button>
+                  </div>
+                </>
+              ) : (
+                <button type="button" onClick={() => setRemoving(true)} className="btn-quiet">Remove this dish</button>
+              )}
+            </section>
           </div>
+        )}
+      </Sheet>
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add a dish">
+        {adding && slug && (
+          <>
+            <p>Guests won&apos;t see it until you mark its allergens and diet checked.</p>
+            <DishEditor slug={slug} languages={venue.languages} sections={sections} onSaved={handleAdded} onUnsaved={setUnsaved} />
+          </>
         )}
       </Sheet>
     </div>

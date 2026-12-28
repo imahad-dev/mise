@@ -16,12 +16,12 @@ const dish = {
   translations: [{ language: "en", name: "Kroma", description: null }],
 } as unknown as OwnerMenuItem;
 
-function setup(over: Partial<OwnerMenuItem> = {}, reply = () => new Response("{}")) {
+function setup(over: Partial<OwnerMenuItem> = {}, reply = () => new Response("{}"), languages = ["en"]) {
   const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => reply());
   vi.stubGlobal("fetch", fetchMock);
   const onSaved = vi.fn();
   const onUnsaved = vi.fn();
-  render(<DishEditor slug="v" dish={{ ...dish, ...over }} sections={["Mains"]} onSaved={onSaved} onUnsaved={onUnsaved} />);
+  render(<DishEditor slug="v" dish={{ ...dish, ...over }} languages={languages} sections={["Mains"]} onSaved={onSaved} onUnsaved={onUnsaved} />);
   return { fetchMock, onSaved, onUnsaved, sent: () => JSON.parse(String(fetchMock.mock.calls.at(-1)![1].body)) };
 }
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -75,5 +75,17 @@ describe("DishEditor", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("can't contain gluten");
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Korma");
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("adds the Urdu name a dish lacks, and leaves it out while it is empty", async () => {
+    const { onSaved, sent } = setup({}, undefined, ["en", "ur"]);
+    type("Name in English", "Korma");
+    save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(sent()).toEqual({ translations: [{ language: "en", name: "Korma", description: "" }] });
+    type("Name in Urdu", "قورمہ");
+    save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+    expect(sent()).toEqual({ translations: [{ language: "ur", name: "قورمہ", description: "" }] });
   });
 });

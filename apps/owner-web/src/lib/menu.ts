@@ -23,7 +23,7 @@ export interface OwnerMenuItem {
   is_vegan: boolean;
   is_gluten_free: boolean;
   available: boolean;
-  /** Read from a photo: guests don't see it until the owner checks it. */
+  /** New: guests don't see it until the owner checks it. */
   held: boolean;
   is_pay_forward: boolean;
   choice_groups: OwnerChoiceGroup[];
