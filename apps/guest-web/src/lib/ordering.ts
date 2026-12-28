@@ -40,6 +40,7 @@ export type OrderOutcome =
   | "too_big"
   | "ended"
   | "allergen"
+  | "prices_changed"
   | "unavailable"
   | "choice_gone"
   | "choices_changed"
@@ -55,6 +56,7 @@ export function orderOutcome(status: number, body: unknown): OrderOutcome {
   if (status === 409) {
     if (error === "table_not_open") return "not_open";
     if (error === "allergen_ack_required") return "allergen";
+    if (error === "prices_changed") return "prices_changed";
     if (error === "unavailable_items") return "unavailable";
     if (error === "unavailable_choices") return "choice_gone";
     if (error === "already_sent") return "already_sent";

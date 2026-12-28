@@ -211,6 +211,7 @@ export const en: TranslationDict = {
     declined: "Your waiter will come to your table to help.",
     unavailable: "Some dishes have just sold out. Please check your order.",
     soldOut: "Sorry, sold out today: {names}. We took it off your order.",
+    pricesChanged: "A price on the menu has just changed. Please check your new total, then order again.",
     failed: "Your order didn't go through. Please try again or call a waiter.",
   },
   review: {

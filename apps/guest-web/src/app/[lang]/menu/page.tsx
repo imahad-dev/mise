@@ -47,6 +47,7 @@ import {
   getCart,
   hasAllergenRisk,
   lineKey,
+  refreshCart,
   saveCart,
   setAllergenAcknowledged,
   toOrderPayload,
@@ -377,13 +378,15 @@ export default function GuestMenuPage({
         setCartOpen(false);
         setNotice(dict.dish.changed);
         if (dish) setDishOpen(dish);
-      } else if (outcome === "allergen") {
-        showError(dict.ui.allergenWarningDescription);
-        setCart((c) => {
-          const next = { ...c, acknowledged: false };
-          saveCart(next);
-          return next;
-        });
+      } else if (outcome === "allergen" || outcome === "prices_changed") {
+        // The owner edited a dish since it went in the cart: show its new price and warning.
+        const fresh = await fetchMenu();
+        if (!fresh) return;
+        const next = refreshCart(cart, fresh.items);
+        saveCart(next);
+        setCart(next);
+        const repriced = calculateCartTotal(next) !== calculateCartTotal(cart);
+        showError(repriced ? dict.order.pricesChanged : dict.ui.allergenWarningDescription);
       } else {
         showError(
           {

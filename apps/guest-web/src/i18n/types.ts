@@ -225,6 +225,8 @@ export interface TranslationDict {
     unavailable: string;
     /** Contains {names}. */
     soldOut: string;
+    /** The owner changed a price since the dish went in the cart. */
+    pricesChanged: string;
     failed: string;
   };
   /** After paying: stars, thumbs per dish and a comment, private to the venue. */

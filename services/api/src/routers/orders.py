@@ -195,7 +195,7 @@ async def _check_table_code(session: GuestSession, sitting: TableSitting, code: 
         403: {"description": "The table code is required or wrong"},
         409: {
             "description": "Table not open, already sent under this key (with its order_id), "
-            "unavailable items or choices, or allergen ack required"
+            "unavailable items or choices, allergen ack required, or prices changed"
         },
         429: {"description": "Too many orders or wrong table codes from this phone"},
     },
@@ -367,6 +367,10 @@ async def create_order(
         for req, opt, chosen in zip(payload.items, line_options, line_choices, strict=True)
     ]
     total = sum((line_total(oi) for oi in order_items), Decimal("0.00"))
+    if payload.expected_total is not None and payload.expected_total != total:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail={"error": "prices_changed"}
+        )
 
     has_conflict = bool(conflict_items)
     ack_recorded = has_conflict and bool(payload.acknowledge_allergen_risk)
