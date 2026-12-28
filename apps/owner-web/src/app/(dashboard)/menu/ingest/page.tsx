@@ -48,7 +48,9 @@ export default function MenuIngestPage() {
         throw new Error(
           (await apiError(res)).startsWith("Demo limit")
             ? "That was 3 photos in an hour, the most the demo allows. Try again later."
-            : [500, 502, 504].includes(res.status)
+            : res.status === 422
+              ? "Choose a language this restaurant's menu uses, and a photo address that starts with https://."
+              : [500, 502, 504].includes(res.status)
               ? `Couldn't finish reading the photo (${res.status}). ${MAYBE_ADDED}`
               : `Couldn't read the photo (${res.status}). Try again later.`,
         );
@@ -118,8 +120,8 @@ export default function MenuIngestPage() {
           </div>
           <p role="status" className="mb-3 rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
             {createdCount === 1
-              ? "1 dish added. Guests can already see it, and nobody has checked its allergens. Check the name, price and allergens in Menu."
-              : `${createdCount} dishes added. Guests can already see them, and nobody has checked their allergens. Check names, prices and allergens in Menu.`}
+              ? "1 dish added. Guests won't see it until you check its name, price, allergens and diet in Menu."
+              : `${createdCount} dishes added. Guests won't see them until you check each one's name, price, allergens and diet in Menu.`}
           </p>
           <ul>
             {items.map((item) => {

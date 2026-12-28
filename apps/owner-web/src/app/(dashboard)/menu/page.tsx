@@ -92,6 +92,7 @@ export default function MenuManagementPage() {
   const sections = [...new Set(items.map((i) => i.category))].sort();
   const shown = items.filter((i) => matches(i, filter));
   const unchecked = items.filter((i) => missingCheck(i)).length;
+  const held = items.filter((i) => i.held).length;
   const dish = items.find((i) => i.id === editing) ?? null;
 
   const alert = error && (
@@ -120,7 +121,9 @@ export default function MenuManagementPage() {
           {missing && <span className="chip chip-unverified whitespace-nowrap">{missing}</span>}
         </span>
       ),
-      onMenu: (
+      onMenu: i.held ? (
+        <span className="flex min-h-11 items-center font-medium text-ink">Not until checked</span>
+      ) : (
         <button
           type="button"
           role="switch"
@@ -164,6 +167,14 @@ export default function MenuManagementPage() {
         actions={<Link href="/menu/ingest" className="btn-primary">Add from a photo</Link>}
       />
       {!dish && alert}
+      {held > 0 && (
+        <p className="rounded-[5px] bg-warn-bg p-3 font-semibold text-warn-fg">
+          {held === 1 ? "1 dish from a photo is hidden from guests until you check it. " : `${held} dishes from a photo are hidden from guests until you check them. `}
+          <button type="button" onClick={() => setFilter({ ...NO_FILTER, status: "held" })} className="btn-quiet">
+            {held === 1 ? "Show it" : "Show them"}
+          </button>
+        </p>
+      )}
       {items.length === 0 && !error && <p>No dishes yet. Add them from a photo of your menu.</p>}
       {items.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -193,6 +204,7 @@ export default function MenuManagementPage() {
             <option value="">Any status</option>
             <option value="on_menu">On the menu</option>
             <option value="sold_out">Sold out</option>
+            <option value="held">Hidden</option>
             <option value="unchecked">Not checked</option>
           </select>
         </div>
@@ -294,6 +306,7 @@ export default function MenuManagementPage() {
                   {dish.dietary_verified ? "Diet checked" : "Diet not checked"}
                 </span>
               </p>
+              {dish.held && <p>Guests see this dish once you mark it checked. Check its name and price too.</p>}
               <Button
                 variant={missingCheck(dish) ? "primary" : "outline"}
                 aria-disabled={busy.includes(dish.id)}

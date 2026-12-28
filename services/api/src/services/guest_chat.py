@@ -476,7 +476,11 @@ async def _answer(
                     selectinload(MenuItem.options),
                     selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
                 )
-                .where(MenuItem.restaurant_id == restaurant.id, MenuItem.deleted_at.is_(None))
+                .where(
+                    MenuItem.restaurant_id == restaurant.id,
+                    MenuItem.deleted_at.is_(None),
+                    MenuItem.held.is_(False),
+                )
                 .order_by(MenuItem.sort_order)
             )
         ).scalars()

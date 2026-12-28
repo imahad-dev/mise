@@ -203,7 +203,7 @@ Money fields carry no currency in their names; the brief and what-if responses i
 The facts (KPIs, actions with evidence, pairings by item name, peak hours, payment mix, forecast
 method and backtest WAPE) are sent to the configured model with an instruction to only restate numbers. The
 response is accepted only if every number in it equals a number in the facts rounded to the
-same number of decimals (thousands separators allowed). Otherwise, or if the model is
+same number of decimals (thousands separators allowed; "one" to "twenty" are read as digits, and any other number word, such as "hundred" or "doubled", is refused). Otherwise, or if the model is
 unavailable (no client, daily cap, 429, error), a template summary built from the same facts is
 used. `summary_source` says which one was used.
 

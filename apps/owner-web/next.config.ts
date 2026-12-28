@@ -13,6 +13,19 @@ const nextConfig: NextConfig = {
     return [{ source: "/brief", destination: "/sales", permanent: false }];
   },
 
+  // No other site may show these pages in a frame and trick someone into tapping a button.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+    ];
+  },
+
   async rewrites() {
     return [
       // Owner/staff API paths only

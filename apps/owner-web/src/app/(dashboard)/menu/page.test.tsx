@@ -31,7 +31,7 @@ afterEach(() => {
 const item = (id: string, name: string, over: Partial<OwnerMenuItem> = {}): OwnerMenuItem => ({
   id, restaurant_id: "r", category: "Drinks", price: "3.00", unit_cost: "1.00", ingredients: [],
   allergens: [], allergen_verified: true, dietary_verified: true, is_vegetarian: true, is_vegan: false,
-  is_gluten_free: true, available: true, is_pay_forward: false, choice_groups: [], serves_min: null, serves_max: null,
+  is_gluten_free: true, available: true, held: false, is_pay_forward: false, choice_groups: [], serves_min: null, serves_max: null,
   spice_level: null, sizes: [], translations: [{ language: "en", name }], ...over,
 });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -61,6 +61,20 @@ describe("Menu page", () => {
     expect(sheet().getByRole("button", { name: "Save serves" })).toBeTruthy();
     expect(sheet().getByLabelText("Spice level")).toBeTruthy();
     expect(sheet().queryByRole("heading", { name: "Choices" })).toBeNull();
+  });
+
+  it("keeps a photo dish off the menu until the owner checks it", async () => {
+    const photo = item("2", "Korma", { held: true, allergen_verified: false, dietary_verified: false });
+    const checked = { ...photo, held: false, allergen_verified: true, dietary_verified: true };
+    const fetchMock = await open([item("1", "Latte"), photo], () => json(checked));
+    expect(within(row("Korma")).queryByRole("switch")).toBeNull();
+    expect(row("Korma").textContent).toContain("Not until checked");
+    fireEvent.click(screen.getByRole("button", { name: "Show it" }));
+    expect(screen.queryByRole("rowheader", { name: /Latte/ })).toBeNull();
+    edit("Korma");
+    fireEvent.click(sheet().getByRole("button", { name: "Mark allergens and diet checked" }));
+    await waitFor(() => expect(screen.queryByText(/hidden from guests/)).toBeNull());
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe("/api/restaurants/v/menu-items/2/verify");
   });
 
   it("prints prices in the venue's own currency", async () => {

@@ -12,7 +12,7 @@ import { useFloorActions } from "../../hooks/use-floor-actions";
 import { useSse } from "../../hooks/use-sse";
 import { isBillEvent } from "../../lib/bill";
 import { elapsed, isStale, type FloorResponse, type FloorTile } from "../../lib/floor";
-import { allergenWords } from "../../lib/kitchen";
+import { allergenWords, uncheckedAllergens } from "../../lib/kitchen";
 import {
   clock, dayText, minutesText, needYou, paidWords, tileAction, tileColour, tileWords, wallOrder, type TileAction, type TodaySales,
 } from "../../lib/today";
@@ -25,8 +25,8 @@ interface KitchenOrder {
   table_label?: string | null;
   pickup_label?: string | null;
   pay_forward?: boolean;
-  allergens_to_avoid?: string[];
-  items: { quantity: number; kitchen_name: string; option_label?: string | null }[];
+  allergens_to_avoid: string[];
+  items: { id: string; quantity: number; kitchen_name: string; option_label?: string | null; allergen_verified: boolean; matched_allergens: string[] }[];
 }
 interface Review {
   stars: number;
@@ -279,12 +279,29 @@ export default function TodayPage() {
                       <span>{o.pay_forward ? "Shared chai" : (o.pickup_label ?? o.table_label ?? "Takeaway")}</span>
                       <span>{minutesText(Math.max(0, serverNow - Date.parse(o.placed_at)))}</span>
                     </p>
-                    {o.allergens_to_avoid && o.allergens_to_avoid.length > 0 && (
+                    {o.allergens_to_avoid.length > 0 && (
                       <p className="font-semibold">Guest allergies: {allergenWords(o.allergens_to_avoid)}</p>
                     )}
                     <p className="text-ink-muted">
                       {o.items.map((i) => `${i.quantity} ${i.kitchen_name}${i.option_label ? ` (${i.option_label})` : ""}`).join(", ")}
                     </p>
+                    {o.items.map((i) => {
+                      const unchecked = uncheckedAllergens(i, o.allergens_to_avoid);
+                      return (
+                        <React.Fragment key={i.id}>
+                          {i.matched_allergens.length > 0 && (
+                            <p className="mt-1 rounded-[5px] bg-danger-bg px-2 py-1 font-semibold text-danger-fg">
+                              {i.kitchen_name} contains {allergenWords(i.matched_allergens)}
+                            </p>
+                          )}
+                          {unchecked.length > 0 && (
+                            <p className="mt-1 rounded-[5px] bg-warn-bg px-2 py-1 font-semibold text-warn-fg">
+                              {i.kitchen_name} not checked: may contain {allergenWords(unchecked)}
+                            </p>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
                   </li>
                 ))}
               </ul>

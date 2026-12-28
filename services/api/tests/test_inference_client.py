@@ -306,7 +306,7 @@ async def test_daily_request_cap_guard(monkeypatch):
     monkeypatch.setattr(redis_client, "expire", fake_expire)
 
     with pytest.raises(HTTPException) as exc_info:
-        await check_daily_request_cap()
+        await check_daily_request_cap("https://api.groq.com/openai/v1")
     assert exc_info.value.status_code == 503
     assert exc_info.value.detail == "ai_unavailable"
 
@@ -331,3 +331,100 @@ async def test_provider_429_returns_503_ai_unavailable():
         assert exc_info.value.detail == "ai_unavailable"
     finally:
         await client.close()
+
+
+@pytest.mark.parametrize(
+    "paid",
+    [
+        {"llm_model_fallbacks": ["vendor/paid"]},
+        {"vlm_model": "vendor/paid"},
+        {"vlm_model_fallbacks": ["vendor/paid"]},
+    ],
+)
+def test_free_model_guard_covers_fallback_and_vision_models(paid):
+    from pydantic import ValidationError
+
+    from src.config import Settings
+
+    free = {
+        "llm_provider": "openai_compatible",
+        "llm_free_only": True,
+        "llm_base_url": "https://openrouter.ai/api/v1",
+        "vlm_base_url": "https://openrouter.ai/api/v1",
+        "llm_model": "vendor/a:free",
+        "vlm_model": "vendor/b:free",
+    }
+    Settings(**free)
+    with pytest.raises(ValidationError, match="LLM_FREE_ONLY guard"):
+        Settings(**{**free, **paid})
+
+
+@pytest.fixture
+def counted(monkeypatch):
+    """A remote provider; every request that counts towards the daily cap is listed."""
+    from src.config import settings
+    from src.redis_client import redis_client
+
+    monkeypatch.setattr(settings, "llm_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "llm_preset", "custom")
+    monkeypatch.setattr(settings, "llm_base_url", "https://llm.example.test/v1")
+    monkeypatch.setattr(settings, "llm_daily_request_cap", 100)
+    keys: list[str] = []
+
+    async def incr(key):
+        if key.startswith("mise:llm:daily_cap"):
+            keys.append(key)
+        return 1
+
+    async def expire(key, ttl):
+        return True
+
+    monkeypatch.setattr(redis_client, "incr", incr)
+    monkeypatch.setattr(redis_client, "expire", expire)
+    return keys
+
+
+async def test_every_request_sent_counts_towards_the_daily_cap(counted, monkeypatch):
+    """A retry after a 429 or an unusable answer spends the provider's quota as well."""
+    from pydantic import BaseModel
+
+    class Shape(BaseModel):
+        needed: int
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr("src.inference.client.asyncio.sleep", no_sleep)
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        if len(sent) == 1:  # an HTTP date, which is not a number of seconds
+            return httpx.Response(429, headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"})
+        return httpx.Response(200, json=_make_fake_response('{"other": 1}'))
+
+    client = InferenceClient(
+        llm_client=httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="https://llm.example.test/v1"
+        )
+    )
+    try:
+        await client.chat([{"role": "user", "content": "hi"}], schema=Shape)
+    finally:
+        await client.close()
+    assert len(sent) == 3
+    assert len(counted) == 3
+
+
+async def test_a_remote_vision_model_is_capped_beside_a_local_text_model(counted, monkeypatch):
+    from src.config import settings
+    from src.inference.rate_limit import check_daily_request_cap
+
+    monkeypatch.setattr(settings, "llm_preset", "ollama")
+    monkeypatch.setattr(settings, "llm_base_url", "http://ollama:11434/v1")
+    await check_daily_request_cap("http://ollama:11434/v1/")
+    await check_daily_request_cap("http://localhost:8080/v1")
+    assert counted == []
+    await check_daily_request_cap("https://vision.example.test/v1")
+    await check_daily_request_cap("https://localhost.example.test/v1")
+    assert len(counted) == 2

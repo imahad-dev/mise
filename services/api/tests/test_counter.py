@@ -739,8 +739,8 @@ async def test_owner_tables_list_marks_the_counter_qr(
 
 
 async def test_queue_lists_every_waiting_order_past_the_cap(client, db_session, cv):
-    s = await seat(db_session, cv.counter)
-    orders = [await order(client, cv, s) for _ in range(52)]
+    # A phone each: one phone may send only 3 orders in 5 minutes.
+    orders = [await order(client, cv, await seat(db_session, cv.counter)) for _ in range(52)]
     client.cookies.delete(GUEST_COOKIE_NAME)
     await as_member(client, db_session, cv.r.id, "staff")
     bills = [await bill_of(db_session, o["id"]) for o in orders]
@@ -818,3 +818,19 @@ async def test_guest_bill_per_order(client, db_session, cv):
         f"/api/guest/bill/payment?order_id={o2['id']}", json={"method": "card"}
     )
     assert resp.status_code == 404
+
+
+async def test_counter_orders_have_the_same_order_limit(client, db_session, cv):
+    """Each one takes a bill and a pickup number, paid or not."""
+    s = await seat(db_session, cv.counter)
+    for _ in range(3):
+        await order(client, cv, s)
+    fourth = await client.post(
+        "/api/orders",
+        json={
+            "idempotency_key": uuid.uuid4().hex,
+            "items": [{"menu_item_id": str(cv.naan.id), "quantity": 1}],
+            "acknowledge_allergen_risk": True,
+        },
+    )
+    assert fourth.status_code == 429

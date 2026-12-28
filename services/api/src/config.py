@@ -125,17 +125,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_free_only_guard(self) -> "Settings":
-        is_openrouter = self.llm_preset == "openrouter" or "openrouter.ai" in self.llm_base_url
-        if (
-            self.llm_free_only
-            and self.llm_provider != "mock"
-            and is_openrouter
-            and not self.llm_model.endswith(":free")
-        ):
-            raise ValueError(
-                f"LLM_FREE_ONLY guard: OpenRouter model must end with ':free' "
-                f"(got: {self.llm_model!r})"
-            )
+        """Every model that could be called on OpenRouter, fallbacks and vision included."""
+        if not self.llm_free_only or self.llm_provider == "mock":
+            return self
+        models: list[str] = []
+        if self.llm_preset == "openrouter" or "openrouter.ai" in self.llm_base_url:
+            models += [self.llm_model, *self.llm_model_fallbacks]
+        if "openrouter.ai" in self.vlm_base_url:
+            models += [self.vlm_model, *self.vlm_model_fallbacks]
+        for model in models:
+            if not model.endswith(":free"):
+                raise ValueError(
+                    f"LLM_FREE_ONLY guard: OpenRouter model must end with ':free' (got: {model!r})"
+                )
         return self
 
     @model_validator(mode="after")

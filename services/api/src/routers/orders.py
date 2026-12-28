@@ -270,6 +270,7 @@ async def create_order(
             MenuItem.id.in_(item_ids),
             MenuItem.restaurant_id == session.restaurant_id,
             MenuItem.deleted_at.is_(None),
+            MenuItem.held.is_(False),
         )
     )
     res_items = await db.execute(stmt_items)
@@ -389,6 +390,7 @@ async def create_order(
             select(func.avg(MenuItem.price)).where(
                 MenuItem.restaurant_id == session.restaurant_id,
                 MenuItem.deleted_at.is_(None),
+                MenuItem.held.is_(False),
                 MenuItem.available.is_(True),
             )
         )
@@ -401,10 +403,9 @@ async def create_order(
             cap = avg_price * restaurant.first_order_cap_multiplier
             over_first_order_cap = waiting + total > cap
 
-    if sitting is not None:
-        # Last check before the order exists: code tries, allergen confirmations and refused
-        # orders never use up a slot.
-        await enforce_session_limit(str(session.id), "order_create", 3, 300, ORDERING_QUICKLY)
+    # Last check before the order exists: code tries, allergen confirmations and refused
+    # orders never use up a slot. Counter orders too: each one takes a bill and pickup number.
+    await enforce_session_limit(str(session.id), "order_create", 3, 300, ORDERING_QUICKLY)
 
     order = Order(
         guest_session_id=session.id,

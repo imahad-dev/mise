@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dishNames, dishPrice, matches, missingCheck, type OwnerMenuItem } from "./menu";
 
 const item = (over: Partial<OwnerMenuItem>): OwnerMenuItem =>
-  ({ id: "1", category: "Karahi", price: "1100", unit_cost: "500", sizes: [], available: true, allergen_verified: true, dietary_verified: true,
+  ({ id: "1", category: "Karahi", price: "1100", unit_cost: "500", sizes: [], available: true, held: false, allergen_verified: true, dietary_verified: true,
      translations: [{ language: "en", name: "Chicken Karahi" }], ...over }) as OwnerMenuItem;
 
 describe("menu rows", () => {
@@ -23,6 +23,8 @@ describe("menu rows", () => {
     expect(matches(both, { text: "نان", section: "", status: "" })).toBe(true);
     expect(matches(both, { text: "", section: "BBQ", status: "" })).toBe(false);
     expect(matches(item({ available: false }), { text: "", section: "", status: "sold_out" })).toBe(true);
+    expect(matches(item({ held: true }), { text: "", section: "", status: "on_menu" })).toBe(false);
+    expect(matches(item({ held: true }), { text: "", section: "", status: "held" })).toBe(true);
     expect(matches(item({ allergen_verified: false }), { text: "", section: "", status: "unchecked" })).toBe(true);
     expect(matches(item({ dietary_verified: false }), { text: "", section: "", status: "unchecked" })).toBe(true);
     expect(matches(item({}), { text: "", section: "", status: "unchecked" })).toBe(false);

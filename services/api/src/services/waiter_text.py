@@ -249,8 +249,12 @@ def has_allergen_claim(text: str) -> bool:
 # "one" must not match inside "someone".
 _WORDS = (
     "one two three four five six seven eight nine ten eleven twelve half dozen couple "
+    "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty "
+    "seventy eighty ninety hundred thousand million twice doubled tripled "
     "دو تین چار پانچ چھ سات آٹھ نو دس گیارہ بارہ آدھا درجن "
-    "واحد اثنان اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة نصف دزينة"
+    "بیس تیس چالیس پچاس ہزار "
+    "واحد اثنان اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة عشرة نصف دزينة "
+    "عشرون عشرين ثلاثون ثلاثين خمسون خمسين مئة مائة ألف"
 )
 _NUMBER_WORDS = frozenset(_WORDS.split())
 

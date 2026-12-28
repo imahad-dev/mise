@@ -51,9 +51,9 @@ describe("Add from a photo", () => {
       items: [dish(), dish({ id: "2", allergens: [], translations: [{ language: "ur", name: "کڑاہی", description: "" }] })],
     }));
     expect(await screen.findByRole("heading", { name: "Check these now" })).toBeTruthy();
-    // The server puts read dishes on the menu at once, so the page must not say guests are waiting.
+    // The server holds read dishes until the owner checks them, so the page must say so.
     expect(screen.getByRole("status").textContent).toBe(
-      "2 dishes added. Guests can already see them, and nobody has checked their allergens. Check names, prices and allergens in Menu.",
+      "2 dishes added. Guests won't see them until you check each one's name, price, allergens and diet in Menu.",
     );
     expect(screen.getByText("Contains milk, tree nuts")).toBeTruthy();
     expect(screen.getByText("No allergens listed")).toBeTruthy();
@@ -65,6 +65,13 @@ describe("Add from a photo", () => {
   it("says when the photo held no dishes", async () => {
     await read(() => Response.json({ created_count: 0, items: [] }));
     expect((await screen.findByRole("status")).textContent).toBe("No dishes found in this photo. Nothing was added.");
+  });
+
+  it("says what to change when the language or address is refused", async () => {
+    await read(() => Response.json({ detail: "This venue doesn't offer that language" }, { status: 422 }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Choose a language this restaurant's menu uses, and a photo address that starts with https://.",
+    );
   });
 
   it("names the demo limit only when that is what stopped it", async () => {

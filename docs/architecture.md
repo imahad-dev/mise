@@ -72,7 +72,8 @@ A guest only ever sees the venue whose QR code they scanned. `[lang]/layout.tsx`
 set the page title, theme colour, icon and per-venue manifest (`/venues/<slug>/manifest.webmanifest`)
 and wrap the page in `BrandShell`. Colours, names and font stacks live in
 `packages/ui/src/venue-brands.ts` (contrast-tested); each venue's fonts, motif, welcome animation and
-loader live in `apps/guest-web/src/brands/<slug>/` and load lazily. `BrandShell` sets `--brand-*`
+loader live in `apps/guest-web/src/brands/<slug>/` and load lazily. Font files come from npm packages and
+are served by the app itself; neither the build nor a guest's phone contacts a font service. `BrandShell` sets `--brand-*`
 CSS variables that `globals.css` maps onto the theme, so the shared screens carry no venue
 conditions; ink, allergen colours and money (`.figure`) keep fixed styles. The welcome plays once
 per visit, can be tapped away and closes within 3 s. A bad QR code, an expired visit or a missing
@@ -419,10 +420,12 @@ Per-IP limits (Redis fixed windows, `services/api/src/request_limits.py`):
 
 | Endpoint | Limit |
 |---|---|
-| `POST /api/auth/login` | 5 failed attempts per 5 minutes |
+| `POST /api/auth/login` | 5 failed attempts per 5 minutes; a successful login does not clear them |
 | `POST /api/auth/demo-login` | 20 per minute |
 | `POST /api/restaurants/{slug}/menu-items/ingest` (DEMO_MODE) | 3 per hour |
 | `POST /api/restaurants/{slug}/demo/simulate-orders` | 3 per hour |
+
+Per guest session, at tables and counters alike: 3 orders per 5 minutes.
 
 The client address comes from the TCP peer. Only when the peer is inside `TRUSTED_PROXY_CIDRS`
 (JSON list, default `["172.16.0.0/12"]`, the Docker bridge networks the Next.js apps run on) is
@@ -437,7 +440,7 @@ gateway (e.g. `172.18.0.1`), so all local visitors share one bucket. If Redis is
 unreachable the limits fail open and log a warning.
 
 ### Free-Only Policy & Rate Limits
-- Non-local inference calls enforce a Redis-backed daily ceiling (`LLM_DAILY_REQUEST_CAP`, default 200) keyed by UTC day (`mise:llm:daily_cap:YYYY-MM-DD`).
+- Non-local inference calls enforce a Redis-backed daily ceiling (`LLM_DAILY_REQUEST_CAP`, default 200) keyed by UTC day (`mise:llm:daily_cap:YYYY-MM-DD`). Every request sent counts, retries included; whether a server is local is decided by its own address (text or vision).
 - When the daily cap or a provider 429 rate limit is reached, the backend cleanly returns HTTP `503` with `detail: "ai_unavailable"`. The revenue brief and what-if never fail on this: they fall back to a template summary.
 - The frontend gracefully hides real-time chat widgets and displays fallback status badges without disrupting core ordering and kitchen operations.
 
@@ -508,7 +511,7 @@ Pages: Today `/`, Floor `/floor`, Bills `/bills` and Kitchen `/kitchen` for staf
 - `DELETE /api/restaurants/{slug}/menu-items/{id}` — Soft-deletes a menu item.
 - `GET /api/restaurants/{slug}/tables` — Lists dining tables and the counter QR (`kind`) with QR tokens and guest URLs.
 - `GET`, `PATCH /api/restaurants/{slug}/settings` — Payment details, pickup prefix, extra call reason, `sitting_code_required` (ask guests for a table number; tables opened from then on follow it), `wifi_name`, `wifi_password`, `google_review_url` (a Google Maps or Google review link, else 422; null or blank clears) and `service_charge_rate` (where allowed); `GET` also returns `service_charge_allowed` and the read-only `tax_rule` (name, rate, pricing) (§4 validation; 409 when the prefix changes while counter orders are open).
-- `POST /api/restaurants/{slug}/menu-items/ingest` — VLM extraction of menu dish data from photograph URLs.
+- `POST /api/restaurants/{slug}/menu-items/ingest` — VLM extraction of menu dish data from photograph URLs. Its dishes are `held`: absent from the guest menu, orders and the waiter until `POST .../menu-items/{id}/verify`. An answer with an allergen outside the EU 14, an impossible price or a missing name adds nothing (503).
 - `GET /api/restaurants/{slug}/ai/brief` — Deterministic revenue brief: KPIs, menu engineering, pairings, peak hours, backtested 7-day forecast, ranked actions; LLM-written or template summary.
 - `GET /api/restaurants/{slug}/service-report?day=` — Owner only: how service went on one local day (default today) from sitting and order timestamps — tables served, average time per table, busiest and slowest hour, average wait per step, red-alert counts — with a one-line model-written or template summary.
 - `GET /api/restaurants/{slug}/reviews` — Owner only: the last 30 days' review count and average, the five most disliked dishes, and the latest 50 reviews.

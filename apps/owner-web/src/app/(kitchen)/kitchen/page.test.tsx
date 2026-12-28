@@ -26,7 +26,7 @@ const ago = (seconds: number) => new Date(NOW - seconds * 1000).toISOString();
 
 const item = (id: string, over: object = {}) => ({
   id, menu_item_id: id, kitchen_name: id, option_label: null, choices: [], quantity: 1, notes: null,
-  allergens: [], allergen_status: "verified", conflict_with_order_allergens: false, matched_allergens: [], ...over,
+  allergens: [], allergen_verified: true, conflict_with_order_allergens: false, matched_allergens: [], ...over,
 });
 const order = (id: string, over: object = {}) => ({
   id, restaurant_id: "r", table_id: id, table_label: id, status: "placed", allergens_to_avoid: [], dietary_preferences: [],
@@ -88,6 +88,27 @@ describe("Kitchen allergies", () => {
     expect(within(dish).getByText("Raita")).toBeTruthy();
     expect(within(dish).getByText("Allergy warning: contains milk, tree nuts")).toBeTruthy();
     expect(naan.textContent + roti.textContent!).not.toMatch(/allerg/i);
+  });
+  it("says which dishes nobody has checked, when the guest named an allergy", async () => {
+    const unchecked = { allergen_verified: false };
+    orders = [
+      order("F1", { allergens_to_avoid: ["milk", "tree_nuts"], items: [
+        item("Naan"), item("Korma", unchecked),
+        item("Kheer", { ...unchecked, conflict_with_order_allergens: true, matched_allergens: ["milk"] }),
+        item("Kulfi", { ...unchecked, conflict_with_order_allergens: true, matched_allergens: ["milk", "tree_nuts"] }),
+      ] }),
+      order("T2", { items: [item("Korma", unchecked)] }),
+    ];
+    await show();
+    const [naan, korma, kheer, kulfi] = within(ticket("Table F1")).getAllByRole("listitem");
+    expect(naan.textContent).not.toMatch(/allerg/i);
+    expect(within(korma).getByText("Allergens not checked: may contain milk, tree nuts")).toBeTruthy();
+    // Known to contain milk; nobody has checked it for nuts.
+    expect(within(kheer).getByText("Allergy warning: contains milk")).toBeTruthy();
+    expect(within(kheer).getByText("Allergens not checked: may contain tree nuts")).toBeTruthy();
+    expect(within(kulfi).getByText("Allergy warning: contains milk, tree nuts")).toBeTruthy();
+    expect(within(kulfi).queryByText(/not checked/)).toBeNull();
+    expect(ticket("Table T2").textContent).not.toMatch(/allerg/i);
   });
 });
 

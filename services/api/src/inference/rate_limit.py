@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, status
 
 from src.config import settings
+from src.inference.providers import get_preset
 from src.redis_client import redis_client
 
 
@@ -57,22 +59,21 @@ async def check_guest_chat_limit(session_id: str) -> None:
         )
 
 
-async def check_daily_request_cap() -> None:
-    """Enforce daily request cap for non-local providers via Redis day counter.
+def _is_uncapped(base_url: str) -> bool:
+    """The mock and local servers cost nothing. Decided per address: the vision model may be
+    remote while the text model is local."""
+    if settings.llm_provider == "mock" or urlsplit(base_url).hostname in ("localhost", "127.0.0.1"):
+        return True
+    same_server = base_url.rstrip("/") == settings.llm_base_url.rstrip("/")
+    return same_server and get_preset(settings.llm_preset).is_local
+
+
+async def check_daily_request_cap(base_url: str) -> None:
+    """Count one request to the server at `base_url` against today's cap.
 
     Raises 503 (ai_unavailable) if the daily cap is exceeded.
     """
-    if settings.llm_provider == "mock":
-        return
-
-    from src.inference.providers import get_preset
-
-    preset = get_preset(settings.llm_preset)
-    if (
-        preset.is_local
-        or "localhost" in settings.llm_base_url
-        or "127.0.0.1" in settings.llm_base_url
-    ):
+    if _is_uncapped(base_url):
         return
 
     if settings.llm_daily_request_cap <= 0:
@@ -93,17 +94,7 @@ async def check_daily_request_cap() -> None:
 
 async def get_daily_cap_remaining() -> int | None:
     """Return remaining daily inference requests or None if unlimited/local."""
-    if settings.llm_provider == "mock":
-        return None
-
-    from src.inference.providers import get_preset
-
-    preset = get_preset(settings.llm_preset)
-    if (
-        preset.is_local
-        or "localhost" in settings.llm_base_url
-        or "127.0.0.1" in settings.llm_base_url
-    ):
+    if _is_uncapped(settings.llm_base_url) and _is_uncapped(settings.vlm_base_url):
         return None
 
     if settings.llm_daily_request_cap <= 0:

@@ -6,9 +6,10 @@ Orchestrates: image → VLM call → parse structured JSON → create MenuItems 
 from __future__ import annotations
 
 import logging
-from decimal import Decimal
 from typing import TYPE_CHECKING
 
+from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -46,8 +47,9 @@ async def ingest_menu_from_image(
     restaurant_id: uuid.UUID,
     image_url: str,
     language: str,
+    user_id: uuid.UUID,
 ) -> list[MenuItem]:
-    """Analyze a menu image via VLM and create menu items.
+    """Analyze a menu image via VLM and create menu items, held until the owner checks them.
 
     Returns the list of created MenuItem objects with translations loaded.
     """
@@ -62,36 +64,31 @@ async def ingest_menu_from_image(
         },
     ]
 
-    result, metrics = await inference.vision(
-        messages,
-        schema=AIMenuIngestResult,
-    )
-
-    # Parse items from result (could be dict or Pydantic model)
-    if isinstance(result, dict):
-        items_data = result.get("items", [])
-    else:
-        items_data = [item.model_dump() for item in result.items]
+    try:
+        result, metrics = await inference.vision(messages, schema=AIMenuIngestResult)
+        # The client hands back the raw answer when it fails the schema twice: refuse it here.
+        parsed_items = AIMenuIngestResult.model_validate(result).items
+    except (ValidationError, ValueError) as e:
+        logger.warning("Menu photo not read: %s", type(e).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="ai_unavailable"
+        ) from e
 
     created_items: list[MenuItem] = []
-    for item_data in items_data:
-        if isinstance(item_data, dict):
-            parsed = item_data
-        else:
-            parsed = item_data.model_dump() if hasattr(item_data, "model_dump") else dict(item_data)
-
+    for parsed in parsed_items:
         menu_item = MenuItem(
             restaurant_id=restaurant_id,
-            category=parsed.get("category", "other"),
-            price=Decimal(str(parsed.get("price", 0))),
-            unit_cost=Decimal(str(parsed.get("unit_cost", 0))),
-            ingredients=parsed.get("ingredients", []),
-            allergens=parsed.get("allergens", []),
-            is_vegetarian=parsed.get("is_vegetarian", False),
-            is_vegan=parsed.get("is_vegan", False),
-            is_gluten_free=parsed.get("is_gluten_free", False),
+            category=parsed.category,
+            price=parsed.price,
+            unit_cost=parsed.unit_cost,
+            ingredients=parsed.ingredients,
+            allergens=parsed.allergens,
+            is_vegetarian=parsed.is_vegetarian,
+            is_vegan=parsed.is_vegan,
+            is_gluten_free=parsed.is_gluten_free,
             allergen_verified=False,
             dietary_verified=False,
+            held=True,
         )
         db.add(menu_item)
         await db.flush()
@@ -99,8 +96,8 @@ async def ingest_menu_from_image(
         translation = MenuTranslation(
             menu_item_id=menu_item.id,
             language=language,
-            name=parsed.get("name", "Unnamed"),
-            description=parsed.get("description"),
+            name=parsed.name,
+            description=parsed.description,
         )
         db.add(translation)
         created_items.append(menu_item)
@@ -109,7 +106,7 @@ async def ingest_menu_from_image(
     audit = AuditLog(
         restaurant_id=restaurant_id,
         event_type="ai_menu_ingest",
-        actor="owner",
+        actor=f"user:{user_id}",
         payload={
             "image_url": image_url,
             "language": language,

@@ -43,6 +43,7 @@ Mise is an ordering, kitchen and revenue analytics platform for independent rest
   - Each ticket line shows the chosen size ("Chicken Karahi — 1 kg").
   - The table name, or a counter order's pickup number (`K-001`), is the ticket's large title; a pay-it-forward handout reads "Shared chai". Unpaid counter orders and first orders waiting for staff approval never appear.
   - The ticket's head changes with its age: lavender under 10 minutes, amber from 10 minutes, red from 20 minutes. The minutes are always written on it.
+  - When the guest named an allergy, a dish known to contain it carries a red "Allergy warning", and a dish nobody has checked carries an amber "Allergens not checked: may contain ..." naming the allergies still in doubt.
   - **Ready** takes a ticket off the screen; **Bring back** returns the last one for 60 seconds.
 
 - **Accounts and venues**
@@ -86,7 +87,7 @@ Mise is an ordering, kitchen and revenue analytics platform for independent rest
   - What-if (`/ai`): a price change, a promotion, or a week busier or quieter than usual, on recent sales with stated assumptions; returns weekly revenue and what you keep, now and after. Cannibalization, capacity and staffing are not modeled.
   - Reviews (`/reviews`, owner only): average rating and number of reviews over the last 30 days, the five dishes with the most thumbs down, and the latest 50 reviews with their table (or pickup number) and time. The Google review link is set on the Tables & QR page and must be a Google Maps or Google review address.
   - Simulated demo data (`make simulate` or the **Generate demo data** button in DEMO_MODE, limited to 3 runs per hour per client IP), from each venue's own profile (service hours, party sizes, dish and size popularity, an assumed payment mix), with one settled bill per simulated party. Always stored as `source='simulated'` and labeled in the UI. Regenerating replaces the previous simulated orders, bills and stored forecasts; live orders and bills are never touched.
-  - Menu (`/menu`): prices, costs, sizes, choices, spice, serving sizes, allergens and whether a dish is on sale. **Add from a photo** (`/menu/ingest`) reads a photo of a printed menu, given by its web address, with a vision model. The dishes it finds are on the guest menu at once, with allergens marked Not checked until someone checks them.
+  - Menu (`/menu`): prices, costs, sizes, choices, spice, serving sizes, allergens and whether a dish is on sale. **Add from a photo** (`/menu/ingest`) reads a photo of a printed menu, given by its web address, with a vision model. The dishes it finds stay hidden from guests until the owner checks each one in Menu ("Mark allergens and diet checked"). A photo the model can't read cleanly adds nothing.
   - Tables & QR (`/tables`): table management and QR code generator; the counter QR is listed and printable like the table QRs.
   - Venue settings on the Tables & QR page: payment details guests pay into (Raast ID, JazzCash, Easypaisa, IBAN, account title), pickup prefix and the extra call reason. Validation: IBAN `PK` + 22 characters with the mod-97 checksum; JazzCash and Easypaisa a mobile number `03` + 9 digits (`+92`, `0092` and `92` forms are normalised to `03…`); Raast ID a mobile number or IBAN; an account title of 2–80 characters is required with any of them. Sample values are accepted only on demo venues and always shown under the demo banner.
   - Sales shows pay-it-forward chai bought and given over the last 7 days; handouts are never revenue.
@@ -290,7 +291,7 @@ Mise follows a strict **Free-Only Policy** (`LLM_FREE_ONLY=true`). The project n
 
 #### 3. OpenRouter Free Tier (`LLM_PRESET=openrouter`)
 - **Setup**: Sign up at [OpenRouter](https://openrouter.ai).
-- **Policy Enforcement**: Under `LLM_FREE_ONLY=true`, the model name **must end with `:free`** (e.g. `meta-llama/llama-3.3-70b-instruct:free`). The API refuses to boot if a non-free model is configured.
+- **Policy Enforcement**: Under `LLM_FREE_ONLY=true`, every model name, for text, vision and their fallbacks, **must end with `:free`** (e.g. `meta-llama/llama-3.3-70b-instruct:free`). The API refuses to boot if a non-free model is configured.
 - **Environment**:
   ```bash
   LLM_PROVIDER=openai_compatible
@@ -377,14 +378,14 @@ LLM_PROVIDER=mock DEMO_MODE=true make verify-f
 2. **Server-Side Idempotency**: Flaky mobile restaurant Wi-Fi can trigger duplicate network requests. Mise computes a deterministic SHA-256 payload hash on the server. If an identical `idempotency_key` is re-sent, the existing order is returned without duplicating tickets.
 3. **Signed Cookies**: Two HMAC-signed, httpOnly, `SameSite=Lax` cookies: `mise_auth` (user id, 8 hours; the role comes from the user's membership in each restaurant) and `mise_guest` (guest session, 4 hours), keeping guest sessions separate from restaurant management.
 4. **Per-IP Limits Behind a Proxy**: Login, demo login, demo ingest and demo data generation are limited per client IP. For public deployments run `docker compose --profile edge up -d` and expose only Caddy's ports (8080 guest, 8081 owner); Caddy replaces client-sent `X-Forwarded-For`, so the limits cannot be bypassed. Details in [docs/architecture.md](docs/architecture.md).
-5. **Daily Request Safeguards**: Non-local AI provider usage is capped via Redis UTC day keys (`LLM_DAILY_REQUEST_CAP`). When the cap or provider 429 limits are reached, AI endpoints return HTTP 503 `ai_unavailable`; the revenue brief and what-if fall back to template text, and dining and kitchen operations are unaffected.
+5. **Daily Request Safeguards**: Non-local AI provider usage is capped via Redis UTC day keys (`LLM_DAILY_REQUEST_CAP`), and retries count. When the cap or provider 429 limits are reached, AI endpoints return HTTP 503 `ai_unavailable`; the revenue brief and what-if fall back to template text, and dining and kitchen operations are unaffected.
+6. **No Framing**: Every page of both apps is sent with `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`, so another site cannot show it in a frame and trick someone into tapping a button.
 
 ---
 
 ## Roadmap
 
 - [ ] **Table-Side Payment Integrations**: Stripe Terminal and Apple Pay web-checkout hooks.
-- [ ] **Inventory Depletion Engine**: Real-time 86'ing of menu items when kitchen stock runs low.
 - [ ] **Audio KDS Annunciations**: Web Audio synthesized spoken ticket callouts for kitchen expediters.
 - [ ] **Multi-Location Hierarchy**: Master tenant dashboard for multi-unit restaurant groups.
 
