@@ -33,6 +33,8 @@ export interface DishSheetItem {
 
 export interface DishSheetProps {
   item: DishSheetItem;
+  /** Why the page opened by itself, when it did. */
+  note?: string | null;
   lang: string;
   dict: TranslationDict;
   formatPrice: (n: number) => string;
@@ -49,7 +51,7 @@ export interface DishSheetProps {
 }
 
 /** The dish page: size, choices, quantity and a live total. Render with `key={dish.id}`. */
-export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onAdd }: DishSheetProps) {
+export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClose, onAdd }: DishSheetProps) {
   const groups = item.choice_groups ?? [];
   const sizes = item.options ?? [];
   const [picked, setPicked] = useState(() => defaultPicks(groups));
@@ -155,6 +157,7 @@ export function DishSheet({ item, lang, dict, formatPrice, dietary, onClose, onA
         </div>
       }
     >
+      {note && <p role="alert" className="font-semibold text-ink">{note}</p>}
       {item.image_url && (
         // eslint-disable-next-line @next/next/no-img-element -- venue photos come from any host
         <img src={item.image_url} alt="" className="aspect-[4/3] w-full rounded-xl object-cover" />

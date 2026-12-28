@@ -191,6 +191,7 @@ export function refreshCart(cart: CartState, menu: MenuDish[]): CartState {
     return {
       ...line,
       name: dish.name,
+      ...(option && { optionLabel: option.label }),
       price: unitPrice(Number(option?.price ?? dish.price), groups, ids),
       ...(line.choices && { choices }),
       allergenStatus: worstStatus(dish.allergen_status, groups, ids),

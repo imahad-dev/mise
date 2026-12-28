@@ -122,7 +122,12 @@ export default function GuestMenuPage({
   const [cartOpen, setCartOpen] = useState(false);
   const [dishOpen, setDishOpen] = useState<MenuItem | null>(null);
   // Stable, or the dish page's Back handler re-runs and pushes another history entry.
-  const closeDish = useCallback(() => setDishOpen(null), []);
+  const closeDish = useCallback(() => {
+    setDishOpen(null);
+    setDishChanged(false);
+  }, []);
+  // The dish page opened because the guest's pick is gone: it says so, as it covers the order bar.
+  const [dishChanged, setDishChanged] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const { status, reload: loadStatus } = useTableStatus();
@@ -377,7 +382,10 @@ export default function GuestMenuPage({
         }
         setCartOpen(false);
         setNotice(dict.dish.changed);
-        if (dish) setDishOpen(dish);
+        if (dish) {
+          setDishOpen(dish);
+          setDishChanged(true);
+        }
       } else if (outcome === "allergen" || outcome === "prices_changed") {
         // The owner edited a dish since it went in the cart: show its new price and warning.
         const fresh = await fetchMenu();
@@ -781,6 +789,7 @@ export default function GuestMenuPage({
         <DishSheet
           key={dishOpen.id}
           item={dishOpen}
+          note={dishChanged ? dict.dish.changed : null}
           lang={lang}
           dict={dict}
           formatPrice={formatPrice}

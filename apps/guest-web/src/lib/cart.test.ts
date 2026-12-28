@@ -259,12 +259,12 @@ describe("refreshCart", () => {
 
   it("prices a line from its size and choices", () => {
     const choice = { id: "c1", label: "Extra", price_delta: "50", allergens: [], is_vegetarian: true, is_vegan: true, available: true, is_default: false, allergen_status: "unverified" as const, matched_allergens: [] };
-    const sized = { ...line, optionId: "full", choices: [{ id: "c1", group: "Add", kind: "add" as const, label: "Extra", priceDelta: 20 }] };
+    const sized = { ...line, optionId: "full", optionLabel: "Large", choices: [{ id: "c1", group: "Add", kind: "add" as const, label: "Extra", priceDelta: 20 }] };
     const next = refreshCart({ ...cart, items: [sized] }, [{
       id: "d1", name: "Korma", price: "900", allergen_status: "no_declared_match",
       options: [{ id: "full", label: "Full", price: "1800" }],
       choice_groups: [{ id: "g", label: "Add", kind: "add", min_select: 0, max_select: 1, choices: [choice] }],
     }]);
-    expect(next.items[0]).toMatchObject({ price: 1850, allergenStatus: "unverified", choices: [{ priceDelta: 50 }] });
+    expect(next.items[0]).toMatchObject({ optionLabel: "Full", price: 1850, allergenStatus: "unverified", choices: [{ priceDelta: 50 }] });
   });
 });

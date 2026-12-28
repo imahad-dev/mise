@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ANGEETHI, OWNER, TIKKA, acknowledgeAllergens, demoApi, openTable, openTableMenu, placeOrder, resetVenue, shown, sql, venueTables } from "./helpers";
+import { ANGEETHI, OWNER, TIKKA, acknowledgeAllergens, demoApi, openTable, openTableMenu, placeOrder, resetVenue, sql, venueTables } from "./helpers";
 
 // An owner corrects a dish while a guest already has it in the cart.
 const DISH = "Garlic Naan";
@@ -153,7 +153,7 @@ test("an owner gives a dish sizes, and a guest whose size is removed chooses aga
     await guest.getByRole("button", { name: /View order/ }).click();
     await acknowledgeAllergens(guest);
     await guest.getByRole("button", { name: "Confirm Order" }).click();
-    await expect(shown(guest, "This dish has changed. Please choose again.")).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveText("This dish has changed. Please choose again.");
     await expect(page.getByRole("radio", { name: /Small/ })).toBeVisible();
     await expect(page.getByRole("radio", { name: /Large/ })).toBeHidden();
     await guest.screenshot({ path: "test-results/screens/guest-size-gone-375.png" });
