@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { allergenWords } from "../lib/kitchen";
 import type { OwnerMenuItem } from "../lib/menu";
 import { ALLERGENS, serverMessage } from "./ChoiceEditor";
@@ -44,9 +44,8 @@ const start = (d: Details, languages: string[]) => ({
   }),
   category: d.category,
   // A dish with sizes is priced by them; the server keeps the dish's own price at the cheapest.
-  amounts: d.sizes.length
-    ? d.sizes.map((s) => ({ id: s.id, label: s.label, ...amounts(s) }))
-    : [{ id: "", label: "", ...amounts(d) }],
+  own: amounts(d),
+  sizes: d.sizes.map((s) => ({ id: s.id, isNew: false, label: s.label, ...amounts(s) })),
   allergens: ALLERGENS.filter((a) => d.allergens.includes(a)),
   is_vegetarian: d.is_vegetarian,
   is_vegan: d.is_vegan,
@@ -61,9 +60,15 @@ function changes(from: Form, to: Form): Record<string, unknown> {
     if (JSON.stringify(from[key]) === JSON.stringify(to[key])) continue;
     if (key === "translations") {
       body.translations = to.translations.filter((t, i) => JSON.stringify(t) !== JSON.stringify(from.translations[i]));
-    } else if (key !== "amounts") body[key] = to[key];
-    else if (to.amounts[0].id) body.sizes = to.amounts.map(({ id, price, unit_cost }) => ({ id, price, unit_cost }));
-    else Object.assign(body, { price: to.amounts[0].price, unit_cost: to.amounts[0].unit_cost });
+    } else if (key === "sizes") {
+      const before = new Map(from.sizes.map((s) => [s.id, JSON.stringify(s)]));
+      const sizes = to.sizes.filter((s) => before.get(s.id) !== JSON.stringify(s));
+      const removed = from.sizes.filter((s) => !to.sizes.some((x) => x.id === s.id));
+      if (sizes.length) body.sizes = sizes.map(({ id, isNew, ...rest }) => (isNew ? rest : { id, ...rest }));
+      if (removed.length) body.remove_sizes = removed.map((s) => s.id);
+    } else if (key === "own") {
+      if (!to.sizes.length) Object.assign(body, to.own);
+    } else body[key] = to[key];
   }
   return body;
 }
@@ -71,6 +76,8 @@ function changes(from: Form, to: Form): Record<string, unknown> {
 const label13 = "block text-[13px] text-ink-muted";
 const input = "field mt-1 block w-full";
 const check = "flex min-h-11 cursor-pointer items-center gap-1.5";
+const PRICES = [["price", "Price"], ["unit_cost", "Cost"]] as const;
+const money = { type: "number", required: true, min: 0, max: 99999999.99, step: "0.01", inputMode: "decimal" } as const;
 const box = "size-5 shrink-0 accent-terracotta";
 
 /** Everything a guest reads about a dish: its name, section, price, allergens and diet. */
@@ -79,6 +86,7 @@ export function DishEditor({ slug, dish, languages, sections, onSaved, onUnsaved
   const [form, setForm] = useState(saved);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const added = useRef(0);
   const body = changes(saved, form);
   const unsaved = Object.keys(body).length > 0;
   useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
@@ -86,8 +94,18 @@ export function DishEditor({ slug, dish, languages, sections, onSaved, onUnsaved
   const set = (part: Partial<Form>) => setForm((f) => ({ ...f, ...part }));
   const setText = (i: number, part: Partial<Form["translations"][number]>) =>
     set({ translations: form.translations.map((t, j) => (j === i ? { ...t, ...part } : t)) });
-  const setAmount = (i: number, part: { price?: string; unit_cost?: string }) =>
-    set({ amounts: form.amounts.map((a, j) => (j === i ? { ...a, ...part } : a)) });
+  const setSize = (id: string, part: Partial<Form["sizes"][number]>) =>
+    set({ sizes: form.sizes.map((s) => (s.id === id ? { ...s, ...part } : s)) });
+  const addSize = () => {
+    // The dish's own price becomes its first size's.
+    const start = form.sizes.length ? { price: "", unit_cost: "" } : form.own;
+    set({ sizes: [...form.sizes, { id: `new-${added.current++}`, isNew: true, label: "", ...start }] });
+  };
+  const removeSize = (gone: Form["sizes"][number]) => {
+    const sizes = form.sizes.filter((s) => s.id !== gone.id);
+    // Without sizes the dish is priced on its own again, from the last one.
+    set({ sizes, ...(!sizes.length && { own: { price: gone.price, unit_cost: gone.unit_cost } }) });
+  };
   // In the list's own order, so ticking and unticking one is no change.
   const toggle = (a: string) =>
     set({ allergens: ALLERGENS.filter((x) => (x === a) !== form.allergens.includes(x)) });
@@ -108,7 +126,10 @@ export function DishEditor({ slug, dish, languages, sections, onSaved, onUnsaved
         setError(serverMessage(answer?.detail));
         return;
       }
-      setSaved(form);
+      // From the answer: a new size has its id now.
+      const next = start(answer, languages);
+      setSaved(next);
+      setForm(next);
       onSaved(answer);
     } catch {
       setError("The dish wasn't saved. Check your connection and try again.");
@@ -144,16 +165,40 @@ export function DishEditor({ slug, dish, languages, sections, onSaved, onUnsaved
           <input required maxLength={60} list="menu-sections" value={form.category} onChange={(e) => set({ category: e.target.value })} className={input} />
           <datalist id="menu-sections">{sections.map((s) => <option key={s} value={s} />)}</datalist>
         </label>
-        {form.amounts.map((a, i) => (
-          <div key={a.id} className="grid grid-cols-2 gap-3">
-            {(["price", "unit_cost"] as const).map((k) => (
+        {form.sizes.length === 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            {PRICES.map(([k, name]) => (
               <label key={k} className={label13}>
-                {`${a.label} ${k === "price" ? "Price" : "Cost"}`.trim()}
-                <input type="number" required min={0} max={99999999.99} step="0.01" inputMode="decimal" value={a[k]} onChange={(e) => setAmount(i, { [k]: e.target.value })} className={input} />
+                {name}
+                <input {...money} value={form.own[k]} onChange={(e) => set({ own: { ...form.own, [k]: e.target.value } })} className={input} />
               </label>
             ))}
           </div>
-        ))}
+        )}
+        {form.sizes.map((s, i) => {
+          const name = s.label.trim() || `Size ${i + 1}`;
+          return (
+            <fieldset key={s.id} className="space-y-2 border-t border-line pt-3">
+              <legend className="sr-only">{name}</legend>
+              <div className="flex items-end gap-3">
+                <label className={`${label13} grow`}>
+                  {`Size ${i + 1}`}
+                  <input required maxLength={40} value={s.label} onChange={(e) => setSize(s.id, { label: e.target.value })} className={input} />
+                </label>
+                <button type="button" aria-label={`Remove size ${name}`} onClick={() => removeSize(s)} className="btn-quiet">Remove</button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {PRICES.map(([k, what]) => (
+                  <label key={k} className={label13}>
+                    {`${name} ${what}`}
+                    <input {...money} value={s[k]} onChange={(e) => setSize(s.id, { [k]: e.target.value })} className={input} />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          );
+        })}
+        <button type="button" onClick={addSize} className="btn-quiet">Add a size</button>
         <fieldset>
           <legend className={label13}>Contains</legend>
           <div className="grid grid-cols-2 gap-x-3 sm:grid-cols-3">

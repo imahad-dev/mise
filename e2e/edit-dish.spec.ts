@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ANGEETHI, OWNER, TIKKA, acknowledgeAllergens, openTable, openTableMenu, placeOrder, resetVenue, sql, venueTables } from "./helpers";
+import { ANGEETHI, OWNER, TIKKA, acknowledgeAllergens, demoApi, openTable, openTableMenu, placeOrder, resetVenue, shown, sql, venueTables } from "./helpers";
 
 // An owner corrects a dish while a guest already has it in the cart.
 const DISH = "Garlic Naan";
@@ -112,4 +112,63 @@ test("an owner adds a dish, checks it, and removes it again", async ({ browser }
     sql(`DELETE FROM menu_item WHERE id IN (SELECT menu_item_id FROM menu_translation WHERE name = '${NAME}')`);
     await resetVenue(ANGEETHI);
   }
+});
+
+test("an owner gives a dish sizes, and a guest whose size is removed chooses again", async ({ browser }) => {
+  test.setTimeout(120_000);
+  await resetVenue(TIKKA);
+  await openTable(TIKKA, "T1");
+  const phone = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const desk = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  try {
+    const owner = await desk.newPage();
+    expect((await owner.request.post(`${OWNER}/api/auth/demo-login`, { data: { role: "owner" } })).ok()).toBeTruthy();
+    await owner.addInitScript((slug) => localStorage.setItem("mise.venue", slug), TIKKA);
+    await owner.goto(`${OWNER}/menu`);
+    await owner.getByRole("button", { name: `Edit, ${DISH}` }).click();
+    const sheet = owner.getByRole("dialog", { name: DISH });
+    await sheet.getByRole("button", { name: "Add a size" }).click();
+    await sheet.getByLabel("Size 1", { exact: true }).fill("Small");
+    await sheet.getByRole("button", { name: "Add a size" }).click();
+    await sheet.getByLabel("Size 2", { exact: true }).fill("Large");
+    await sheet.getByLabel("Large Price").fill("6.50");
+    await sheet.getByLabel("Large Cost").fill("1.20");
+    await sheet.getByLabel("Large Price").scrollIntoViewIfNeeded();
+    await owner.screenshot({ path: "test-results/screens/dish-sizes-390.png" });
+    await sheet.getByRole("button", { name: "Save dish" }).click();
+    await expect(sheet.getByLabel("Large serves from")).toBeVisible();
+
+    const guest = await phone.newPage();
+    await openTableMenu(guest, (await venueTables(TIKKA)).T1.qr_token);
+    await guest.getByRole("button", { name: `Add ${DISH}`, exact: true }).click();
+    const page = guest.getByRole("dialog", { name: DISH });
+    await page.getByRole("radio", { name: /Large/ }).check({ force: true });
+    await guest.screenshot({ path: "test-results/screens/guest-new-sizes-375.png" });
+    await page.getByRole("button", { name: /£6\.50/ }).click();
+
+    await sheet.getByRole("button", { name: "Remove size Large" }).click();
+    await sheet.getByRole("button", { name: "Save dish" }).click();
+    await expect(sheet.getByLabel("Large serves from")).toBeHidden();
+
+    await guest.getByRole("button", { name: /View order/ }).click();
+    await acknowledgeAllergens(guest);
+    await guest.getByRole("button", { name: "Confirm Order" }).click();
+    await expect(shown(guest, "This dish has changed. Please choose again.")).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Small/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Large/ })).toBeHidden();
+    await guest.screenshot({ path: "test-results/screens/guest-size-gone-375.png" });
+  } finally {
+    await phone.close();
+    await desk.close();
+    await resetVenue(TIKKA);
+    const api = await demoApi("owner", TIKKA);
+    expect((await api.post(`/api/restaurants/${TIKKA}/demo/reset`)).ok()).toBeTruthy();
+    await api.dispose();
+  }
+  // The demo reset puts the menu back as it was, without the sizes.
+  const sizes = sql(
+    `SELECT count(*) FROM menu_item_option o JOIN menu_translation t USING (menu_item_id) JOIN menu_item m ON m.id = o.menu_item_id
+     JOIN restaurant r ON r.id = m.restaurant_id WHERE r.slug = '${TIKKA}' AND t.name = '${DISH}'`,
+  );
+  expect(sizes).toBe("0");
 });

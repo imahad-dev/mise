@@ -204,3 +204,111 @@ async def test_owner_adds_the_name_a_photo_left_out(client, db_session, named):
     assert {t["language"]: t["name"] for t in got["translations"]} == {"en": "Kroma", "ur": "قورمہ"}
     mine = (await client.get("/api/restaurants")).json()["restaurants"]
     assert [v["languages"] for v in mine if v["slug"] == r.slug] == [["en", "ur"]]
+
+
+SMALL = {"label": "Small", "price": "300", "unit_cost": "90", "serves_min": 1}
+
+
+async def test_owner_adds_renames_and_removes_sizes(client, db_session, venue):  # noqa: F811
+    r, _, sized, half, full = venue
+    half.translations = {"ur": "ہاف"}
+    await db_session.flush()
+    url = _url(r, sized)
+    # Full takes the removed size's name, and a new size takes Full's, in one save.
+    body = {
+        "sizes": [{"id": str(full.id), "label": "Half"}, {**SMALL, "label": "Full"}],
+        "remove_sizes": [str(half.id)],
+    }
+    resp = await client.patch(url, json=body)
+    assert resp.status_code == 200, resp.text
+    got = resp.json()
+    assert [(s["label"], s["price"], s["serves_min"]) for s in got["sizes"]] == [
+        ("Half", "1700.00", None),
+        ("Full", "300.00", 1),
+    ]
+    assert got["sizes"][0]["id"] == str(full.id)
+    assert (got["price"], got["unit_cost"]) == ("300.00", "90.00")
+    log = await db_session.scalar(
+        select(AuditLog.payload).where(
+            AuditLog.restaurant_id == r.id, AuditLog.event_type == "owner_dish_edit"
+        )
+    )
+    assert log["before"]["sizes"][str(half.id)][0] == "Half"
+
+    # Without sizes the dish has its own price again, set in the same save.
+    everything = [s["id"] for s in got["sizes"]]
+    got = (await client.patch(url, json={"remove_sizes": everything, "price": "500"})).json()
+    assert (got["sizes"], got["price"]) == ([], "500.00")
+
+
+async def test_a_renamed_size_loses_the_old_translation(client, db_session, venue):  # noqa: F811
+    r, _, sized, half, _ = venue
+    half.translations = {"ur": "ہاف"}
+    await db_session.flush()
+    await client.patch(_url(r, sized), json={"sizes": [{"id": str(half.id), "price": "950"}]})
+    await db_session.refresh(half)
+    assert half.translations == {"ur": "ہاف"}
+    await client.patch(_url(r, sized), json={"sizes": [{"id": str(half.id), "label": "Small"}]})
+    await db_session.refresh(half)
+    assert (half.label, half.translations) == ("Small", {})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"sizes": [{"label": "Small", "price": "300"}]},  # no cost
+        {"sizes": [{**SMALL, "label": " "}]},
+        {"sizes": [{**SMALL, "label": "half"}]},  # already has Half
+        {"sizes": [SMALL, SMALL]},
+        {"sizes": [{**SMALL, "label": "Gluten-free"}]},
+        {"sizes": [SMALL], "price": "500"},
+    ],
+)
+async def test_unusable_sizes_change_nothing(client, venue, bad):  # noqa: F811
+    r, _, sized, *_ = venue
+    assert (await client.patch(_url(r, sized), json=bad)).status_code == 422
+
+
+async def test_a_dish_that_gets_sizes_stops_serving_as_a_whole(client, venue):  # noqa: F811
+    r, plain, *_ = venue
+    await client.patch(_url(r, plain), json={"serves_min": 4})
+    got = (await client.patch(_url(r, plain), json={"sizes": [SMALL]})).json()
+    assert (got["serves_min"], got["sizes"][0]["serves_min"]) == (None, 1)
+
+
+async def test_a_new_dish_can_come_with_sizes(client, db_session, tv):  # noqa: F811
+    await as_member(client, db_session, tv.r.id, "owner")
+    base = f"/api/restaurants/{tv.r.slug}/menu-items"
+    unpriced = {k: v for k, v in NEW.items() if k not in ("price", "unit_cost")}
+    large = {"label": "Large", "price": "500", "unit_cost": "150"}
+    made = await client.post(base, json={**unpriced, "sizes": [large, SMALL]})
+    assert made.status_code == 201, made.text
+    assert [s["label"] for s in made.json()["sizes"]] == ["Large", "Small"]
+    assert made.json()["price"] == "300.00"
+    assert (await client.post(base, json=unpriced)).status_code == 422
+    assert (await client.post(base, json={**NEW, "sizes": [SMALL]})).status_code == 422
+
+
+async def test_a_guest_whose_size_is_gone_chooses_again(client, db_session, tv):  # noqa: F811
+    await open_table(db_session, tv.t1.id)
+    await as_member(client, db_session, tv.r.id, "owner")
+    url = f"/api/restaurants/{tv.r.slug}/menu-items/{tv.naan.id}"
+    big = {**SMALL, "label": "Big"}
+    small, large = (await client.patch(url, json={"sizes": [SMALL, big]})).json()["sizes"]
+
+    async def order(option_id):
+        line = {"menu_item_id": str(tv.naan.id), "option_id": option_id, "quantity": 1}
+        return await post_order(client, tv.s1, tv.naan, items=[line])
+
+    kept = await order(small["id"])
+    assert kept.status_code == 201, kept.text
+    assert (await client.patch(url, json={"remove_sizes": [small["id"]]})).status_code == 200
+    for stale in (small["id"], None):
+        refused = await order(stale)
+        assert refused.status_code == 422
+        changed = {"error": "choices_changed", "menu_item_id": str(tv.naan.id)}
+        assert refused.json()["detail"] == changed
+    assert (await client.get(f"/api/orders/{kept.json()['id']}")).json()["items"][0][
+        "option_label"
+    ] == "Small"
+    assert (await order(large["id"])).status_code == 201

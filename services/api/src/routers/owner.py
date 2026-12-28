@@ -40,6 +40,7 @@ from src.schemas.owner import (
     PatchMenuItemRequest,
     PatchMenuText,
     PatchSettingsRequest,
+    PatchSize,
     SettingsResponse,
     SimulateOrdersRequest,
     SimulateOrdersResponse,
@@ -53,6 +54,7 @@ from src.services import pay_forward
 from src.services.analytics import Window
 from src.services.bills import lock_open_bill
 from src.services.brief import compute_brief, compute_whatif, local_today
+from src.services.choices import check_label
 from src.services.menu_ingest import ingest_menu_from_image
 from src.services.narrative import narrate
 from src.services.payment_details import PaymentDetailsError, validate_payment_details
@@ -99,6 +101,58 @@ def _write_texts(item: MenuItem, texts: list[PatchMenuText], offered: list[str])
         row.name, row.description = text.name, text.description or None
 
 
+async def _write_sizes(
+    db: AsyncSession, item: MenuItem, sizes: list[PatchSize], remove: list[uuid.UUID]
+) -> None:
+    """Remove, change and add sizes; the dish then costs what its cheapest size does."""
+    had_sizes = bool(item.options)
+    for o in [o for o in item.options if o.id in remove]:
+        item.options.remove(o)
+    by_id = {o.id: o for o in item.options}
+    if any(s.id is not None and s.id not in by_id for s in sizes):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Size not found")
+
+    renamed = {s.id: s.label for s in sizes if s.id and s.label and s.label != by_id[s.id].label}
+    labels = [renamed.get(o.id, o.label) for o in item.options]
+    labels += [s.label for s in sizes if s.id is None]
+    for label in [*renamed.values(), *(s.label for s in sizes if s.id is None)]:
+        check_label(label)
+    if len({x.casefold() for x in labels}) < len(labels):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Two sizes of a dish can't have the same name",
+        )
+    # Names are unique in the database: free the old ones before a new or renamed size takes them.
+    for size_id in renamed:
+        by_id[size_id].label = str(size_id)
+    await db.flush()
+
+    for s in sizes:
+        if s.id is None:
+            size = MenuItemOption(
+                id=uuid.uuid4(),
+                label=s.label,
+                sort_order=max((o.sort_order for o in item.options), default=-1) + 1,
+            )
+            item.options.append(size)
+        else:
+            size = by_id[s.id]
+        if s.id in renamed:
+            # The old translation names the old size; guests read the new name until there is one.
+            size.label, size.translations = renamed[s.id], {}
+        if {"serves_min", "serves_max"} & s.model_fields_set:
+            size.serves_min, size.serves_max = s.serves_min, s.serves_max
+        if s.price is not None:
+            size.price = s.price
+        if s.unit_cost is not None:
+            size.unit_cost = s.unit_cost
+    if item.options:
+        cheapest = min(item.options, key=lambda o: o.price)
+        item.price, item.unit_cost = cheapest.price, cheapest.unit_cost
+        if not had_sizes:  # each size has its own from now on
+            item.serves_min = item.serves_max = None
+
+
 def _dish_details(item: MenuItem) -> dict[str, object]:
     """What a guest reads and pays, for the audit log."""
     return {
@@ -106,7 +160,7 @@ def _dish_details(item: MenuItem) -> dict[str, object]:
         "price": str(item.price),
         "unit_cost": str(item.unit_cost),
         "translations": {t.language: [t.name, t.description] for t in item.translations},
-        "sizes": {str(o.id): [str(o.price), str(o.unit_cost)] for o in item.options},
+        "sizes": {str(o.id): [o.label, str(o.price), str(o.unit_cost)] for o in item.options},
     }
 
 
@@ -220,9 +274,10 @@ async def create_menu_item(
         translations=[],
         options=[],
         choice_groups=[],
-        **payload.model_dump(exclude={"translations"}),
+        **payload.model_dump(exclude={"translations", "sizes"}),
     )
     _write_texts(item, payload.translations, restaurant.languages)
+    await _write_sizes(db, item, payload.sizes, [])
     _check_diet(item)
     db.add(item)
     db.add(
@@ -295,15 +350,14 @@ async def patch_menu_item(
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Menu item not found")
 
-    if payload.price is not None or payload.unit_cost is not None:
-        has_options = await db.scalar(
-            select(MenuItemOption.id).where(MenuItemOption.menu_item_id == item.id).limit(1)
+    sized = any(o.id not in payload.remove_sizes for o in item.options) or any(
+        s.id is None for s in payload.sizes or []
+    )
+    if sized and (payload.price is not None or payload.unit_cost is not None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Edit the size prices instead",
         )
-        if has_options is not None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Edit the size prices instead",
-            )
 
     if payload.is_pay_forward is not None and payload.is_pay_forward != item.is_pay_forward:
         if payload.is_pay_forward:
@@ -399,20 +453,8 @@ async def patch_menu_item(
         item.serves_max = payload.serves_max
     if "spice_level" in payload.model_fields_set:  # sent as null clears it
         item.spice_level = payload.spice_level
-    if payload.sizes:
-        by_id = {o.id: o for o in item.options}
-        for s in payload.sizes:
-            size = by_id.get(s.id)
-            if size is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Size not found")
-            if {"serves_min", "serves_max"} & s.model_fields_set:
-                size.serves_min, size.serves_max = s.serves_min, s.serves_max
-            if s.price is not None:
-                size.price = s.price
-            if s.unit_cost is not None:
-                size.unit_cost = s.unit_cost
-        cheapest = min(item.options, key=lambda o: o.price)
-        item.price, item.unit_cost = cheapest.price, cheapest.unit_cost
+    if payload.sizes or payload.remove_sizes:
+        await _write_sizes(db, item, payload.sizes or [], payload.remove_sizes)
 
     details_after = _dish_details(item)
     if details_after != details_before:

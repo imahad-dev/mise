@@ -387,7 +387,8 @@ def test_actions_for_option_rows_carry_ids_and_prep_names_the_dish():
     }
     classes, thresholds = classify_menu(totals)
     names = row_names(totals, {"k": "Chicken Karahi", "m": "Mutton Karahi"})
-    prices = {key: (20.0, 10.0) for key in totals}
+    # As current_prices gives them: every dish on the menu, and each of its sizes.
+    prices = {key: (20.0, 10.0) for key in ["k", "m", *totals]}
     point = {"date": "2026-10-21", "daypart": "dinner", "forecast": 4.0, "lo": 2.0, "hi": 6.0}
     fc = {"points": [{**point, "item_id": "k"}, {**point, "item_id": "m", "forecast": 3.0}]}
 
@@ -405,6 +406,11 @@ def test_actions_for_option_rows_carry_ids_and_prep_names_the_dish():
     for a in money:
         assert a["item_id"] in {"k", "m"} and a["option_id"] is not None
         assert " — " in a["item"]
+
+    # A dish or size taken off the menu gets no advice.
+    left = {key: p for key, p in prices.items() if key == "m" or key == "m:half"}
+    after = build_actions(totals, classes, thresholds, fc, names, left)
+    assert {a["item"] for a in after} == {"Mutton Karahi — ½ kg", "Mutton Karahi"}
 
 
 # --- Narration: invented numbers and LLM-down template path ---

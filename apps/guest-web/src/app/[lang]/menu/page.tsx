@@ -206,7 +206,7 @@ export default function GuestMenuPage({
           const ids = (line.choices ?? []).map((c) => c.choice_id);
           const picks = pickedChoices(groups, ids);
           // A dish whose size or choices have gone stays out: never swapped for something else.
-          if (!item || item.available === false || (line.option_id && !option) || picks.length !== ids.length) continue;
+          if (!item || item.available === false || (line.option_id && !option) || (!line.option_id && item.options?.length) || picks.length !== ids.length) continue;
           updated = addToCart(
             {
               menuItemId: item.id,
@@ -370,7 +370,7 @@ export default function GuestMenuPage({
         const dish = fresh?.items.find((i) => i.id === id);
         // Only the lines the fresh menu refuses go; without a fresh menu the cart stays as it is.
         if (id && dish) {
-          const stale = staleLines(cart.items, id, dish.choice_groups ?? []);
+          const stale = staleLines(cart.items, id, dish.choice_groups ?? [], dish.options);
           const next = { ...cart, items: cart.items.filter((i) => !stale.includes(i)) };
           saveCart(next);
           setCart(next);

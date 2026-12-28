@@ -340,6 +340,7 @@ export default function MenuManagementPage() {
             <section>
               <h3 className="text-[17px]">Serves</h3>
               <ServesEditor
+                key={dish.sizes.map((s) => `${s.id}${s.label}`).join()}
                 slug={slug}
                 itemId={dish.id}
                 servesMin={dish.serves_min}

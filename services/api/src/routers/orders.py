@@ -306,15 +306,11 @@ async def create_order(
     for req in payload.items:
         item = found_items[req.menu_item_id]
         opts = {o.id: o for o in item.options}
-        if opts and req.option_id is None:
+        # The owner may have added or removed sizes since: the guest chooses again.
+        if req.option_id not in (opts or {None}):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Choose a size for {item.id}",
-            )
-        if req.option_id is not None and req.option_id not in opts:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Unknown option for {item.id}",
+                detail={"error": "choices_changed", "menu_item_id": str(item.id)},
             )
         line_options.append(opts.get(req.option_id))
 

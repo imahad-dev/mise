@@ -128,16 +128,24 @@ Money = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2, allow_in
 
 
 class PatchSize(BaseModel):
-    """A size's amounts; its serves are a pair, kept when neither is sent."""
+    """A size to change, or a new one when it has no id.
 
-    id: uuid.UUID
+    Its serves are a pair, kept when neither is sent.
+    """
+
+    id: uuid.UUID | None = None
+    label: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None
+    ) = None
     price: Money | None = None
     unit_cost: Money | None = None
     serves_min: int | None = Field(default=None, ge=1, le=50)
     serves_max: int | None = Field(default=None, ge=1, le=50)
 
     @model_validator(mode="after")
-    def _serves_ok(self) -> "PatchSize":
+    def _size_ok(self) -> "PatchSize":
+        if self.id is None and None in (self.label, self.price, self.unit_cost):
+            raise ValueError("A new size needs a name, a price and a cost")
         _check_serves(self.serves_min, self.serves_max)
         return self
 
@@ -192,12 +200,21 @@ class CreateMenuItemRequest(BaseModel):
     # One must be in the venue's default language: the kitchen and bills print that name.
     translations: list[PatchMenuText] = Field(..., min_length=1)
     category: Section
-    price: Money
-    unit_cost: Money
+    # A dish with sizes is priced by them instead.
+    price: Money | None = None
+    unit_cost: Money | None = None
+    sizes: list[PatchSize] = Field(default=[], max_length=20)
     allergens: list[EU14Allergen] = []
     is_vegetarian: bool = False
     is_vegan: bool = False
     is_gluten_free: bool = False
+
+    @model_validator(mode="after")
+    def _priced_once(self) -> "CreateMenuItemRequest":
+        own = [self.price, self.unit_cost]
+        if (own != [None, None]) if self.sizes else (None in own):
+            raise ValueError("A dish needs either a price and a cost, or sizes")
+        return self
 
 
 class PatchMenuItemRequest(BaseModel):
@@ -221,7 +238,9 @@ class PatchMenuItemRequest(BaseModel):
     serves_min: int | None = Field(default=None, ge=1, le=50)
     serves_max: int | None = Field(default=None, ge=1, le=50)
     spice_level: int | None = Field(default=None, ge=0, le=3, strict=True)
-    sizes: list[PatchSize] | None = None
+    sizes: list[PatchSize] | None = Field(default=None, max_length=20)
+    # Explicit, so a screen that never saw a size can't remove it. One already gone is ignored.
+    remove_sizes: list[uuid.UUID] = []
 
     @model_validator(mode="after")
     def _serves_ok(self) -> "PatchMenuItemRequest":

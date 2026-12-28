@@ -1636,9 +1636,14 @@ export interface components {
             /** Category */
             category: string;
             /** Price */
-            price: number | string;
+            price?: number | string | null;
             /** Unit Cost */
-            unit_cost: number | string;
+            unit_cost?: number | string | null;
+            /**
+             * Sizes
+             * @default []
+             */
+            sizes: components["schemas"]["PatchSize"][];
             /**
              * Allergens
              * @default []
@@ -2946,6 +2951,11 @@ export interface components {
             spice_level?: number | null;
             /** Sizes */
             sizes?: components["schemas"]["PatchSize"][] | null;
+            /**
+             * Remove Sizes
+             * @default []
+             */
+            remove_sizes: string[];
         };
         /**
          * PatchMenuText
@@ -2985,14 +2995,15 @@ export interface components {
         };
         /**
          * PatchSize
-         * @description A size's amounts; its serves are a pair, kept when neither is sent.
+         * @description A size to change, or a new one when it has no id.
+         *
+         *     Its serves are a pair, kept when neither is sent.
          */
         PatchSize: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
+            /** Id */
+            id?: string | null;
+            /** Label */
+            label?: string | null;
             /** Price */
             price?: number | string | null;
             /** Unit Cost */

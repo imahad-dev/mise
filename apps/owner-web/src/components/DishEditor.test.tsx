@@ -16,7 +16,7 @@ const dish = {
   translations: [{ language: "en", name: "Kroma", description: null }],
 } as unknown as OwnerMenuItem;
 
-function setup(over: Partial<OwnerMenuItem> = {}, reply = () => new Response("{}"), languages = ["en"]) {
+function setup(over: Partial<OwnerMenuItem> = {}, reply = () => new Response(JSON.stringify({ ...dish, ...over })), languages = ["en"]) {
   const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => reply());
   vi.stubGlobal("fetch", fetchMock);
   const onSaved = vi.fn();
@@ -63,9 +63,36 @@ describe("DishEditor", () => {
     type("Full Price", "1800");
     save();
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    // Only the size that changed: another screen may have edited the other one.
+    expect(sent()).toEqual({ sizes: [{ id: "s2", label: "Full", price: "1800", unit_cost: "300" }] });
+  });
+
+  it("gives a dish sizes, the first at the dish's own price", async () => {
+    const { onSaved, sent } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Add a size" }));
+    type("Size 1", "Half");
+    fireEvent.click(screen.getByRole("button", { name: "Add a size" }));
+    type("Size 2", "Full");
+    type("Full Price", "1700");
+    type("Full Cost", "600");
+    save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(sent()).toEqual({
-      sizes: [{ id: "s1", price: "900", unit_cost: "300" }, { id: "s2", price: "1800", unit_cost: "300" }],
+      sizes: [{ label: "Half", price: "900", unit_cost: "300" }, { label: "Full", price: "1700", unit_cost: "600" }],
     });
+  });
+
+  it("removes sizes, and prices the dish on its own once none are left", async () => {
+    const size = (id: string, label: string, price: string) => ({ id, label, price, unit_cost: "300.00", serves_min: null, serves_max: null });
+    const { onSaved, onUnsaved, sent } = setup({ sizes: [size("s1", "Half", "900.00"), size("s2", "Full", "1700.00")] });
+    fireEvent.click(screen.getByRole("button", { name: "Add a size" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove size Size 3" }));
+    expect(onUnsaved).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByRole("button", { name: "Remove size Half" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove size Full" }));
+    save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent()).toEqual({ remove_sizes: ["s1", "s2"], price: "1700", unit_cost: "300" });
   });
 
   it("shows the server's reason and keeps what was typed", async () => {

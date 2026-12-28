@@ -62,13 +62,15 @@ export function toggle(group: ChoiceGroup, picked: string[], id: string): string
  * The cart lines of `dishId` that the dish's current groups refuse, as the server does for
  * choices_changed: a choice no longer on the menu, or a group's count outside min..max.
  */
-export function staleLines<T extends { menuItemId: string; choices?: { id: string }[] }>(
+export function staleLines<T extends { menuItemId: string; optionId?: string; choices?: { id: string }[] }>(
   items: T[],
   dishId: string,
   groups: ChoiceGroup[],
+  sizes: { id: string }[] = [],
 ): T[] {
   return items.filter((item) => {
     if (item.menuItemId !== dishId) return false;
+    if (sizes.length ? !sizes.some((s) => s.id === item.optionId) : item.optionId) return true;
     const ids = (item.choices ?? []).map((c) => c.id);
     const known = ids.every((id) => groups.some((g) => g.choices.some((c) => c.id === id)));
     return !known || firstMissing(groups, ids) !== null || groups.some((g) => inGroup(g, ids).length > g.max_select);

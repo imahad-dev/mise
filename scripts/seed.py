@@ -413,13 +413,23 @@ async def seed_data(
             if item_uuid in existing_items_by_id
             else {}
         )
-        wanted_ids = set()
-        for position, opt_data in enumerate(options_data):
-            opt_id = uuid.uuid5(
+        option_ids = [
+            uuid.uuid5(
                 SEED_ITEM_NAMESPACE,
-                f"{restaurant.slug}:{item_data['key']}:{opt_data['label']}",
+                f"{restaurant.slug}:{item_data['key']}:{o['label']}",
             )
-            wanted_ids.add(opt_id)
+            for o in options_data
+        ]
+        # First free the names an owner has given other sizes: they are unique per dish.
+        for opt_id, opt in existing_options.items():
+            if opt_id in option_ids:
+                opt.label = str(opt_id)
+            else:
+                await session.delete(opt)
+        await session.flush()
+        for position, (opt_id, opt_data) in enumerate(
+            zip(option_ids, options_data, strict=True)
+        ):
             if opt_id in existing_options:
                 opt = existing_options[opt_id]
                 opt.label = opt_data["label"]
@@ -443,9 +453,6 @@ async def seed_data(
                         sort_order=position,
                     )
                 )
-        for opt_id, opt in existing_options.items():
-            if opt_id not in wanted_ids:
-                await session.delete(opt)
         await session.flush()  # a just-created item must exist before its choices
         await seed_choices(session, restaurant.slug, item_data, target_item.id)
 

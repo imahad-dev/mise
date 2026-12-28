@@ -4684,6 +4684,9 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Price"
@@ -4696,9 +4699,21 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Unit Cost"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/PatchSize"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Sizes",
+            "default": []
           },
           "allergens": {
             "items": {
@@ -4743,9 +4758,7 @@
         "type": "object",
         "required": [
           "translations",
-          "category",
-          "price",
-          "unit_cost"
+          "category"
         ],
         "title": "CreateMenuItemRequest",
         "description": "A dish the owner types in; it waits for the allergen check like one read from a photo."
@@ -8537,13 +8550,23 @@
                 "items": {
                   "$ref": "#/components/schemas/PatchSize"
                 },
-                "type": "array"
+                "type": "array",
+                "maxItems": 20
               },
               {
                 "type": "null"
               }
             ],
             "title": "Sizes"
+          },
+          "remove_sizes": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Remove Sizes",
+            "default": []
           }
         },
         "type": "object",
@@ -8698,9 +8721,29 @@
       "PatchSize": {
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
           },
           "price": {
             "anyOf": [
@@ -8760,11 +8803,8 @@
           }
         },
         "type": "object",
-        "required": [
-          "id"
-        ],
         "title": "PatchSize",
-        "description": "A size's amounts; its serves are a pair, kept when neither is sent."
+        "description": "A size to change, or a new one when it has no id.\n\nIts serves are a pair, kept when neither is sent."
       },
       "PayForwardTotals": {
         "properties": {
