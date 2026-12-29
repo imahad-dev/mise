@@ -126,6 +126,14 @@ describe("cartChoiceText", () => {
 });
 
 describe("staleLines", () => {
+  it("finds lines whose size is gone, or that need one now", () => {
+    const plain = { menuItemId: "naan" };
+    const half = { menuItemId: "naan", optionId: "h" };
+    const full = { menuItemId: "naan", optionId: "f" };
+    expect(staleLines([plain, half, full], "naan", [], [{ id: "f" }])).toEqual([plain, half]);
+    expect(staleLines([plain, half], "naan", [], [])).toEqual([half]);
+  });
+
   const line = (dish: string, ids: string[]) => ({ menuItemId: dish, choices: ids.map((id) => ({ id })) as CartChoice[] });
   const shots: ChoiceGroup = { ...extras, choices: [c("milk"), c("oat")] }; // "shot" was deleted
 

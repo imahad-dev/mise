@@ -9,6 +9,7 @@ import {
   hasAllergenRisk,
   saveCart,
   lineKey,
+  refreshCart,
   toOrderPayload,
 } from "./cart";
 
@@ -238,5 +239,32 @@ describe("Cart and idempotency-key management", () => {
       expect(addToCart(karahi, 1).items.map((i) => i.quantity)).toEqual([2]);
       expect(updateCartItemQuantity("karahi", 0).items).toEqual([]);
     });
+  });
+});
+
+describe("refreshCart", () => {
+  const line = { menuItemId: "d1", name: "Korma", price: 900, quantity: 2, allergenStatus: "no_declared_match" as const, matchedAllergens: [] };
+  const cart = { ...createEmptyCart(), acknowledged: true, items: [line, { ...line, menuItemId: "gone" }] };
+
+  it("takes the new price and allergen warning, and leaves a dish the menu lost alone", () => {
+    const next = refreshCart(cart, [
+      { id: "d1", name: "Korma", price: "950.00", allergen_status: "contains", matched_allergens: ["milk"] },
+    ]);
+    expect(next.items[0]).toEqual({ ...line, price: 950, allergenStatus: "contains", matchedAllergens: ["milk"] });
+    expect(next.items[1]).toEqual({ ...line, menuItemId: "gone" });
+    expect(next.acknowledged).toBe(false);
+    expect(next.idempotencyKey).toBe(cart.idempotencyKey);
+    expect(toOrderPayload(next).expected_total).toBe("3700.00");
+  });
+
+  it("prices a line from its size and choices", () => {
+    const choice = { id: "c1", label: "Extra", price_delta: "50", allergens: [], is_vegetarian: true, is_vegan: true, available: true, is_default: false, allergen_status: "unverified" as const, matched_allergens: [] };
+    const sized = { ...line, optionId: "full", optionLabel: "Large", choices: [{ id: "c1", group: "Add", kind: "add" as const, label: "Extra", priceDelta: 20 }] };
+    const next = refreshCart({ ...cart, items: [sized] }, [{
+      id: "d1", name: "Korma", price: "900", allergen_status: "no_declared_match",
+      options: [{ id: "full", label: "Full", price: "1800" }],
+      choice_groups: [{ id: "g", label: "Add", kind: "add", min_select: 0, max_select: 1, choices: [choice] }],
+    }]);
+    expect(next.items[0]).toMatchObject({ optionLabel: "Full", price: 1850, allergenStatus: "unverified", choices: [{ priceDelta: 50 }] });
   });
 });

@@ -20,13 +20,16 @@ from src.inference.client import (
 from src.models.audit import AuditLog
 from src.models.bill import Bill
 from src.models.dining_table import DiningTable
-from src.models.menu import MenuChoiceGroup, MenuItem, MenuItemOption
+from src.models.menu import MenuChoiceGroup, MenuItem, MenuItemOption, MenuTranslation
 from src.models.order import Order
 from src.models.restaurant import Restaurant
 from src.models.sitting import TableSitting
 from src.redis_client import publish_declined, redis_client
 from src.request_limits import enforce_ip_limit
 from src.schemas.owner import (
+    ANIMAL,
+    SEAFOOD,
+    CreateMenuItemRequest,
     DailyBriefResponse,
     MenuIngestRequest,
     MenuIngestResponse,
@@ -35,7 +38,9 @@ from src.schemas.owner import (
     OwnerSize,
     OwnerTableResponse,
     PatchMenuItemRequest,
+    PatchMenuText,
     PatchSettingsRequest,
+    PatchSize,
     SettingsResponse,
     SimulateOrdersRequest,
     SimulateOrdersResponse,
@@ -49,6 +54,7 @@ from src.services import pay_forward
 from src.services.analytics import Window
 from src.services.bills import lock_open_bill
 from src.services.brief import compute_brief, compute_whatif, local_today
+from src.services.choices import check_label
 from src.services.menu_ingest import ingest_menu_from_image
 from src.services.narrative import narrate
 from src.services.payment_details import PaymentDetailsError, validate_payment_details
@@ -65,6 +71,97 @@ from src.services.tax import TaxRateError, charge_for, jurisdiction_of
 
 router = APIRouter(prefix="/api/restaurants/{slug}", tags=["owner"])
 logger = logging.getLogger(__name__)
+
+
+def _check_diet(item: MenuItem) -> None:
+    """Refuse a diet claim the dish's own allergens contradict, before the database does."""
+    found = set(item.allergens)
+    if item.is_vegan and (not item.is_vegetarian or ANIMAL & found):
+        detail = "A vegan dish must be vegetarian and can't contain milk, eggs, fish or shellfish"
+    elif item.is_vegetarian and SEAFOOD & found:
+        detail = "A vegetarian dish can't contain fish or shellfish"
+    elif item.is_gluten_free and "gluten" in found:
+        detail = "A gluten-free dish can't contain gluten"
+    else:
+        return
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+def _write_texts(item: MenuItem, texts: list[PatchMenuText], offered: list[str]) -> None:
+    for text in texts:
+        row = next((t for t in item.translations if t.language == text.language), None)
+        if row is None:
+            if text.language not in offered:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="This venue doesn't offer that language",
+                )
+            row = MenuTranslation(language=text.language)
+            item.translations.append(row)
+        row.name, row.description = text.name, text.description or None
+
+
+async def _write_sizes(
+    db: AsyncSession, item: MenuItem, sizes: list[PatchSize], remove: list[uuid.UUID]
+) -> None:
+    """Remove, change and add sizes; the dish then costs what its cheapest size does."""
+    had_sizes = bool(item.options)
+    for o in [o for o in item.options if o.id in remove]:
+        item.options.remove(o)
+    by_id = {o.id: o for o in item.options}
+    if any(s.id is not None and s.id not in by_id for s in sizes):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Size not found")
+
+    renamed = {s.id: s.label for s in sizes if s.id and s.label and s.label != by_id[s.id].label}
+    labels = [renamed.get(o.id, o.label) for o in item.options]
+    labels += [s.label for s in sizes if s.id is None]
+    for label in [*renamed.values(), *(s.label for s in sizes if s.id is None)]:
+        check_label(label)
+    if len({x.casefold() for x in labels}) < len(labels):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Two sizes of a dish can't have the same name",
+        )
+    # Names are unique in the database: free the old ones before a new or renamed size takes them.
+    for size_id in renamed:
+        by_id[size_id].label = str(size_id)
+    await db.flush()
+
+    for s in sizes:
+        if s.id is None:
+            size = MenuItemOption(
+                id=uuid.uuid4(),
+                label=s.label,
+                sort_order=max((o.sort_order for o in item.options), default=-1) + 1,
+            )
+            item.options.append(size)
+        else:
+            size = by_id[s.id]
+        if s.id in renamed:
+            # The old translation names the old size; guests read the new name until there is one.
+            size.label, size.translations = renamed[s.id], {}
+        if {"serves_min", "serves_max"} & s.model_fields_set:
+            size.serves_min, size.serves_max = s.serves_min, s.serves_max
+        if s.price is not None:
+            size.price = s.price
+        if s.unit_cost is not None:
+            size.unit_cost = s.unit_cost
+    if item.options:
+        cheapest = min(item.options, key=lambda o: o.price)
+        item.price, item.unit_cost = cheapest.price, cheapest.unit_cost
+        if not had_sizes:  # each size has its own from now on
+            item.serves_min = item.serves_max = None
+
+
+def _dish_details(item: MenuItem) -> dict[str, object]:
+    """What a guest reads and pays, for the audit log."""
+    return {
+        "category": item.category,
+        "price": str(item.price),
+        "unit_cost": str(item.unit_cost),
+        "translations": {t.language: [t.name, t.description] for t in item.translations},
+        "sizes": {str(o.id): [o.label, str(o.price), str(o.unit_cost)] for o in item.options},
+    }
 
 
 def _build_owner_item_response(item: MenuItem) -> OwnerMenuItemResponse:
@@ -141,6 +238,74 @@ async def list_owner_menu_items(
     return [_build_owner_item_response(item) for item in items]
 
 
+@router.post(
+    "/menu-items",
+    response_model=OwnerMenuItemResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {"description": "Unauthenticated"},
+        403: {"description": "Unauthorized (Owner only)"},
+        404: {"description": "Restaurant not found"},
+        422: {"description": "A missing name, or a diet the allergens contradict"},
+    },
+)
+async def create_menu_item(
+    payload: CreateMenuItemRequest,
+    access: RestaurantAccess = Depends(owner_access),
+    db: AsyncSession = Depends(get_db),
+) -> OwnerMenuItemResponse:
+    """Add a dish at the end of the menu, hidden from guests until the owner checks it."""
+    restaurant = access.restaurant
+    if restaurant.default_language not in {t.language for t in payload.translations}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The dish needs a name in the menu's main language",
+        )
+    last = await db.scalar(
+        select(func.max(MenuItem.sort_order)).where(
+            MenuItem.restaurant_id == restaurant.id, MenuItem.deleted_at.is_(None)
+        )
+    )
+    item = MenuItem(
+        id=uuid.uuid4(),
+        restaurant_id=restaurant.id,
+        sort_order=0 if last is None else last + 1,
+        held=True,
+        translations=[],
+        options=[],
+        choice_groups=[],
+        **payload.model_dump(exclude={"translations", "sizes"}),
+    )
+    _write_texts(item, payload.translations, restaurant.languages)
+    await _write_sizes(db, item, payload.sizes, [])
+    _check_diet(item)
+    db.add(item)
+    db.add(
+        AuditLog(
+            restaurant_id=restaurant.id,
+            event_type="menu_item_added",
+            actor=f"user:{access.user.id}",
+            payload={
+                "menu_item_id": str(item.id),
+                "allergens": item.allergens,
+                **_dish_details(item),
+            },
+        )
+    )
+    await db.commit()
+    res = await db.execute(
+        select(MenuItem)
+        .options(
+            selectinload(MenuItem.translations),
+            selectinload(MenuItem.options),
+            selectinload(MenuItem.choice_groups).selectinload(MenuChoiceGroup.choices),
+        )
+        .execution_options(populate_existing=True)
+        .where(MenuItem.id == item.id)
+    )
+    return _build_owner_item_response(res.scalar_one())
+
+
 @router.patch(
     "/menu-items/{id}",
     response_model=OwnerMenuItemResponse,
@@ -162,6 +327,7 @@ async def patch_menu_item(
 
     Changing allergens or ingredients sets allergen_verified=False with audit log.
     Changing dietary flags sets dietary_verified=False with audit log.
+    Past orders keep the name and price they were placed with.
     """
     restaurant = access.restaurant
 
@@ -184,15 +350,14 @@ async def patch_menu_item(
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Menu item not found")
 
-    if payload.price is not None or payload.unit_cost is not None:
-        has_options = await db.scalar(
-            select(MenuItemOption.id).where(MenuItemOption.menu_item_id == item.id).limit(1)
+    sized = any(o.id not in payload.remove_sizes for o in item.options) or any(
+        s.id is None for s in payload.sizes or []
+    )
+    if sized and (payload.price is not None or payload.unit_cost is not None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Edit the size prices instead",
         )
-        if has_options is not None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Edit the size prices instead",
-            )
 
     if payload.is_pay_forward is not None and payload.is_pay_forward != item.is_pay_forward:
         if payload.is_pay_forward:
@@ -206,6 +371,10 @@ async def patch_menu_item(
             await pay_forward.ensure_can_remove(db, restaurant.id)
         item.is_pay_forward = payload.is_pay_forward
 
+    details_before = _dish_details(item)
+    _write_texts(item, payload.translations or [], restaurant.languages)
+    if payload.category is not None:
+        item.category = payload.category
     if payload.price is not None:
         item.price = payload.price
     if payload.unit_cost is not None:
@@ -276,18 +445,31 @@ async def patch_menu_item(
         )
         db.add(audit_diet)
 
+    if allergen_changed or veg_changed or vegan_changed or gf_changed:
+        _check_diet(item)
+
     if {"serves_min", "serves_max"} & payload.model_fields_set:
         item.serves_min = payload.serves_min
         item.serves_max = payload.serves_max
     if "spice_level" in payload.model_fields_set:  # sent as null clears it
         item.spice_level = payload.spice_level
-    if payload.sizes:
-        by_id = {o.id: o for o in item.options}
-        for s in payload.sizes:
-            size = by_id.get(s.id)
-            if size is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Size not found")
-            size.serves_min, size.serves_max = s.serves_min, s.serves_max
+    if payload.sizes or payload.remove_sizes:
+        await _write_sizes(db, item, payload.sizes or [], payload.remove_sizes)
+
+    details_after = _dish_details(item)
+    if details_after != details_before:
+        db.add(
+            AuditLog(
+                restaurant_id=restaurant.id,
+                event_type="owner_dish_edit",
+                actor=f"user:{access.user.id}",
+                payload={
+                    "menu_item_id": str(item.id),
+                    "before": details_before,
+                    "after": details_after,
+                },
+            )
+        )
 
     await db.commit()
     res_item = await db.execute(
@@ -321,7 +503,7 @@ async def verify_menu_item(
 ) -> OwnerMenuItemResponse:
     """Mark menu item as verified for both allergens and dietary preferences with audit log.
 
-    A dish read from a menu photo is shown to guests from now on.
+    A new dish is shown to guests from now on.
     """
     restaurant = access.restaurant
 

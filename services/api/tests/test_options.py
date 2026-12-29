@@ -14,6 +14,7 @@ from tests.helpers import approve_order, as_member, open_table
 from src.auth import GUEST_COOKIE_NAME, sign_value
 from src.models.dining_table import DiningTable
 from src.models.menu import MenuItem, MenuItemOption, MenuTranslation
+from src.models.order import Order, OrderItem
 from src.models.restaurant import Restaurant
 from src.models.session import GuestSession
 
@@ -233,3 +234,58 @@ async def test_identical_replay_returns_same_order(client, karahi_setup):
     assert again.json()["currency"] == "PKR"
     fetched = await client.get(f"/api/orders/{first.json()['id']}")
     assert fetched.status_code == 200 and fetched.json()["currency"] == "PKR"
+
+
+async def test_removed_dishes_and_sizes_keep_their_sales_but_get_no_advice(
+    client, db_session, karahi_setup
+):
+    s = karahi_setup
+    session = GuestSession(
+        restaurant_id=s.restaurant.id, language="en", expires_at=datetime.now(UTC)
+    )
+    db_session.add(session)
+    await db_session.flush()
+    lines = [(s.karahi, s.half, 1), (s.karahi, s.full, 2), (s.naan, None, 3)]
+    order = Order(
+        guest_session_id=session.id,
+        restaurant_id=s.restaurant.id,
+        idempotency_key=uuid.uuid4().hex,
+        status="bumped",
+        source="simulated",
+        total=Decimal("5480"),
+        payload_hash="x",
+        placed_at=datetime.now(UTC) - timedelta(days=2),
+        bumped_at=datetime.now(UTC) - timedelta(days=2),
+    )
+    order.items = [
+        OrderItem(
+            menu_item_id=item.id,
+            option_id=size.id if size else None,
+            option_label=size.label if size else None,
+            quantity=qty,
+            unit_price=(size or item).price,
+            unit_cost=(size or item).unit_cost,
+            item_name="x",
+            kitchen_name="x",
+            allergens=[],
+            allergen_verified=True,
+            allergen_status="no_declared_match",
+        )
+        for item, size, qty in lines
+    ]
+    db_session.add(order)
+    s.naan.deleted_at = datetime.now(UTC)
+    await db_session.flush()
+    await as_member(client, db_session, s.restaurant.id, "owner")
+    gone = {"remove_sizes": [str(s.half.id), str(s.full.id)], "price": "1000"}
+    url = f"/api/restaurants/{s.restaurant.slug}"
+    assert (await client.patch(f"{url}/menu-items/{s.karahi.id}", json=gone)).status_code == 200
+
+    brief = (await client.get(f"{url}/ai/brief")).json()
+    rows = {(m["name"], m["option_id"]): m["units"] for m in brief["menu_engineering"]}
+    assert rows == {
+        ("Chicken Karahi — Half", "removed:Half"): 1,
+        ("Chicken Karahi — Full", "removed:Full"): 2,
+        ("Naan", None): 3,
+    }
+    assert [a for a in brief["actions"] if a["type"] != "prep_target"] == []

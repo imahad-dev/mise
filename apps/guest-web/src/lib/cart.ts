@@ -1,4 +1,4 @@
-import type { CartChoice } from "./choices";
+import { matchedAllergens, pickedChoices, unitPrice, worstStatus, type AllergenStatus, type CartChoice, type ChoiceGroup } from "./choices";
 
 export interface CartItem {
   menuItemId: string;
@@ -169,6 +169,38 @@ export function calculateCartTotal(cart: CartState): number {
   return cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 }
 
+interface MenuDish {
+  id: string;
+  name: string;
+  price: string | number;
+  allergen_status: AllergenStatus;
+  matched_allergens?: string[];
+  options?: { id: string; label: string; price: string }[];
+  choice_groups?: ChoiceGroup[];
+}
+
+/** The cart with today's names, prices and allergen warnings; a line the menu no longer has stays as it was. */
+export function refreshCart(cart: CartState, menu: MenuDish[]): CartState {
+  const items = cart.items.map((line) => {
+    const dish = menu.find((d) => d.id === line.menuItemId);
+    const option = dish?.options?.find((o) => o.id === line.optionId);
+    const groups = dish?.choice_groups ?? [];
+    const ids = (line.choices ?? []).map((c) => c.id);
+    const choices = pickedChoices(groups, ids);
+    if (!dish || (line.optionId && !option) || choices.length !== ids.length) return line;
+    return {
+      ...line,
+      name: dish.name,
+      ...(option && { optionLabel: option.label }),
+      price: unitPrice(Number(option?.price ?? dish.price), groups, ids),
+      ...(line.choices && { choices }),
+      allergenStatus: worstStatus(dish.allergen_status, groups, ids),
+      matchedAllergens: matchedAllergens(dish.matched_allergens, groups, ids),
+    };
+  });
+  return { ...cart, items, acknowledged: false };
+}
+
 /** Body for POST /api/orders. */
 export function toOrderPayload(cart: CartState) {
   return {
@@ -181,5 +213,7 @@ export function toOrderPayload(cart: CartState) {
       notes: i.notes || null,
     })),
     acknowledge_allergen_risk: cart.acknowledged,
+    // Refused if the owner changed a price since: the guest never pays a total they did not see.
+    expected_total: calculateCartTotal(cart).toFixed(2),
   };
 }

@@ -110,16 +110,22 @@ def row_key(item_id: str, option_id: str | None) -> str:
 
 
 async def daily_item_sales(db: AsyncSession, w: Window) -> list[dict]:
-    """Units, revenue and cost per (item, option) per local day per daypart."""
+    """Units, revenue and cost per (item, option) per local day per daypart.
+
+    A size the owner removed keeps its own row by its name, with an id no live size has.
+    """
     rows = await db.execute(
         text(
-            f"SELECT oi.menu_item_id, oi.option_id, max(oi.option_label), "
+            "SELECT oi.menu_item_id, "
+            "coalesce(CAST(oi.option_id AS text), 'removed:' || oi.option_label), "
+            "coalesce(max(mo.label), max(oi.option_label)), "
             f"CAST({_LOCAL} AS date) AS d, "
             f"CASE WHEN extract(hour FROM {_LOCAL}) < {LUNCH_END_HOUR} "
             "THEN 'lunch' ELSE 'dinner' END AS daypart, "
             f"sum(oi.quantity), sum(oi.quantity * oi.unit_price / {_NET}), "
             "sum(oi.quantity * oi.unit_cost) "
-            f"FROM orders o JOIN order_item oi ON oi.order_id = o.id {_BILL} WHERE {_SCOPE} "
+            f"FROM orders o JOIN order_item oi ON oi.order_id = o.id "
+            f"LEFT JOIN menu_item_option mo ON mo.id = oi.option_id {_BILL} WHERE {_SCOPE} "
             "GROUP BY 1, 2, 4, 5 ORDER BY 4, 1, 2, 5"
         ),
         w.params(),
@@ -127,7 +133,7 @@ async def daily_item_sales(db: AsyncSession, w: Window) -> list[dict]:
     return [
         {
             "item_id": str(item_id),
-            "option_id": str(option_id) if option_id else None,
+            "option_id": option_id,
             "option_label": label,
             "date": d,
             "daypart": daypart,

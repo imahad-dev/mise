@@ -195,7 +195,7 @@ async def _check_table_code(session: GuestSession, sitting: TableSitting, code: 
         403: {"description": "The table code is required or wrong"},
         409: {
             "description": "Table not open, already sent under this key (with its order_id), "
-            "unavailable items or choices, or allergen ack required"
+            "unavailable items or choices, allergen ack required, or prices changed"
         },
         429: {"description": "Too many orders or wrong table codes from this phone"},
     },
@@ -269,7 +269,6 @@ async def create_order(
         .where(
             MenuItem.id.in_(item_ids),
             MenuItem.restaurant_id == session.restaurant_id,
-            MenuItem.deleted_at.is_(None),
             MenuItem.held.is_(False),
         )
     )
@@ -285,11 +284,11 @@ async def create_order(
             detail=f"Menu items not found: {missing}",
         )
 
-    # 3. Check item availability
+    # 3. Check item availability; a dish the owner removed is told like a sold-out one
     unavailable_items = [
         {"menu_item_id": str(item.id), "category": item.category}
         for item in found_items.values()
-        if not item.available or not can_be_ordered(item)
+        if item.deleted_at is not None or not item.available or not can_be_ordered(item)
     ]
     if unavailable_items:
         raise HTTPException(
@@ -307,15 +306,11 @@ async def create_order(
     for req in payload.items:
         item = found_items[req.menu_item_id]
         opts = {o.id: o for o in item.options}
-        if opts and req.option_id is None:
+        # The owner may have added or removed sizes since: the guest chooses again.
+        if req.option_id not in (opts or {None}):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Choose a size for {item.id}",
-            )
-        if req.option_id is not None and req.option_id not in opts:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Unknown option for {item.id}",
+                detail={"error": "choices_changed", "menu_item_id": str(item.id)},
             )
         line_options.append(opts.get(req.option_id))
 
@@ -367,6 +362,10 @@ async def create_order(
         for req, opt, chosen in zip(payload.items, line_options, line_choices, strict=True)
     ]
     total = sum((line_total(oi) for oi in order_items), Decimal("0.00"))
+    if payload.expected_total is not None and payload.expected_total != total:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail={"error": "prices_changed"}
+        )
 
     has_conflict = bool(conflict_items)
     ack_recorded = has_conflict and bool(payload.acknowledge_allergen_risk)

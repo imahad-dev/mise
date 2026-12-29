@@ -7,7 +7,7 @@ import MenuManagementPage from "./page";
 
 // Stable objects: the page's loader depends on them, so fresh ones every render would loop.
 const { venueValue, slugRef } = vi.hoisted(() => ({
-  venueValue: { venue: { slug: "v", currency: "GBP" } },
+  venueValue: { venue: { slug: "v", currency: "GBP", languages: ["en"] } },
   slugRef: { current: "v" },
 }));
 vi.mock("../../../lib/venue", () => ({
@@ -21,7 +21,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
 });
 beforeEach(() => {
-  venueValue.venue = { slug: "v", currency: "GBP" };
+  venueValue.venue = { slug: "v", currency: "GBP", languages: ["en"] };
 });
 afterEach(() => {
   cleanup();
@@ -84,7 +84,7 @@ describe("Menu page", () => {
   });
 
   it("puts the English name first when the API sends Urdu first, and prices a sized dish from its smallest", async () => {
-    venueValue.venue = { slug: "v", currency: "PKR" };
+    venueValue.venue = { slug: "v", currency: "PKR", languages: ["en"] };
     const size = (id: string, price: string, unit_cost: string) => ({ id, label: id, price, unit_cost, serves_min: null, serves_max: null });
     await open([item("1", "", {
       translations: [{ language: "ur", name: "چکن کڑاہی" }, { language: "en", name: "Chicken Karahi" }],
@@ -137,6 +137,51 @@ describe("Menu page", () => {
     for (const [url, init] of fetchMock.mock.calls.slice(1) as [string, RequestInit][]) {
       expect([url, init.method]).toEqual(["/api/restaurants/v/menu-items/1/verify", "POST"]);
     }
+  });
+
+  it("never marks a dish checked while the form shows allergens that aren't saved", async () => {
+    const fetchMock = await open([item("1", "Latte", { allergen_verified: false })]);
+    edit("Latte");
+    fireEvent.click(sheet().getByLabelText("milk"));
+    fireEvent.click(sheet().getByRole("button", { name: "Mark allergens and diet checked" }));
+    expect(sheet().getByRole("alert").textContent).toContain("Save the dish first");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds a dish by hand and opens it for its check", async () => {
+    const made = item("2", "Seekh Kebab", { held: true, allergen_verified: false, dietary_verified: false });
+    const fetchMock = await open([item("1", "Latte")], () => json(made, 201));
+    fireEvent.click(screen.getByRole("button", { name: "Add a dish" }));
+    const form = within(screen.getByRole("dialog", { name: "Add a dish" }));
+    for (const [label, value] of [["Name", "Seekh Kebab"], ["Section", "Grill"], ["Price", "12"], ["Cost", "4"]]) {
+      fireEvent.change(form.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(form.getByRole("button", { name: "Add dish" }));
+    const opened = within(await screen.findByRole("dialog", { name: "Seekh Kebab" }));
+    expect(opened.getByRole("button", { name: "Mark allergens and diet checked" })).toBeTruthy();
+    expect(row("Seekh Kebab").textContent).toContain("Not until checked");
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect([url, init.method]).toEqual(["/api/restaurants/v/menu-items", "POST"]);
+    expect(JSON.parse(String(init.body))).toEqual({
+      translations: [{ language: "en", name: "Seekh Kebab", description: "" }], category: "Grill", price: "12", unit_cost: "4",
+    });
+  });
+
+  it("removes a dish only after a second tap, and says why when it can't", async () => {
+    let status = 409;
+    const fetchMock = await open([item("1", "Latte"), item("2", "Naan")], () => json({ detail: "2 chai are still waiting" }, status));
+    edit("Latte");
+    fireEvent.click(sheet().getByRole("button", { name: "Remove this dish" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(sheet().getByRole("button", { name: "Remove it" }));
+    expect((await sheet().findByRole("alert")).textContent).toBe("2 chai are still waiting");
+    expect(row("Latte")).toBeTruthy();
+    status = 200;
+    fireEvent.click(sheet().getByRole("button", { name: "Remove it" }));
+    await waitFor(() => expect(screen.queryByRole("rowheader", { name: /Latte/ })).toBeNull());
+    expect(row("Naan")).toBeTruthy();
+    const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+    expect([url, init.method]).toEqual(["/api/restaurants/v/menu-items/1", "DELETE"]);
   });
 
   it("says a failed check inside the open sheet and leaves the dish unchecked", async () => {

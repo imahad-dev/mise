@@ -47,6 +47,7 @@ import {
   getCart,
   hasAllergenRisk,
   lineKey,
+  refreshCart,
   saveCart,
   setAllergenAcknowledged,
   toOrderPayload,
@@ -121,7 +122,12 @@ export default function GuestMenuPage({
   const [cartOpen, setCartOpen] = useState(false);
   const [dishOpen, setDishOpen] = useState<MenuItem | null>(null);
   // Stable, or the dish page's Back handler re-runs and pushes another history entry.
-  const closeDish = useCallback(() => setDishOpen(null), []);
+  const closeDish = useCallback(() => {
+    setDishOpen(null);
+    setDishChanged(false);
+  }, []);
+  // The dish page opened because the guest's pick is gone: it says so, as it covers the order bar.
+  const [dishChanged, setDishChanged] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const { status, reload: loadStatus } = useTableStatus();
@@ -205,7 +211,7 @@ export default function GuestMenuPage({
           const ids = (line.choices ?? []).map((c) => c.choice_id);
           const picks = pickedChoices(groups, ids);
           // A dish whose size or choices have gone stays out: never swapped for something else.
-          if (!item || item.available === false || (line.option_id && !option) || picks.length !== ids.length) continue;
+          if (!item || item.available === false || (line.option_id && !option) || (!line.option_id && item.options?.length) || picks.length !== ids.length) continue;
           updated = addToCart(
             {
               menuItemId: item.id,
@@ -369,21 +375,26 @@ export default function GuestMenuPage({
         const dish = fresh?.items.find((i) => i.id === id);
         // Only the lines the fresh menu refuses go; without a fresh menu the cart stays as it is.
         if (id && dish) {
-          const stale = staleLines(cart.items, id, dish.choice_groups ?? []);
+          const stale = staleLines(cart.items, id, dish.choice_groups ?? [], dish.options);
           const next = { ...cart, items: cart.items.filter((i) => !stale.includes(i)) };
           saveCart(next);
           setCart(next);
         }
         setCartOpen(false);
         setNotice(dict.dish.changed);
-        if (dish) setDishOpen(dish);
-      } else if (outcome === "allergen") {
-        showError(dict.ui.allergenWarningDescription);
-        setCart((c) => {
-          const next = { ...c, acknowledged: false };
-          saveCart(next);
-          return next;
-        });
+        if (dish) {
+          setDishOpen(dish);
+          setDishChanged(true);
+        }
+      } else if (outcome === "allergen" || outcome === "prices_changed") {
+        // The owner edited a dish since it went in the cart: show its new price and warning.
+        const fresh = await fetchMenu();
+        if (!fresh) return;
+        const next = refreshCart(cart, fresh.items);
+        saveCart(next);
+        setCart(next);
+        const repriced = calculateCartTotal(next) !== calculateCartTotal(cart);
+        showError(repriced ? dict.order.pricesChanged : dict.ui.allergenWarningDescription);
       } else {
         showError(
           {
@@ -778,6 +789,7 @@ export default function GuestMenuPage({
         <DishSheet
           key={dishOpen.id}
           item={dishOpen}
+          note={dishChanged ? dict.dish.changed : null}
           lang={lang}
           dict={dict}
           formatPrice={formatPrice}

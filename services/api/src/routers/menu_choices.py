@@ -12,6 +12,8 @@ from src.database import get_db
 from src.models.audit import AuditLog
 from src.models.menu import MenuChoice, MenuChoiceGroup, MenuItem
 from src.schemas.owner import (
+    ANIMAL,
+    SEAFOOD,
     CreateChoice,
     CreateChoiceGroup,
     OwnerChoice,
@@ -26,8 +28,6 @@ router = APIRouter(prefix="/api/restaurants/{slug}", tags=["owner"])
 
 MAX_GROUPS = 8
 MAX_CHOICES = 20
-ANIMAL = {"milk", "eggs", "fish", "crustaceans", "molluscs"}
-SEAFOOD = {"fish", "crustaceans", "molluscs"}
 
 
 def _refuse(detail: str) -> HTTPException:

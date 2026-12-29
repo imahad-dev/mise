@@ -96,7 +96,9 @@ Items with no sales in the window are not classified.
 **Portion rows.** A dish with sizes (`menu_item_option`) is analysed per (dish, size): "Chicken
 Karahi — ½ kg" and "Chicken Karahi — 1 kg" are separate rows with their own units and margins,
 because a half and a full portion sell and earn differently. Each row carries the dish's
-`item_id` and, for a size row, its `option_id` (null for a dish without sizes). The brief's actions
+`item_id` and, for a size row, its `option_id` (null for a dish without sizes). A size
+the owner removed keeps its own row under the name it was sold by, with the id `removed:<name>`; a
+removed dish or size stays in the sales figures but never in the brief's actions. The brief's actions
 name the row they apply to and carry the same two ids. The forecast stays per dish (its
 size rows summed). The What-if page works per dish: a price change applies to every size, and
 the current price it shows is the units-weighted average of the size prices (this is stated in

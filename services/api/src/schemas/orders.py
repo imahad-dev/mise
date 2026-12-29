@@ -38,6 +38,8 @@ class CreateOrderRequest(BaseModel):
     idempotency_key: str = Field(..., min_length=1)
     items: list[OrderItemRequest] = Field(..., min_length=1, max_length=50)
     acknowledge_allergen_risk: bool = False
+    # The total the guest was shown; refused when the menu's prices give another one.
+    expected_total: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
     # The table's 4-digit code, read aloud by the waiter; only asked once per phone and visit.
     code: str | None = Field(default=None, pattern=r"^[0-9]{4}$")
 

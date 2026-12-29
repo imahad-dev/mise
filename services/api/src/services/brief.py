@@ -77,12 +77,14 @@ async def current_prices(
 ) -> dict[str, tuple[float, float]]:
     """Current menu (price, unit_cost) per row key: the item id, and item:option per option.
 
+    Only what is still on the menu: a removed dish or size has no price.
+
     Prices exclude VAT where the venue's menu prices include it, like the sales figures.
     """
     factor = price_tax_factor(restaurant.tax_jurisdiction, local_today(restaurant))
     rows = await db.execute(
         select(MenuItem.id, MenuItem.price, MenuItem.unit_cost).where(
-            MenuItem.restaurant_id == restaurant.id
+            MenuItem.restaurant_id == restaurant.id, MenuItem.deleted_at.is_(None)
         )
     )
     prices = {str(i): (float(Decimal(p) / factor), float(c)) for i, p, c in rows.all()}
@@ -94,7 +96,7 @@ async def current_prices(
             MenuItemOption.unit_cost,
         )
         .join(MenuItem)
-        .where(MenuItem.restaurant_id == restaurant.id)
+        .where(MenuItem.restaurant_id == restaurant.id, MenuItem.deleted_at.is_(None))
     )
     for item_id, option_id, p, c in options.all():
         prices[analytics.row_key(str(item_id), str(option_id))] = (
@@ -202,8 +204,10 @@ def build_actions(
         return names.get(i, "Unknown item")
 
     money: list[dict] = []
+    # A removed dish or size can't be promoted, repriced, reviewed or prepared.
     by_class = {
-        c: [i for i, k in classes.items() if k == c] for c in ("puzzle", "plowhorse", "dog")
+        c: [i for i, k in classes.items() if k == c and i in prices]
+        for c in ("puzzle", "plowhorse", "dog")
     }
 
     for i in sorted(by_class["puzzle"], key=lambda i: -totals[i]["unit_margin"])[:2]:
@@ -227,8 +231,7 @@ def build_actions(
             }
         )
 
-    plowhorses = [i for i in by_class["plowhorse"] if i in prices]  # deleted items: skip
-    for i in sorted(plowhorses, key=lambda i: -totals[i]["units"])[:2]:
+    for i in sorted(by_class["plowhorse"], key=lambda i: -totals[i]["units"])[:2]:
         t = totals[i]
         price, cost = prices[i]
         base = baseline_for(i, name(i), t, price, cost)
@@ -283,7 +286,7 @@ def build_actions(
         first_day = min(p["date"] for p in fc["points"])
         per_item: dict[str, list[float]] = {}
         for p in fc["points"]:
-            if p["date"] == first_day:
+            if p["date"] == first_day and p["item_id"] in prices:
                 acc = per_item.setdefault(p["item_id"], [0.0, 0.0])
                 acc[0] += p["forecast"]
                 acc[1] += p["hi"]
@@ -591,14 +594,17 @@ async def compute_whatif(
     names = await item_names(db, restaurant)
     sources = await analytics.order_counts_by_source(db, w)
     totals = analytics.item_totals(await analytics.daily_item_sales(db, w), w.days / 7)
-    baselines = item_baselines(totals, names, await current_prices(db, restaurant))
+    prices = await current_prices(db, restaurant)
+    baselines = item_baselines(totals, names, prices)
     cur = restaurant.currency
     # Same rule as the brief: VAT-inclusive menu prices are analysed net of VAT.
     vat = price_tax_factor(restaurant.tax_jurisdiction, today) != 1
     net = " (excl. VAT)" if vat else ""
     result = run_whatif(scenario, baselines, params, lambda p: fmt_money(cur, p) + net)
     item_id = params.get("item_id")
-    if item_id and any(t["item_id"] == str(item_id) and t["option_id"] for t in totals.values()):
+    if item_id and any(
+        t["item_id"] == str(item_id) and t["option_id"] and k in prices for k, t in totals.items()
+    ):
         result["assumptions"].append(
             "The change applies to every portion. The price here is the average "
             "over the portions you sell."

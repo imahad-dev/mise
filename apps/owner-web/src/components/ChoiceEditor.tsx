@@ -55,7 +55,7 @@ interface Props {
 }
 
 // The server words its refusals for the owner; show them as they come.
-function serverMessage(detail: unknown): string {
+export function serverMessage(detail: unknown): string {
   if (typeof detail === "string") return detail;
   const first = Array.isArray(detail) ? detail[0] : null;
   if (first && typeof first.msg === "string") return first.msg.replace(/^Value error, /, "");

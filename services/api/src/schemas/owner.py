@@ -14,8 +14,12 @@ from pydantic import (
     model_validator,
 )
 
-from src.schemas.guest import EU14Allergen
+from src.schemas.guest import EU14Allergen, SupportedLanguage
 from src.services.google_link import is_google_review_link
+
+# Allergens that rule out a vegan and a vegetarian dish or choice.
+ANIMAL = {"milk", "eggs", "fish", "crustaceans", "molluscs"}
+SEAFOOD = {"fish", "crustaceans", "molluscs"}
 
 
 class OwnerMenuTranslation(BaseModel):
@@ -119,13 +123,29 @@ class OwnerSize(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class SizeServes(BaseModel):
-    id: uuid.UUID
+# An amount the owner types: exactly what a numeric(10, 2) column holds.
+Money = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2, allow_inf_nan=False)]
+
+
+class PatchSize(BaseModel):
+    """A size to change, or a new one when it has no id.
+
+    Its serves are a pair, kept when neither is sent.
+    """
+
+    id: uuid.UUID | None = None
+    label: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)] | None
+    ) = None
+    price: Money | None = None
+    unit_cost: Money | None = None
     serves_min: int | None = Field(default=None, ge=1, le=50)
     serves_max: int | None = Field(default=None, ge=1, le=50)
 
     @model_validator(mode="after")
-    def _serves_ok(self) -> "SizeServes":
+    def _size_ok(self) -> "PatchSize":
+        if self.id is None and None in (self.label, self.price, self.unit_cost):
+            raise ValueError("A new size needs a name, a price and a cost")
         _check_serves(self.serves_min, self.serves_max)
         return self
 
@@ -144,7 +164,7 @@ class OwnerMenuItemResponse(BaseModel):
     is_vegan: bool
     is_gluten_free: bool
     available: bool
-    # Read from a menu photo; guests don't see it until the owner checks it (POST .../verify).
+    # New; guests don't see it until the owner checks it (POST .../verify).
     held: bool
     featured: bool
     is_pay_forward: bool = False
@@ -161,9 +181,48 @@ class OwnerMenuItemResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PatchMenuText(BaseModel):
+    """A dish's name and description in one language, saved together."""
+
+    language: SupportedLanguage
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = (
+        None
+    )
+
+
+Section = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+class CreateMenuItemRequest(BaseModel):
+    """A dish the owner types in; it waits for the allergen check like one read from a photo."""
+
+    # One must be in the venue's default language: the kitchen and bills print that name.
+    translations: list[PatchMenuText] = Field(..., min_length=1)
+    category: Section
+    # A dish with sizes is priced by them instead.
+    price: Money | None = None
+    unit_cost: Money | None = None
+    sizes: list[PatchSize] = Field(default=[], max_length=20)
+    allergens: list[EU14Allergen] = []
+    is_vegetarian: bool = False
+    is_vegan: bool = False
+    is_gluten_free: bool = False
+
+    @model_validator(mode="after")
+    def _priced_once(self) -> "CreateMenuItemRequest":
+        own = [self.price, self.unit_cost]
+        if (own != [None, None]) if self.sizes else (None in own):
+            raise ValueError("A dish needs either a price and a cost, or sizes")
+        return self
+
+
 class PatchMenuItemRequest(BaseModel):
-    price: Decimal | None = Field(default=None, ge=Decimal("0.00"), allow_inf_nan=False)
-    unit_cost: Decimal | None = Field(default=None, ge=Decimal("0.00"), allow_inf_nan=False)
+    # In the venue's languages, or one the dish already has. A language not sent is kept.
+    translations: list[PatchMenuText] | None = None
+    category: Section | None = None
+    price: Money | None = None
+    unit_cost: Money | None = None
     available: bool | None = None
     featured: bool | None = None
     sort_order: int | None = None
@@ -179,7 +238,9 @@ class PatchMenuItemRequest(BaseModel):
     serves_min: int | None = Field(default=None, ge=1, le=50)
     serves_max: int | None = Field(default=None, ge=1, le=50)
     spice_level: int | None = Field(default=None, ge=0, le=3, strict=True)
-    sizes: list[SizeServes] | None = None
+    sizes: list[PatchSize] | None = Field(default=None, max_length=20)
+    # Explicit, so a screen that never saw a size can't remove it. One already gone is ignored.
+    remove_sizes: list[uuid.UUID] = []
 
     @model_validator(mode="after")
     def _serves_ok(self) -> "PatchMenuItemRequest":
@@ -301,6 +362,18 @@ class AIMenuItemParsed(BaseModel):
         if not isinstance(v, list):
             return v
         return [a.strip().lower().replace(" ", "_") if isinstance(a, str) else a for a in v]
+
+    @model_validator(mode="after")
+    def _allergens_win(self) -> "AIMenuItemParsed":
+        """A diet claim its own allergens contradict is dropped; the owner checks the rest."""
+        found = set(self.allergens)
+        if found & SEAFOOD:
+            self.is_vegetarian = False
+        if found & ANIMAL or not self.is_vegetarian:
+            self.is_vegan = False
+        if "gluten" in found:
+            self.is_gluten_free = False
+        return self
 
 
 class AIMenuIngestResult(BaseModel):

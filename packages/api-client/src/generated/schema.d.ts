@@ -872,7 +872,11 @@ export interface paths {
          */
         get: operations["list_owner_menu_items_api_restaurants__slug__menu_items_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Menu Item
+         * @description Add a dish at the end of the menu, hidden from guests until the owner checks it.
+         */
+        post: operations["create_menu_item_api_restaurants__slug__menu_items_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -902,6 +906,7 @@ export interface paths {
          *
          *     Changing allergens or ingredients sets allergen_verified=False with audit log.
          *     Changing dietary flags sets dietary_verified=False with audit log.
+         *     Past orders keep the name and price they were placed with.
          */
         patch: operations["patch_menu_item_api_restaurants__slug__menu_items__id__patch"];
         trace?: never;
@@ -919,7 +924,7 @@ export interface paths {
          * Verify Menu Item
          * @description Mark menu item as verified for both allergens and dietary preferences with audit log.
          *
-         *     A dish read from a menu photo is shown to guests from now on.
+         *     A new dish is shown to guests from now on.
          */
         post: operations["verify_menu_item_api_restaurants__slug__menu_items__id__verify_post"];
         delete?: never;
@@ -1621,6 +1626,45 @@ export interface components {
              */
             allergens_to_avoid: ("gluten" | "milk" | "eggs" | "fish" | "crustaceans" | "molluscs" | "tree_nuts" | "peanuts" | "soy" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin")[];
         };
+        /**
+         * CreateMenuItemRequest
+         * @description A dish the owner types in; it waits for the allergen check like one read from a photo.
+         */
+        CreateMenuItemRequest: {
+            /** Translations */
+            translations: components["schemas"]["PatchMenuText"][];
+            /** Category */
+            category: string;
+            /** Price */
+            price?: number | string | null;
+            /** Unit Cost */
+            unit_cost?: number | string | null;
+            /**
+             * Sizes
+             * @default []
+             */
+            sizes: components["schemas"]["PatchSize"][];
+            /**
+             * Allergens
+             * @default []
+             */
+            allergens: ("gluten" | "milk" | "eggs" | "fish" | "crustaceans" | "molluscs" | "tree_nuts" | "peanuts" | "soy" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin")[];
+            /**
+             * Is Vegetarian
+             * @default false
+             */
+            is_vegetarian: boolean;
+            /**
+             * Is Vegan
+             * @default false
+             */
+            is_vegan: boolean;
+            /**
+             * Is Gluten Free
+             * @default false
+             */
+            is_gluten_free: boolean;
+        };
         /** CreateOrderRequest */
         CreateOrderRequest: {
             /** Idempotency Key */
@@ -1632,6 +1676,8 @@ export interface components {
              * @default false
              */
             acknowledge_allergen_risk: boolean;
+            /** Expected Total */
+            expected_total?: number | string | null;
             /** Code */
             code?: string | null;
         };
@@ -2460,6 +2506,8 @@ export interface components {
             city: string | null;
             /** Currency */
             currency: string;
+            /** Languages */
+            languages: string[];
             /**
              * Role
              * @enum {string}
@@ -2869,6 +2917,10 @@ export interface components {
         };
         /** PatchMenuItemRequest */
         PatchMenuItemRequest: {
+            /** Translations */
+            translations?: components["schemas"]["PatchMenuText"][] | null;
+            /** Category */
+            category?: string | null;
             /** Price */
             price?: number | string | null;
             /** Unit Cost */
@@ -2898,7 +2950,27 @@ export interface components {
             /** Spice Level */
             spice_level?: number | null;
             /** Sizes */
-            sizes?: components["schemas"]["SizeServes"][] | null;
+            sizes?: components["schemas"]["PatchSize"][] | null;
+            /**
+             * Remove Sizes
+             * @default []
+             */
+            remove_sizes: string[];
+        };
+        /**
+         * PatchMenuText
+         * @description A dish's name and description in one language, saved together.
+         */
+        PatchMenuText: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "ur" | "ar";
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
         };
         /** PatchSettingsRequest */
         PatchSettingsRequest: {
@@ -2920,6 +2992,26 @@ export interface components {
             wifi_password?: string | null;
             /** Google Review Url */
             google_review_url?: string | null;
+        };
+        /**
+         * PatchSize
+         * @description A size to change, or a new one when it has no id.
+         *
+         *     Its serves are a pair, kept when neither is sent.
+         */
+        PatchSize: {
+            /** Id */
+            id?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Price */
+            price?: number | string | null;
+            /** Unit Cost */
+            unit_cost?: number | string | null;
+            /** Serves Min */
+            serves_min?: number | null;
+            /** Serves Max */
+            serves_max?: number | null;
         };
         /** PayForwardTotals */
         PayForwardTotals: {
@@ -3195,18 +3287,6 @@ export interface components {
             assumptions: {
                 [key: string]: unknown;
             };
-        };
-        /** SizeServes */
-        SizeServes: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Serves Min */
-            serves_min?: number | null;
-            /** Serves Max */
-            serves_max?: number | null;
         };
         /** SlowestHour */
         SlowestHour: {
@@ -4249,7 +4329,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Table not open, already sent under this key (with its order_id), unavailable items or choices, or allergen ack required */
+            /** @description Table not open, already sent under this key (with its order_id), unavailable items or choices, allergen ack required, or prices changed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5420,6 +5500,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    create_menu_item_api_restaurants__slug__menu_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMenuItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerMenuItemResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized (Owner only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Restaurant not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A missing name, or a diet the allergens contradict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

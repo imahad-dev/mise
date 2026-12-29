@@ -125,7 +125,8 @@ class MenuItem(Base):
         Boolean, nullable=False, server_default=text("false")
     )
     available: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
-    # Read from a menu photo and not checked by the owner yet: no guest may see or order it.
+    # New (typed in or read from a photo) and not checked by the owner yet: no guest may see or
+    # order it.
     held: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     featured: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     # How many people the dish feeds; a size's own figure overrides it.
