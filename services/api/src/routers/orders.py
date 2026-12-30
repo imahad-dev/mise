@@ -29,7 +29,7 @@ from src.models.sitting import TableSitting
 from src.redis_client import publish_declined, publish_event, redis_client
 from src.request_limits import enforce_session_limit
 from src.schemas.orders import CreateOrderRequest, OrderItemRequest, OrderResponse
-from src.services.allergen_service import compute_allergen_status
+from src.services.allergen_service import compute_allergen_status, warning_was_shown
 from src.services.bills import (
     VISIT_ENDED,
     lock_open_bill,
@@ -321,6 +321,7 @@ async def create_order(
 
     # 5. Check allergen conflict (dish and choices together) against the session's allergens
     conflict_items: list[dict] = []
+    unseen_warning = False
     for req, chosen in zip(payload.items, line_choices, strict=True):
         item = found_items[req.menu_item_id]
         allergens, verified = line_allergens(item, chosen)
@@ -340,8 +341,12 @@ async def create_order(
                     "matched_allergens": matched,
                 }
             )
+            unseen_warning |= not warning_was_shown(
+                s_val, matched, req.allergen_status, req.matched_allergens
+            )
 
-    if conflict_items and not payload.acknowledge_allergen_risk:
+    # One yes covers the whole cart, so it only counts for the warnings the cart showed.
+    if conflict_items and (unseen_warning or not payload.acknowledge_allergen_risk):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"error": "allergen_ack_required", "items": conflict_items},

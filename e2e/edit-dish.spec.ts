@@ -58,6 +58,46 @@ test("an owner's new price and allergens reach a cart before the guest can order
   }
 });
 
+test("a guest's yes to one dish's warning doesn't cover a warning that came later on another", async ({ browser }) => {
+  await resetVenue(TIKKA);
+  await openTable(TIKKA, "T1");
+  const OTHER = "Pilau Rice";
+  const row = (name: string) =>
+    sql(
+      `SELECT m.id, m.allergen_verified FROM menu_item m
+       JOIN restaurant r ON r.id = m.restaurant_id JOIN menu_translation t ON t.menu_item_id = m.id
+       WHERE r.slug = '${TIKKA}' AND t.language = 'en' AND t.name = '${name}'`,
+    ).split("|");
+  const [dish, other] = [row(DISH), row(OTHER)];
+  const check = ([id]: string[], verified: string) =>
+    sql(`UPDATE menu_item SET allergen_verified = '${verified}' WHERE id = '${id}'`);
+  const phone = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  try {
+    check(dish, "t");
+    check(other, "f");
+    const guest = await phone.newPage();
+    await openTableMenu(guest, (await venueTables(TIKKA)).T1.qr_token);
+    for (const name of [DISH, OTHER]) await guest.getByRole("button", { name: `Add ${name}`, exact: true }).click();
+    await guest.getByRole("button", { name: /View order/ }).click();
+    const cart = guest.getByRole("dialog", { name: "Your Order" });
+    const yes = cart.getByRole("checkbox");
+    await yes.check();
+    await expect(cart.locator("b", { hasText: OTHER })).not.toContainText(DISH);
+
+    check(dish, "f");
+    await cart.getByRole("button", { name: "Confirm Order" }).click();
+    await expect(cart.locator("b", { hasText: OTHER })).toContainText(DISH);
+    await expect(yes).not.toBeChecked();
+    await guest.screenshot({ path: "test-results/screens/new-warning-375.png" });
+    await placeOrder(guest);
+  } finally {
+    await phone.close();
+    check(dish, dish[1]);
+    check(other, other[1]);
+    await resetVenue(TIKKA);
+  }
+});
+
 test("an owner adds a dish, checks it, and removes it again", async ({ browser }) => {
   test.setTimeout(120_000);
   const NAME = `Seekh Kebab ${Date.now()}`;

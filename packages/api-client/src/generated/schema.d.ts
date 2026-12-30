@@ -2549,6 +2549,10 @@ export interface components {
             quantity: number;
             /** Notes */
             notes?: string | null;
+            /** Allergen Status */
+            allergen_status?: ("contains" | "unverified" | "no_declared_match") | null;
+            /** Matched Allergens */
+            matched_allergens?: ("gluten" | "milk" | "eggs" | "fish" | "crustaceans" | "molluscs" | "tree_nuts" | "peanuts" | "soy" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin")[];
         };
         /** OrderItemResponse */
         OrderItemResponse: {

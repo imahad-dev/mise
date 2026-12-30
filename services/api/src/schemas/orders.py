@@ -7,6 +7,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from src.schemas.guest import EU14Allergen
+from src.services.allergen_service import AllergenStatus
+
 MAX_ITEMS_PER_ORDER = 30  # portions across all lines
 
 
@@ -26,6 +29,10 @@ class OrderItemRequest(BaseModel):
     choice_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30)
     quantity: int = Field(..., ge=1, le=20)
     notes: str | None = Field(default=None, max_length=500)
+    # The allergen warning the guest was shown for this line. Never decides the status: an
+    # order whose real warning is worse than this is refused. Not sent: not compared.
+    allergen_status: AllergenStatus | None = None
+    matched_allergens: list[EU14Allergen] = Field(default_factory=list, max_length=14)
 
     @model_validator(mode="after")
     def _no_repeats(self) -> "OrderItemRequest":

@@ -207,8 +207,8 @@ describe("Cart and idempotency-key management", () => {
       addToCart(karahi, 1, full);
       addToCart({ ...karahi, menuItemId: "naan", name: "Naan", price: 60 });
       expect(toOrderPayload(getCart()).items).toEqual([
-        { menu_item_id: "karahi", option_id: "opt-full", quantity: 1, notes: null, choice_ids: [] },
-        { menu_item_id: "naan", option_id: null, quantity: 1, notes: null, choice_ids: [] },
+        expect.objectContaining({ menu_item_id: "karahi", option_id: "opt-full", quantity: 1, notes: null, choice_ids: [] }),
+        expect.objectContaining({ menu_item_id: "naan", option_id: null, quantity: 1, notes: null, choice_ids: [] }),
       ]);
     });
 
@@ -255,6 +255,11 @@ describe("refreshCart", () => {
     expect(next.acknowledged).toBe(false);
     expect(next.idempotencyKey).toBe(cart.idempotencyKey);
     expect(toOrderPayload(next).expected_total).toBe("3700.00");
+    // The server checks the yes against the warning each line showed.
+    expect(toOrderPayload(next).items).toMatchObject([
+      { allergen_status: "contains", matched_allergens: ["milk"] },
+      { allergen_status: "no_declared_match", matched_allergens: [] },
+    ]);
   });
 
   it("prices a line from its size and choices", () => {
