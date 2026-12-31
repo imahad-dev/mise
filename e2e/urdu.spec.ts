@@ -42,7 +42,7 @@ test.describe.serial("Urdu at Angeethi House", () => {
     await expect(group.getByRole("button")).toHaveText(["English", "اردو"]);
     await page.getByRole("button", { name: "اردو", exact: true }).click();
     await expect(page.locator('[dir="rtl"][lang="ur"]').first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "مینو دیکھیں" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "نہیں، مینو دکھائیں" })).toBeVisible();
   });
 
   test("the menu is Urdu, right-to-left, with Rs prices in Latin digits, from the first byte", async ({ page }) => {

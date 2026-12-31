@@ -56,6 +56,17 @@ describe("DishSheet serves", () => {
   });
 });
 
+describe("DishSheet allergens", () => {
+  it("shows the allergen chip unless the guest said they have no allergies", () => {
+    const item: DishSheetItem = { ...base, allergen_status: "unverified" };
+    show(item);
+    expect(screen.queryByTestId("allergen-chip-unverified")).not.toBeNull();
+    cleanup();
+    render(<DishSheet item={item} noAllergies lang="ur" dict={ur} formatPrice={(n) => String(n)} dietary={[]} onClose={() => {}} onAdd={() => {}} />);
+    expect(screen.queryByTestId("allergen-chip-unverified")).toBeNull();
+  });
+});
+
 describe("DishSheet spice", () => {
   it("shows the spice level when the venue set one, and nothing when it did not", () => {
     const { rerender } = show({ ...base, spice_level: 1 });

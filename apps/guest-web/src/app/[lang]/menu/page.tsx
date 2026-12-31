@@ -1,8 +1,11 @@
 "use client";
 
 import React, { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AllergenChip } from "../../../components/allergen-chip";
+import { AllergyLine } from "../../../components/AllergyPicker";
+import { CartTotal } from "../../../components/CartTotal";
 import { CallWaiter } from "../../../components/CallWaiter";
 import { CodeEntry } from "../../../components/CodeEntry";
 import { Masthead } from "../../../components/Masthead";
@@ -143,6 +146,9 @@ export default function GuestMenuPage({
     mode
   ];
   const barText = closedText ?? notice;
+  // Only a guest who named an allergy is warned and asked; while that is unknown, everyone is.
+  const noAllergies = status?.allergens_to_avoid?.length === 0;
+  const requiresAck = !noAllergies && hasAllergenRisk(cart);
 
   const lockedFor = Math.max(0, Math.ceil((lockedUntil - now) / 1000));
   useEffect(() => {
@@ -290,8 +296,7 @@ export default function GuestMenuPage({
       return;
     }
 
-    const risk = hasAllergenRisk(cart);
-    if (risk && !cart.acknowledged) {
+    if (requiresAck && !cart.acknowledged) {
       showError(dict.ui.allergenAckCheckbox);
       return;
     }
@@ -423,11 +428,20 @@ export default function GuestMenuPage({
     }
   };
 
+  // A changed allergy changes every warning: the menu's and those of the dishes already in the cart.
+  const handleNeedsSaved = async () => {
+    loadStatus();
+    const fresh = await fetchMenu();
+    if (!fresh) return;
+    const next = refreshCart(getCart(), fresh.items);
+    saveCart(next);
+    setCart(next);
+  };
+
   // Group items by category
   const categories = Array.from(new Set(menu?.items.map((i) => i.category) || []));
   const cartTotal = calculateCartTotal(cart);
   const cartCount = cartQuantity(cart.items);
-  const requiresAck = hasAllergenRisk(cart);
 
   const formatPrice = (amount: number) =>
     formatAmount(amount, menu?.restaurant?.currency || "EUR", lang);
@@ -451,7 +465,7 @@ export default function GuestMenuPage({
           <p className="text-sm text-danger-fg">{error || dict.ui.menuError}</p>
           <button
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-paper-2 text-xs font-medium rounded-xl hover:bg-line"
+            className="min-h-11 px-4 py-2 bg-paper-2 text-sm font-medium rounded-xl hover:bg-line"
           >
             {dict.ui.retry}
           </button>
@@ -501,30 +515,32 @@ export default function GuestMenuPage({
       <header className="sticky top-0 z-30 border-b border-line bg-paper/95 px-4 pt-4 backdrop-blur sm:px-6">
         <div className="mx-auto max-w-3xl">
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               {menu.table_label && (
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-muted">
                   {menu.table_kind === "counter" ? menu.table_label : `${dict.ui.table}: ${menu.table_label}`}
                 </p>
               )}
               <h1 className="text-2xl text-ink">{menu.restaurant.name}</h1>
-              {/* Counter bills carry no service charge. */}
-              {menu.table_kind !== "counter" && Number(menu.restaurant.service_charge_rate) > 0 && (
-                <p className="text-xs text-ink-muted">{serviceLine(menu.restaurant.service_charge_rate, dict.menu.serviceNotice, lang)}</p>
-              )}
               {menu.table_kind === "counter" && (
                 <p className="mt-0.5 text-sm font-semibold text-terracotta">{dict.counter.header}</p>
               )}
             </div>
             {mode !== "waiting" && <CallWaiter lang={lang} />}
           </div>
-          <p className="mt-0.5 text-xs text-ink-muted">{menuTaxNote(menu.restaurant.prices_include_tax, dict)}</p>
-          <nav aria-label={dict.ui.menuTitle} className="-mx-1 mt-3 flex gap-2 overflow-x-auto pb-3">
+          {status && (
+            <AllergyLine
+              lang={lang}
+              needs={{ allergens: status.allergens_to_avoid ?? [], diets: status.dietary_preferences ?? [] }}
+              onSaved={handleNeedsSaved}
+            />
+          )}
+          <nav aria-label={dict.ui.menuTitle} className="-mx-1 mt-1 flex gap-2 overflow-x-auto pb-3">
             {categories.map((cat) => (
               <a
                 key={cat}
                 href={`#${catId(cat)}`}
-                className="whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-line"
+                className="flex min-h-11 items-center whitespace-nowrap rounded-full border border-line px-4 text-sm font-semibold text-ink hover:bg-line"
               >
                 {cat}
               </a>
@@ -534,9 +550,16 @@ export default function GuestMenuPage({
       </header>
 
       <main className="mx-auto max-w-3xl space-y-8 px-4 py-4 sm:px-6">
+        <div className="text-sm text-ink-muted">
+          <p>{menuTaxNote(menu.restaurant.prices_include_tax, dict)}</p>
+          {/* Counter bills carry no service charge. */}
+          {menu.table_kind !== "counter" && Number(menu.restaurant.service_charge_rate) > 0 && (
+            <p>{serviceLine(menu.restaurant.service_charge_rate, dict.menu.serviceNotice, lang)}</p>
+          )}
+        </div>
         <FavouritesStrip items={menu.items} title={dict.menu.favourites} price={priceCell} onOpen={setDishOpen} />
         {categories.map((cat) => (
-          <section key={cat} id={catId(cat)} className="scroll-mt-32">
+          <section key={cat} id={catId(cat)} className="scroll-mt-48">
             <h2 className="border-b border-line pb-1 text-lg font-semibold italic text-terracotta">
               {cat}
             </h2>
@@ -555,7 +578,7 @@ export default function GuestMenuPage({
                           {isAvailable ? (
                             <button
                               type="button"
-                              className="text-start underline-offset-2 hover:underline"
+                              className="-my-2.5 min-h-11 py-2.5 text-start underline-offset-2 hover:underline"
                               onClick={() => setDishOpen(item)}
                             >
                               {item.name}
@@ -567,7 +590,7 @@ export default function GuestMenuPage({
                         <span className="whitespace-nowrap font-semibold text-ink">{priceCell(item)}</span>
                       </div>
                       {item.description && (
-                        <p className="mt-0.5 text-sm text-ink-muted">{item.description}</p>
+                        <p className="mt-0.5 text-base text-ink-muted">{item.description}</p>
                       )}
                       <div className="mt-2 flex items-center justify-between gap-3">
                         {/* Main ingredients; allergen and diet details live in the dish sheet. The list
@@ -593,7 +616,7 @@ export default function GuestMenuPage({
                             +
                           </Button>
                         ) : (
-                          <span className="text-xs italic text-ink-muted">{dict.ui.unavailable}</span>
+                          <span className="text-sm italic text-ink-muted">{dict.ui.unavailable}</span>
                         )}
                       </div>
                     </li>
@@ -604,10 +627,11 @@ export default function GuestMenuPage({
         ))}
       </main>
 
-      {/* One bottom stack: the assistant sits above the order bar, so neither covers a dish. The
-          stack lets taps through its empty width; only its cards and buttons catch them. */}
+      {/* One bottom stack: the assistant sits above the order bar, so neither covers a dish, and on
+          the start side, away from the dishes' + buttons. The stack lets taps through its empty
+          width; only its cards and buttons catch them. */}
       <div className="pointer-events-none fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md space-y-2">
-        <div className="flex justify-end">
+        <div className="flex items-end gap-2">
           <div className="pointer-events-auto">
             <ChatPanel
               locale={lang}
@@ -625,6 +649,14 @@ export default function GuestMenuPage({
               }}
             />
           </div>
+          {status?.latest_order_id && (
+            <Link
+              href={`/${lang}/orders/${status.latest_order_id}`}
+              className="btn-dark pointer-events-auto min-h-12 flex-1 text-base shadow-lg"
+            >
+              {status.latest_order_to_pay ? dict.menu.yourOrderPay : dict.menu.yourOrder}
+            </Link>
+          )}
         </div>
         {barText && (
           <div className="pointer-events-auto space-y-3 rounded-2xl border border-line bg-card p-4 shadow-lg">
@@ -645,7 +677,10 @@ export default function GuestMenuPage({
             <span>
               {dict.ui.checkout} · {cartCount}
             </span>
-            <span className="figure">{formatPrice(cartTotal)}</span>
+            <span>
+              <span className="figure">{formatPrice(cartTotal)}</span>
+              {!menu.restaurant.prices_include_tax && ` ${dict.menu.plusTax}`}
+            </span>
           </Button>
         )}
       </div>
@@ -657,12 +692,14 @@ export default function GuestMenuPage({
         footer={
           cart.items.length > 0 && (
             <>
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-ink-muted">{dict.ui.total}</span>
-                <span className="figure text-lg font-semibold text-ink">
-                  {formatPrice(cartTotal)}
-                </span>
-              </div>
+              {cartOpen && (
+                <CartTotal
+                  lang={lang}
+                  currency={menu.restaurant.currency}
+                  food={cartTotal}
+                  pricesIncludeTax={menu.restaurant.prices_include_tax}
+                />
+              )}
               {mode === "open" ? (
                 <Button
                   className="min-h-12 w-full text-base"
@@ -684,7 +721,7 @@ export default function GuestMenuPage({
               ) : (
                 <p className="text-base font-semibold text-ink">{closedText}</p>
               )}
-              <p className="text-[11px] leading-relaxed text-ink-muted">{dict.staffNotice}</p>
+              <p className="text-sm text-ink-muted">{noAllergies ? dict.ui.noticeShort : dict.staffNotice}</p>
             </>
           )
         }
@@ -701,7 +738,7 @@ export default function GuestMenuPage({
           <ul className="divide-y divide-line">
             {cart.items.map((item, idx) => (
               <li key={`${lineKey(item)}-${idx}`} className="space-y-2 py-3">
-                <div className="flex items-center justify-between gap-3 text-sm">
+                <div className="flex items-center justify-between gap-3 text-base">
                   <span className="font-medium text-ink">
                     {item.optionLabel ? `${item.name} — ${item.optionLabel}` : item.name}
                   </span>
@@ -711,19 +748,21 @@ export default function GuestMenuPage({
                 </div>
                 {item.choices && item.choices.length > 0 && (
                   <p
-                    className={`text-xs ${item.choices.some((c) => soldOutChoiceIds.has(c.id)) ? "text-danger-fg" : "text-ink-muted"}`}
+                    className={`text-sm ${item.choices.some((c) => soldOutChoiceIds.has(c.id)) ? "text-danger-fg" : "text-ink-muted"}`}
                   >
                     {choiceText(item.choices)}
                     {item.choices.some((c) => soldOutChoiceIds.has(c.id)) && ` · ${dict.dish.soldOut}`}
                   </p>
                 )}
                 <div className="flex items-center justify-between gap-3">
-                  <AllergenChip
-                    status={item.allergenStatus}
-                    matchedAllergens={item.matchedAllergens}
-                    locale={lang}
-                  />
-                  <div className="flex items-center gap-2">
+                  {!noAllergies && (
+                    <AllergenChip
+                      status={item.allergenStatus}
+                      matchedAllergens={item.matchedAllergens}
+                      locale={lang}
+                    />
+                  )}
+                  <div className="ms-auto flex items-center gap-2">
                     <Button
                       variant="outline"
                       size="icon"
@@ -740,7 +779,7 @@ export default function GuestMenuPage({
                     >
                       −
                     </Button>
-                    <span className="w-5 text-center text-sm font-semibold tabular-nums">
+                    <span className="w-6 text-center text-base font-semibold tabular-nums">
                       {item.quantity}
                     </span>
                     <Button
@@ -768,16 +807,16 @@ export default function GuestMenuPage({
 
         {cart.items.length > 0 && requiresAck && (
           <div className="space-y-2 rounded-xl bg-danger-bg p-3.5 text-danger-fg">
-            <p className="text-sm font-semibold">⚠ {dict.ui.allergenWarningTitle}</p>
-            <p className="text-xs">
+            <p className="text-base font-semibold">⚠ {dict.ui.allergenWarningTitle}</p>
+            <p className="text-sm">
               {dict.ui.allergenWarningDescription} <b>{riskyNames.join(", ")}</b>
             </p>
-            <label className="flex cursor-pointer items-start gap-2 pt-1 text-xs text-ink">
+            <label className="flex cursor-pointer min-h-11 items-center gap-3 pt-1 text-base text-ink">
               <input
                 type="checkbox"
                 checked={cart.acknowledged}
                 onChange={(e) => handleAckChange(e.target.checked)}
-                className="mt-0.5 accent-terracotta"
+                className="h-6 w-6 shrink-0 accent-terracotta"
               />
               <span>{dict.ui.allergenAckCheckbox}</span>
             </label>
@@ -794,6 +833,7 @@ export default function GuestMenuPage({
           dict={dict}
           formatPrice={formatPrice}
           dietary={status?.dietary_preferences ?? []}
+          noAllergies={noAllergies}
           onClose={closeDish}
           onAdd={(option, choices, quantity, allergenStatus, matched) => {
             setNotice(null);

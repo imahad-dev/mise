@@ -148,25 +148,25 @@ export default function OrderStatusPage({
     switch (status) {
       case "placed":
         return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-safe-bg text-safe-fg border border-safe-fg/40">
+          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-safe-bg text-safe-fg border border-safe-fg/40">
             {dict.ui.statusPlaced}
           </span>
         );
       case "bumped":
         return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-paper-2 text-ink border border-terracotta/60">
+          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-paper-2 text-ink border border-terracotta/60">
             {dict.ui.statusBumped}
           </span>
         );
       case "cancelled":
         return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-danger-bg text-danger-fg border border-danger-fg/40">
+          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-danger-bg text-danger-fg border border-danger-fg/40">
             {dict.ui.statusCancelled}
           </span>
         );
       default:
         return (
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-paper-2 text-ink-muted">
+          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-paper-2 text-ink-muted">
             {status || "..."}
           </span>
         );
@@ -179,7 +179,7 @@ export default function OrderStatusPage({
       {isReconnecting && (
         <div
           data-testid="reconnecting-banner"
-          className="bg-warn-fg text-cream px-4 py-2 text-xs font-bold text-center flex items-center justify-center gap-2 sticky top-0 z-50 animate-pulse"
+          className="bg-warn-fg text-cream px-4 py-2 text-sm font-bold text-center flex items-center justify-center gap-2 sticky top-0 z-50 animate-pulse"
         >
           <span className="w-2 h-2 rounded-full bg-paper" />
           {dict.ui.reconnecting}
@@ -187,7 +187,7 @@ export default function OrderStatusPage({
       )}
 
       {/* Main Content */}
-      <main className="max-w-xl w-full mx-auto p-4 sm:p-6 space-y-6">
+      <main className="max-w-xl w-full mx-auto p-4 pb-28 sm:p-6 sm:pb-28 space-y-6">
         {/* Always mounted, so a screen reader hears each change of the order's status. */}
         <p aria-live="polite" className="sr-only">
           {stageText}
@@ -196,7 +196,7 @@ export default function OrderStatusPage({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-xl font-bold text-ink">{dict.ui.orderStatus}</h1>
-              <p className="text-xs text-ink-muted font-mono mt-0.5">{orderRef(id)}</p>
+              <p className="text-sm text-ink-muted font-mono mt-0.5">{orderRef(id)}</p>
             </div>
             <CallWaiter lang={lang} />
           </div>
@@ -206,7 +206,7 @@ export default function OrderStatusPage({
         </header>
 
         {error && !order && (
-          <div className="p-4 bg-danger-bg border border-danger-fg/40 rounded-2xl text-xs text-danger-fg">
+          <div className="p-4 bg-danger-bg border border-danger-fg/40 rounded-2xl text-sm text-danger-fg">
             {error.message}
           </div>
         )}
@@ -220,7 +220,7 @@ export default function OrderStatusPage({
               href={`/${lang}/menu`}
               className="btn-primary inline-flex min-h-12 items-center justify-center px-6 text-base"
             >
-              {dict.ui.backToMenu}
+              {dict.ui.continueToMenu}
             </Link>
           </div>
         ) : order ? (
@@ -241,7 +241,7 @@ export default function OrderStatusPage({
               )}
               <div className="flex items-center justify-between text-sm">
                 <span className="text-ink-muted">{dict.ui.placedAt}</span>
-                <span className="text-xs text-ink-muted font-mono">
+                <span className="text-sm text-ink-muted font-mono">
                   {new Date(order.placed_at).toLocaleTimeString()}
                 </span>
               </div>
@@ -249,7 +249,7 @@ export default function OrderStatusPage({
 
             {stage === "confirming" ? null : bill && counter ? (
               <div className="p-5 rounded-2xl bg-card border border-line text-center text-ink space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">{dict.counter.pickupNumber}</p>
+                <p className="text-sm font-bold uppercase tracking-wider text-ink-muted">{dict.counter.pickupNumber}</p>
                 <p className="font-serif text-6xl font-bold tabular-nums text-ink">{bill.pickup_label}</p>
                 {/* One polite region: announced once per state change. */}
                 <p
@@ -272,7 +272,7 @@ export default function OrderStatusPage({
                 {paid && <p className="text-sm text-ink-muted">{paid}</p>}
                 {thanks && <p className="text-sm">{thanks}</p>}
                 {counter === "awaiting" && (
-                  <Button className="w-full" onClick={() => setPaying(true)}>
+                  <Button className="min-h-12 w-full text-base" onClick={() => setPaying(true)}>
                     {dict.pay.button}
                   </Button>
                 )}
@@ -299,7 +299,7 @@ export default function OrderStatusPage({
                 </p>
               ))}
               {(state === "open" || state === "claimed") && (
-                <Button className="w-full" onClick={() => setPaying(true)}>
+                <Button className="min-h-12 w-full text-base" onClick={() => setPaying(true)}>
                   {dict.pay.button}
                 </Button>
               )}
@@ -324,24 +324,24 @@ export default function OrderStatusPage({
 
             {/* Items List */}
             <div className="rounded-2xl bg-card border border-line p-5 space-y-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-2">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-2">
                 {dict.ui.items}
               </h2>
               <div className="divide-y divide-line">
                 {order.items.map((item) => (
-                  <div key={item.id} className="py-2.5 flex items-start justify-between text-sm">
+                  <div key={item.id} className="py-2.5 flex items-start justify-between text-base">
                     <div>
                       <div className="font-medium text-ink">
                         {item.quantity}x {item.item_name}
                         {item.option_label && ` — ${item.option_label}`}
                       </div>
                       {(item.choices ?? []).length > 0 && (
-                        <span className="block text-xs text-ink-muted">
+                        <span className="block text-sm text-ink-muted">
                           {figureSentence(choicesParts(item.choices!, (n) => formatPrice(n, order.currency, lang), dict.dish.leaveOut))}
                         </span>
                       )}
                       {item.notes && (
-                        <p className="text-xs text-ink-muted italic mt-0.5">Note: {item.notes}</p>
+                        <p className="text-sm text-ink-muted italic mt-0.5">Note: {item.notes}</p>
                       )}
                     </div>
                     <span className="figure font-semibold text-ink-muted">
@@ -352,7 +352,8 @@ export default function OrderStatusPage({
               </div>
 
               <div className="pt-3 border-t border-line flex items-center justify-between font-bold text-sm">
-                <span className="text-ink-muted">{paid ? dict.pay.subtotal : dict.ui.total}</span>
+                <span className="text-ink-muted">{/* Food only: tax and service are on the bill. */}
+                  {dict.pay.subtotal}</span>
                 <span className="figure text-ink text-base">
                   {formatPrice(Number(order.total), order.currency, lang)}
                 </span>
@@ -369,9 +370,9 @@ export default function OrderStatusPage({
         <div className="pt-4 text-center">
           <Link
             href={`/${lang}/menu`}
-            className="inline-block px-5 py-2.5 rounded-xl bg-paper-2 hover:bg-paper-2 text-xs font-medium text-ink transition-all"
+            className="btn-ghost min-h-12 w-full text-base"
           >
-            <span aria-hidden className="inline-block rtl:-scale-x-100">←</span> {dict.ui.backToMenu}
+            {dict.ui.orderMore}
           </Link>
         </div>
         )}

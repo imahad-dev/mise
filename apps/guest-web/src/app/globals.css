@@ -39,3 +39,8 @@
 [data-brand] :is(h1, h2, h3) {
   font-weight: var(--brand-heading-weight, revert-layer);
 }
+
+/* Guests read chips at arm's length in dim light: 14px, not the staff app's 12px. */
+.chip {
+  font-size: 0.875rem;
+}

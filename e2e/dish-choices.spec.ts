@@ -35,20 +35,11 @@ async function newPage(browser: Browser, options = {}): Promise<Page> {
   return context.newPage();
 }
 
-/** A phone at an open table, on the menu; `avoid` ticks allergens on the welcome screen first. */
+/** A phone at an open table, on the menu; `avoid` names allergies on the welcome screen. */
 async function phoneAt(browser: Browser, slug: string, label: string, avoid: string[] = []): Promise<Page> {
   await openTable(slug, label);
   const page = await newPage(browser, PHONE);
-  const qr = tables[slug][label].qr_token;
-  if (avoid.length === 0) {
-    await openTableMenu(page, qr);
-    return page;
-  }
-  await page.goto(`${GUEST}/q/${qr}`);
-  await page.getByText("Allergies or a special diet? Tell us").click(); // the choices are folded away
-  for (const a of avoid) await page.getByRole("button", { name: new RegExp(`^${a}`) }).click();
-  await page.getByRole("button", { name: "View Menu" }).click();
-  await expect(page).toHaveURL(/\/en\/menu$/);
+  await openTableMenu(page, tables[slug][label].qr_token, "en", avoid);
   return page;
 }
 

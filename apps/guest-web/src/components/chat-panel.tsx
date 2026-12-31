@@ -291,29 +291,30 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   };
 
   return (
-    <div className={docked ? "relative" : "fixed end-4 bottom-20 sm:bottom-4 z-40"}>
+    <div className={docked ? "relative" : "fixed start-4 bottom-4 z-40"}>
       {!isOpen ? (
         <button
           onClick={() => setIsOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-terracotta hover:bg-terracotta-strong text-cream font-medium shadow-lg shadow-ink/10 transition-all text-sm active:scale-95"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-terracotta text-cream shadow-lg shadow-ink/10 transition-all hover:bg-terracotta-strong active:scale-95"
           aria-label={title}
+          title={title}
         >
-          <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20" aria-hidden="true">
+          <svg className="h-5 w-5 fill-current" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H6.414l-2.707 2.707A1 1 0 012 17V5z" />
           </svg>
-          {title}
         </button>
       ) : (
-        // Fits a 320 px phone: never wider than the screen minus its gutters, never taller than the space above the order bar.
-        <div className="w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(560px,calc(100dvh-18rem))] overflow-hidden">
-          <div className="px-4 py-3 bg-paper-2 border-b border-line flex items-center justify-between gap-2">
+        // Fits a 320 px phone: never wider than the screen minus its gutters, never taller than the space above the order bar. On a short
+        // phone the middle scrolls: the title with its close button and the typing box always stay in view.
+        <div className={`${docked ? "absolute bottom-0 start-0 " : ""}w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(560px,calc(100dvh-18rem))] overflow-y-auto`}>
+          <div className="sticky top-0 z-10 ps-4 pe-2 py-1 bg-paper-2 border-b border-line flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-olive shrink-0" />
               <h3 className="text-sm font-semibold text-ink truncate">{title}</h3>
             </div>
             <div className="flex items-center gap-1">
               {speaking && (
-                <button type="button" onClick={stopSpeaking} className="text-xs px-2 py-1 rounded border border-line text-ink">
+                <button type="button" onClick={stopSpeaking} className="min-h-11 text-sm px-2 py-1 rounded border border-line text-ink">
                   {dict.ui.waiterStopSpeaking}
                 </button>
               )}
@@ -323,7 +324,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                 aria-pressed={speakOn}
                 aria-label={dict.ui.waiterSpeakOn}
                 title={dict.ui.waiterSpeakOn}
-                className={`px-2 py-1 rounded ${speakOn ? "text-ink" : "text-ink-muted opacity-50"}`}
+                className={`flex h-11 w-11 items-center justify-center rounded ${speakOn ? "text-ink" : "text-ink-muted opacity-50"}`}
               >
                 <svg aria-hidden="true" className="h-4 w-4 fill-current" viewBox="0 0 24 24">
                   <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z" />
@@ -331,7 +332,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
               </button>
               <button
                 onClick={closePanel}
-                className="text-ink-muted hover:text-ink text-xs px-2 py-1 rounded"
+                className="h-11 w-11 rounded text-base text-ink-muted hover:text-ink"
                 aria-label={dict.ui.chatClose}
               >
                 ✕
@@ -339,11 +340,11 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
             </div>
           </div>
 
-          <div className="px-3 py-2 bg-warn-bg border-b border-warn-fg/30 text-[11px] text-warn-fg/90 leading-tight">
+          <div className="px-3 py-2 bg-warn-bg border-b border-warn-fg/30 text-sm text-warn-fg/90 leading-tight">
             ⚠️ {dict.ui.chatNotice}
           </div>
 
-          <div ref={logRef} role="log" aria-live="polite" className="relative p-3 flex-1 overflow-y-auto space-y-2 min-h-24 max-h-[300px] text-xs">
+          <div ref={logRef} role="log" aria-live="polite" className="relative p-3 flex-1 overflow-y-auto space-y-2 min-h-24 max-h-[300px] text-sm">
             {messages.length === 0 ? (
               <p className="text-ink-muted text-center py-6 italic">{dict.ui.chatEmpty}</p>
             ) : (
@@ -371,7 +372,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                               <span className="font-semibold text-ink">{d.name}</span>
                               <span className="figure shrink-0 text-ink">{d.price}</span>
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-ink-muted">
                               {d.signature && (
                                 <span className="rounded-full border border-terracotta px-1.5 text-terracotta">
                                   {dict.ui.waiterTopPick}
@@ -385,7 +386,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                                   <button
                                     type="button"
                                     onClick={() => onSeeDish(d.id)}
-                                    className="min-h-9 flex-1 rounded-full border border-terracotta px-2.5 py-1 text-[11px] font-medium text-terracotta hover:bg-terracotta hover:text-cream"
+                                    className="min-h-11 flex-1 rounded-full border border-terracotta px-2.5 py-1 text-sm font-medium text-terracotta hover:bg-terracotta hover:text-cream"
                                   >
                                     {dict.ui.waiterSeeDish.replace("{dish}", () => d.name)}
                                   </button>
@@ -394,7 +395,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                                   <button
                                     type="button"
                                     onClick={() => onAddDish(d.id)}
-                                    className="min-h-9 flex-1 rounded-full bg-terracotta px-2.5 py-1 text-[11px] font-medium text-cream hover:bg-terracotta-strong"
+                                    className="min-h-11 flex-1 rounded-full bg-terracotta px-2.5 py-1 text-sm font-medium text-cream hover:bg-terracotta-strong"
                                   >
                                     {dict.ui.addDish.replace("{name}", () => d.name)}
                                   </button>
@@ -405,14 +406,14 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                         ))}
                       </div>
                     )}
-                    {m.noVoice && <p className="mt-1 text-[10px] text-ink-muted">{dict.ui.waiterNoVoice}</p>}
+                    {m.noVoice && <p className="mt-1 text-sm text-ink-muted">{dict.ui.waiterNoVoice}</p>}
                   </div>
                 </div>
               ))
             )}
             {isLoading && (
               <div className="flex justify-start">
-                <div className="bg-paper-2 text-ink-muted rounded-xl px-3 py-2 text-xs">{dict.ui.chatThinking}</div>
+                <div className="bg-paper-2 text-ink-muted rounded-xl px-3 py-2 text-sm">{dict.ui.chatThinking}</div>
               </div>
             )}
           </div>
@@ -433,10 +434,10 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
                   <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
                 </svg>
               </button>
-              <p aria-live="polite" className="min-h-4 text-xs text-ink">
+              <p aria-live="polite" className="min-h-4 text-sm text-ink">
                 {listening ? heard || dict.ui.waiterListening : speechNote ?? ""}
               </p>
-              <p className="text-[10px] leading-tight text-ink-muted">{dict.ui.waiterSpeechNote}</p>
+              <p className="text-sm leading-tight text-ink-muted">{dict.ui.waiterSpeechNote}</p>
             </div>
           )}
 
@@ -461,7 +462,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
             </div>
           )}
 
-          <form onSubmit={handleSend} className="p-2 border-t border-line flex gap-1.5 bg-card">
+          <form onSubmit={handleSend} className="sticky bottom-0 z-10 p-2 border-t border-line flex gap-1.5 bg-card">
             <input
               type="text"
               value={input}
@@ -469,12 +470,12 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
               aria-label={dict.ui.chatPlaceholder}
               placeholder={dict.ui.chatPlaceholder}
               maxLength={500}
-              className="flex-1 bg-paper border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-terracotta placeholder:text-ink-muted"
+              className="min-h-11 min-w-0 flex-1 bg-paper border border-line rounded-lg px-2.5 py-1.5 text-base text-ink focus:outline-none focus:border-terracotta placeholder:text-ink-muted"
             />
             <button
               type="submit"
               disabled={isLoading || !input.trim()}
-              className="px-3 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta-strong disabled:opacity-50 text-cream text-xs font-medium"
+              className="min-h-11 px-3 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta-strong disabled:opacity-50 text-cream text-sm font-medium"
             >
               {dict.ui.chatSend}
             </button>

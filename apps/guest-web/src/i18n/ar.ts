@@ -2,7 +2,7 @@ import type { TranslationDict } from "./types";
 
 // DRAFT TRANSLATION: hand-written, awaiting review by a native Arabic speaker. Until then the
 // allergen and safety text below (staffNotice, ui.noticeShort, allergens, allergenStatus,
-// ui.allergenWarning*, ui.allergenAckCheckbox, dish.leaveOutNotice) must not be relied on alone;
+// ui.allergenWarning*, ui.allergenAckCheckbox, allergy, dish.leaveOutNotice) must not be relied on alone;
 // the allergen status itself is always decided by server code.
 export const ar: TranslationDict = {
   staffNotice:
@@ -37,8 +37,6 @@ export const ar: TranslationDict = {
     welcomeTitle: "أهلًا بكم في {venue}",
     scanAgain: "امسح رمز QR الموجود على طاولتك مرة أخرى.",
     noticeShort: "معلومات الحساسية للإرشاد فقط. يُرجى التحقق مع الموظفين قبل الطلب.",
-    allergyToggle: "لديك حساسية أو نظام غذائي خاص؟ أخبرنا",
-    welcomeSubtitle: "خصّص تجربة طعامك قبل عرض القائمة.",
     selectLanguage: "اللغة",
     selectDietary: "التفضيلات الغذائية",
     selectAllergens: "مسببات الحساسية المراد تجنبها",
@@ -63,7 +61,7 @@ export const ar: TranslationDict = {
     orderId: "الطلب رقم",
     orderStatus: "حالة الطلب",
     statusPlaced: "تم التأكيد — يجري طهيه",
-    statusBumped: "جاهز / قيد التنفيذ",
+    statusBumped: "طعامك جاهز",
     statusCancelled: "ملغى",
     reconnecting: "جارٍ إعادة الاتصال بالتحديثات المباشرة...",
     unavailable: "نفدت الكمية",
@@ -98,7 +96,26 @@ export const ar: TranslationDict = {
     table: "الطاولة",
     placedAt: "وقت الطلب",
     items: "الأصناف",
-    backToMenu: "العودة إلى القائمة",
+    orderMore: "اطلب المزيد",
+  },
+  allergy: {
+    question: "هل لديك أي حساسية من الطعام؟",
+    no: "لا، اعرض القائمة",
+    yes: "نعم، أو نظام غذائي خاص",
+    notListed: "غير موجود في القائمة؟ يُرجى إخبار النادل قبل أن تطلب.",
+    avoiding: "تتجنب: {list}",
+    none: "لا توجد حساسية",
+    change: "تغيير",
+    save: "حفظ",
+    failed: "تعذّر الحفظ. يُرجى المحاولة مرة أخرى.",
+  },
+  cart: {
+    food: "الطعام",
+    service: "الخدمة، اختيارية ({rate}%)",
+    serviceNote: "يمكنك إزالة الخدمة عند الدفع.",
+    tax: "ضريبة المبيعات ({rate}%)",
+    cash: "المجموع نقدًا ({rate}% ضريبة)",
+    digital: "المجموع بالبطاقة أو التطبيق ({rate}% ضريبة)",
   },
   menu: {
     taxNote: "الأسعار لا تشمل ضريبة المبيعات، وتُضاف إلى الحساب.",
@@ -106,6 +123,9 @@ export const ar: TranslationDict = {
     from: "من",
     serviceNotice: "تُضاف رسوم خدمة اختيارية بنسبة {rate}% إلى حساب الطاولة.",
     favourites: "أطباقنا المميزة",
+    yourOrder: "طلبك",
+    yourOrderPay: "طلبك · الدفع",
+    plusTax: "+ الضريبة",
   },
   dish: {
     spice: ["غير حار", "حار قليلاً", "متوسط الحرارة", "حار"],

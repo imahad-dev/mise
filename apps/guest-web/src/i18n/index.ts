@@ -76,6 +76,14 @@ export function getDictionary(locale: string | undefined | null): TranslationDic
       ...en.ui,
       ...(raw.ui || {}),
     },
+    allergy: {
+      ...en.allergy,
+      ...(raw.allergy || {}),
+    },
+    cart: {
+      ...en.cart,
+      ...(raw.cart || {}),
+    },
     menu: {
       ...en.menu,
       ...(raw.menu || {}),

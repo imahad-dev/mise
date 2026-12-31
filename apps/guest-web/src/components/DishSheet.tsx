@@ -40,6 +40,8 @@ export interface DishSheetProps {
   formatPrice: (n: number) => string;
   /** The guest's dietary preferences, so a choice that doesn't fit can say so. */
   dietary: string[];
+  /** The guest said they have no allergies: no allergen chips. Left out, the chips show. */
+  noAllergies?: boolean;
   onClose: () => void;
   onAdd: (
     option: { id: string; label: string; price: number } | undefined,
@@ -51,7 +53,7 @@ export interface DishSheetProps {
 }
 
 /** The dish page: size, choices, quantity and a live total. Render with `key={dish.id}`. */
-export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClose, onAdd }: DishSheetProps) {
+export function DishSheet({ item, note, lang, dict, formatPrice, dietary, noAllergies = false, onClose, onAdd }: DishSheetProps) {
   const groups = item.choice_groups ?? [];
   const sizes = item.options ?? [];
   const [picked, setPicked] = useState(() => defaultPicks(groups));
@@ -121,7 +123,7 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClos
     return dict.dish[r.key].replace("{n}", String(r.n));
   };
   const legend = "flex w-full items-baseline justify-between gap-3 text-base font-semibold text-ink";
-  const row = "flex min-h-11 cursor-pointer items-center gap-3 py-1 text-sm text-ink";
+  const row = "flex min-h-11 cursor-pointer items-center gap-3 py-1 text-base text-ink";
   const box = (id: string) =>
     `space-y-1 rounded-xl p-2 outline-none ${flagged === id ? "ring-2 ring-danger-fg" : ""}`;
 
@@ -162,7 +164,7 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClos
         // eslint-disable-next-line @next/next/no-img-element -- venue photos come from any host
         <img src={item.image_url} alt="" className="aspect-[4/3] w-full rounded-xl object-cover" />
       )}
-      {item.description && <p className="text-sm text-ink-muted">{item.description}</p>}
+      {item.description && <p className="text-base text-ink-muted">{item.description}</p>}
       {sizes.length === 0 && itemServes && (
         <p className="text-sm text-ink-muted">{figureParts(servesTemplate(dict.dish, itemServes), { n: itemServes })}</p>
       )}
@@ -170,7 +172,9 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClos
         <p className="text-sm text-ink-muted">{dict.dish.spice[item.spice_level]}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
-        <AllergenChip status={item.allergen_status} matchedAllergens={item.matched_allergens} locale={lang} />
+        {!noAllergies && (
+          <AllergenChip status={item.allergen_status} matchedAllergens={item.matched_allergens} locale={lang} />
+        )}
         {item.is_vegetarian && <Badge>{dict.dietary.vegetarian}</Badge>}
         {item.is_vegan && <Badge>{dict.dietary.vegan}</Badge>}
         {item.is_gluten_free && <Badge>{dict.dietary.gluten_free}</Badge>}
@@ -186,7 +190,7 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClos
         <fieldset id="group-size" tabIndex={-1} className={box("size")}>
           <legend className={legend}>
             <span>{dict.dish.size}</span>
-            <span className="text-xs font-normal text-ink-muted">{dict.dish.chooseOne}</span>
+            <span className="text-sm font-normal text-ink-muted">{dict.dish.chooseOne}</span>
           </legend>
           {sizes.map((s) => {
             // a size with no figure of its own shows the dish's, as the menu card does
@@ -209,7 +213,7 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClos
               />
               <span className="flex-1">{s.label}</span>
               {serves && (
-                <span className="whitespace-nowrap text-xs text-ink-muted">
+                <span className="whitespace-nowrap text-sm text-ink-muted">
                   {figureParts(servesTemplate(dict.dish, serves), { n: serves })}
                 </span>
               )}
@@ -227,10 +231,10 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClos
           <fieldset key={g.id} id={`group-${g.id}`} tabIndex={-1} className={box(g.id)}>
             <legend className={legend}>
               <span>{g.label}</span>
-              <span className="text-xs font-normal text-ink-muted">{need(g)}</span>
+              <span className="text-sm font-normal text-ink-muted">{need(g)}</span>
             </legend>
             {(g.kind === "leave_out" || g.choices.some((c) => /^no\s/i.test(c.label))) && (
-              <p className="text-xs text-ink-muted">{dict.dish.leaveOutNotice}</p>
+              <p className="text-sm text-ink-muted">{dict.dish.leaveOutNotice}</p>
             )}
             {g.choices.map((c) => {
               const on = picked.includes(c.id);
@@ -255,9 +259,9 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, onClos
                   />
                   <span className="flex-1">
                     {c.label}
-                    {!c.available && <span className="ms-2 text-xs italic">{dict.dish.soldOut}</span>}
+                    {!c.available && <span className="ms-2 text-sm italic">{dict.dish.soldOut}</span>}
                   </span>
-                  {c.allergen_status !== "no_declared_match" && (
+                  {!noAllergies && c.allergen_status !== "no_declared_match" && (
                     <AllergenChip status={c.allergen_status} matchedAllergens={c.matched_allergens} locale={lang} />
                   )}
                   {notFit && <Badge>{notFit}</Badge>}
