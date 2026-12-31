@@ -7227,6 +7227,46 @@
               }
             ],
             "title": "Notes"
+          },
+          "allergen_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "contains",
+                  "unverified",
+                  "no_declared_match"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allergen Status"
+          },
+          "matched_allergens": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "gluten",
+                "milk",
+                "eggs",
+                "fish",
+                "crustaceans",
+                "molluscs",
+                "tree_nuts",
+                "peanuts",
+                "soy",
+                "celery",
+                "mustard",
+                "sesame",
+                "sulphites",
+                "lupin"
+              ]
+            },
+            "type": "array",
+            "maxItems": 14,
+            "title": "Matched Allergens"
           }
         },
         "type": "object",

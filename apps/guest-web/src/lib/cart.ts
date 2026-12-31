@@ -211,6 +211,9 @@ export function toOrderPayload(cart: CartState) {
       choice_ids: (i.choices ?? []).map((c) => c.id),
       quantity: i.quantity,
       notes: i.notes || null,
+      // What the line showed: the server refuses a yes to a warning the guest never saw.
+      allergen_status: i.allergenStatus,
+      matched_allergens: i.matchedAllergens,
     })),
     acknowledge_allergen_risk: cart.acknowledged,
     // Refused if the owner changed a price since: the guest never pays a total they did not see.

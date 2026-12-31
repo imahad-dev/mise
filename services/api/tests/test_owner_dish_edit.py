@@ -126,6 +126,54 @@ async def test_a_guest_never_orders_at_a_price_they_did_not_see(client, db_sessi
     assert ordered.json()["total"] == "1554.00"
 
 
+async def test_a_yes_to_one_warning_never_covers_one_the_guest_did_not_see(
+    client,
+    db_session,
+    tv,  # noqa: F811
+):
+    """The cart has one tick; the owner edits a dish after the guest ticked it."""
+    await open_table(db_session, tv.t1.id)
+    tv.s1.allergens_to_avoid = ["peanuts", "milk"]
+    tv.karahi.allergen_verified = False
+    tv.naan.allergen_verified = True
+    await db_session.flush()
+    await as_member(client, db_session, tv.r.id, "owner")
+    naan_url = f"/api/restaurants/{tv.r.slug}/menu-items/{tv.naan.id}"
+
+    async def order(naan_status, *naan_matched):
+        seen = [(tv.karahi, "unverified", []), (tv.naan, naan_status, list(naan_matched))]
+        items = [
+            {
+                "menu_item_id": str(dish.id),
+                "quantity": 1,
+                "allergen_status": status,
+                "matched_allergens": matched,
+            }
+            for dish, status, matched in seen
+        ]
+        return await post_order(client, tv.s1, tv.naan, items=items, acknowledge_allergen_risk=True)
+
+    async def refused(*seen):
+        resp = await order(*seen)
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["detail"]["error"] == "allergen_ack_required"
+
+    # No match and checked, then peanuts; then a second allergen beside the one already shown.
+    assert (await client.patch(naan_url, json={"allergens": ["peanuts"]})).status_code == 200
+    await refused("no_declared_match")
+    await refused("unverified")
+    both = {"allergens": ["peanuts", "milk"]}
+    assert (await client.patch(naan_url, json=both)).status_code == 200
+    await refused("contains", "peanuts")
+    # Nothing declared any more, but nobody has checked that.
+    assert (await client.patch(naan_url, json={"allergens": []})).status_code == 200
+    await refused("no_declared_match")
+
+    # A warning at least as strong as today's was seen: the yes counts.
+    ordered = await order("contains", "peanuts", "milk")
+    assert ordered.status_code == 201, ordered.text
+
+
 NEW = {
     "translations": [{"language": "en", "name": "Seekh Kebab"}],
     "category": "Grill",

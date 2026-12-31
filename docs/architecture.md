@@ -352,7 +352,7 @@ To guarantee zero hallucinations in dietary safety, allergen checks are complete
    - **`contains`** (Priority 1): If declared allergens intersect with allergens to avoid, status is `contains`.
    - **`unverified`** (Priority 2): If there is no declared intersection, but `allergen_verified` is false, status is `unverified`.
    - **`no_declared_match`** (Priority 3): If there is no intersection and the item is verified. Note: UI explicitly clarifies this is not a clinical guarantee against trace contamination.
-3. Order Placement Guard: If any order item evaluates to `contains` or `unverified`, the order placement request must include an explicit acknowledgment payload identifying those item IDs.
+3. Order Placement Guard: If any order item evaluates to `contains` or `unverified`, the request must carry `acknowledge_allergen_risk`. The guest app has one tick for the whole cart, so each line also carries the warning it showed (`allergen_status`, `matched_allergens`): if a dish now has a worse warning or another matching allergen, the order is refused with 409 `allergen_ack_required`, and the phone shows today's warnings and asks again. A client that leaves the line's warning out is not compared.
 
 ### Order Idempotency
 - The client passes an `idempotency_key` (UUID generated in client local state).

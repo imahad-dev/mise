@@ -54,3 +54,20 @@ def compute_allergen_status(
 
     # Priority 3: no declared match
     return "no_declared_match"
+
+
+def warning_was_shown(
+    status: AllergenStatus,
+    matched: Sequence[str],
+    shown_status: AllergenStatus | None,
+    shown_matched: Sequence[str],
+) -> bool:
+    """Whether the warning a guest saw covers today's `contains` or `unverified`.
+
+    None is a client that doesn't say what it showed: not compared.
+    """
+    if shown_status is None:
+        return True
+    if status == "contains":
+        return shown_status == "contains" and set(matched) <= set(shown_matched)
+    return shown_status != "no_declared_match"
