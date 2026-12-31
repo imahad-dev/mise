@@ -8,7 +8,7 @@ import { KitchenChoices } from "../../../components/KitchenChoices";
 import { Logo } from "../../../components/Logo";
 import { useSse } from "../../../hooks/use-sse";
 import { useVenue } from "../../../lib/venue";
-import { activeLabel, allergenWords, keepUnits, ticketAge, uncheckedAllergens } from "../../../lib/kitchen";
+import { activeLabel, allergenWords, keepUnits, ordersAtTable, ticketAge, uncheckedAllergens } from "../../../lib/kitchen";
 import { isStale } from "../../../lib/floor";
 import { clock } from "../../../lib/today";
 
@@ -296,6 +296,7 @@ export default function KitchenDisplayPage() {
           {placedOrders.map((order) => {
             const elapsedMinutes = Math.max(0, Math.floor((nowServer - new Date(order.placed_at).getTime()) / 60000));
             const { label, spoken } = ticketName(order);
+            const atTable = ordersAtTable(order, placedOrders);
 
             return (
               <article key={order.id} className="overflow-hidden rounded-lg bg-paper text-ink">
@@ -311,6 +312,11 @@ export default function KitchenDisplayPage() {
                     <span className="block text-base">{clock(new Date(order.placed_at).getTime(), data?.timezone)}</span>
                   </p>
                 </header>
+                {atTable > 1 && (
+                  <p className="border-b border-line px-4 py-2 text-[19px] font-bold leading-snug">
+                    {spoken}: {activeLabel(atTable)}
+                  </p>
+                )}
                 {order.allergens_to_avoid.length > 0 && (
                   <p className="bg-ink px-4 py-3 text-[19px] font-bold leading-snug text-cream">
                     Guest allergies: {allergenWords(order.allergens_to_avoid)}

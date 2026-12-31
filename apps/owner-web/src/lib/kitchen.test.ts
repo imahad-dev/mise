@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeLabel, allergenWords, keepUnits, ticketAge } from "./kitchen";
+import { activeLabel, allergenWords, keepUnits, ordersAtTable, ticketAge } from "./kitchen";
 
 const N = "\u00a0";
 
@@ -9,6 +9,19 @@ describe("activeLabel", () => {
     expect(activeLabel(1)).toBe("1 order");
     expect(activeLabel(2)).toBe("2 orders");
     expect(activeLabel(100)).toBe("100 orders");
+  });
+});
+
+describe("ordersAtTable", () => {
+  const t4 = { table_id: "t4" };
+  it("counts the tickets of the same table only", () => {
+    expect(ordersAtTable(t4, [t4, { table_id: "t4" }, { table_id: "t5" }])).toBe(2);
+    expect(ordersAtTable(t4, [t4, { table_id: "t5" }])).toBe(1);
+  });
+  it("never groups pickups, which share the counter, or orders with no table", () => {
+    const pickup = { table_id: "counter", pickup_label: "K-001" };
+    expect(ordersAtTable(pickup, [pickup, { table_id: "counter", pickup_label: "K-002" }])).toBe(1);
+    expect(ordersAtTable({ table_id: null }, [{ table_id: null }, { table_id: null }])).toBe(1);
   });
 });
 
