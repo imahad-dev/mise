@@ -47,13 +47,18 @@ class GuestPaymentRequest(BaseModel):
         return self
 
 
-class GuestBillDetail(GuestBillResponse):
-    lines: list[BillLine]
-    subtotal: Decimal
-    currency: str
+class CartTotalResponse(BaseModel):
+    """What a cart costs before it is ordered, by the same rules as its bill."""
+
     methods: list[MethodPreview]
     service_charge_rate: Decimal
     service_charge_amount: Decimal
+
+
+class GuestBillDetail(GuestBillResponse, CartTotalResponse):
+    lines: list[BillLine]
+    subtotal: Decimal
+    currency: str
     payment_details: PaymentDetails
     claim: PaymentClaim | None
     voided: list[VoidedLine]

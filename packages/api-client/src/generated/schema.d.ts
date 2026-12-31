@@ -359,6 +359,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/guest/cart-total": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cart Total
+         * @description Tax per payment method and the optional service for a cart's food total. Display only:
+         *     the order and its bill are always priced from the menu.
+         */
+        get: operations["get_cart_total_api_guest_cart_total_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/guest/bill/review": {
         parameters: {
             query?: never;
@@ -1487,6 +1508,18 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /**
+         * CartTotalResponse
+         * @description What a cart costs before it is ordered, by the same rules as its bill.
+         */
+        CartTotalResponse: {
+            /** Methods */
+            methods: components["schemas"]["MethodPreview"][];
+            /** Service Charge Rate */
+            service_charge_rate: string;
+            /** Service Charge Amount */
+            service_charge_amount: string;
+        };
         /** ChatMessageRequest */
         ChatMessageRequest: {
             /** Message */
@@ -1924,6 +1957,12 @@ export interface components {
         };
         /** GuestBillDetail */
         GuestBillDetail: {
+            /** Methods */
+            methods: components["schemas"]["MethodPreview"][];
+            /** Service Charge Rate */
+            service_charge_rate: string;
+            /** Service Charge Amount */
+            service_charge_amount: string;
             /** Bill No */
             bill_no: number | null;
             /** Status */
@@ -1936,12 +1975,6 @@ export interface components {
             subtotal: string;
             /** Currency */
             currency: string;
-            /** Methods */
-            methods: components["schemas"]["MethodPreview"][];
-            /** Service Charge Rate */
-            service_charge_rate: string;
-            /** Service Charge Amount */
-            service_charge_amount: string;
             payment_details: components["schemas"]["PaymentDetails"];
             claim: components["schemas"]["PaymentClaim"] | null;
             /** Voided */
@@ -2212,6 +2245,13 @@ export interface components {
             table_state: "open" | "waiting" | "closed" | "ended";
             /** Code Required */
             code_required: boolean;
+            /** Latest Order Id */
+            latest_order_id?: string | null;
+            /**
+             * Latest Order To Pay
+             * @default false
+             */
+            latest_order_to_pay: boolean;
         };
         /**
          * GuestVenue
@@ -4085,6 +4125,44 @@ export interface operations {
             };
             /** @description No bill for this session */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cart_total_api_guest_cart_total_get: {
+        parameters: {
+            query: {
+                subtotal: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartTotalResponse"];
+                };
+            };
+            /** @description Unauthenticated or expired session */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
