@@ -345,8 +345,13 @@ async def create_order(
                 s_val, matched, req.allergen_status, req.matched_allergens
             )
 
-    # One yes covers the whole cart, so it only counts for the warnings the cart showed.
-    if conflict_items and (unseen_warning or not payload.acknowledge_allergen_risk):
+    # One yes covers the whole cart, so it only counts for the warnings the cart showed. A guest
+    # who named no allergy is not asked: the line snapshot still says the dish is unchecked.
+    if (
+        session.allergens_to_avoid
+        and conflict_items
+        and (unseen_warning or not payload.acknowledge_allergen_risk)
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"error": "allergen_ack_required", "items": conflict_items},
