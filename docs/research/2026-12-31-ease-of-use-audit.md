@@ -6,7 +6,7 @@ built yet; this is the list to choose from.
 **How it was tested.** A real browser at phone size (375 x 812) and desktop size (1366 x 768) on the local
 demo stack: scan, menu, cart, order, approval, kitchen Ready, pay sheet, two phones at one table, a slow
 connection, and all ten owner screens. Not tested: a real older guest, a real owner, a busy evening, a screen
-reader, a real phone on weak mobile data. Urdu and Arabic pages were not judged again.
+reader, a real phone on weak mobile data. Urdu and Arabic pages were not reviewed again.
 
 **How strong the evidence is.** The guest surveys are from the USA, and one is by a company that sells QR
 ordering. No survey of guests in Pakistan or Dubai was found. Owner evidence is weaker: forum posts and
