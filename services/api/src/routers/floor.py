@@ -299,7 +299,12 @@ async def clear_table(
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT, detail="New guests are already seated"
             )
-    table.cleared_at = now
+    # Never before the payment it clears: the database clock can step back (see mark_table_reset).
+    table.cleared_at = await db.scalar(
+        select(func.greatest(now, func.max(Bill.settled_at), func.max(Bill.cancelled_at))).where(
+            Bill.table_id == table.id
+        )
+    )
     await mark_table_reset(db, table.id)
     db.add(
         AuditLog(

@@ -195,6 +195,32 @@ async def test_floor_follows_a_table(client, db_session, fv, monkeypatch):
     ]
 
 
+async def test_clear_counts_when_the_clock_steps_back_after_a_payment(client, db_session, fv):
+    db_session.add(
+        Bill(
+            restaurant_id=fv.r.id,
+            table_id=fv.t1.id,
+            bill_no=1,
+            status="settled",
+            payment_method="cash",
+            subtotal=Decimal("60"),
+            total=Decimal("60"),
+            settled_at=datetime.now(UTC) + timedelta(seconds=30),
+        )
+    )
+    await db_session.flush()
+    await as_member(client, db_session, fv.r.id, "owner")
+    base = f"/api/restaurants/{fv.r.slug}"
+
+    async def state() -> str:
+        tiles = (await client.get(f"{base}/floor")).json()["tiles"]
+        return next(t["state"] for t in tiles if t["label"] == "T1")
+
+    assert await state() == "needs_clearing"
+    assert (await client.post(f"{base}/tables/{fv.t1.id}/clear")).status_code == 200
+    assert await state() == "free"
+
+
 async def test_clear_refuses_open_bill_and_other_venues(client, db_session, fv):
     s2 = await seat(db_session, fv, fv.t2)
     await order(client, s2, fv.naan)
