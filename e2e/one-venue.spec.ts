@@ -101,7 +101,7 @@ test.describe("one venue per guest", () => {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
     const page = await context.newPage();
     await page.goto(`${GUEST}/q/${venue.qr_token}`);
-    await page.getByRole("button", { name: "View Menu" }).click();
+    await page.getByRole("button", { name: "No, show the menu" }).click();
     await expect(page).toHaveURL(/\/en\/menu$/);
     const welcome = page.getByTestId("welcome");
     await expect(welcome).toBeVisible({ timeout: 10_000 });
@@ -118,7 +118,7 @@ test.describe("one venue per guest", () => {
     const small = await browser.newContext({ viewport: { width: 320, height: 568 }, reducedMotion: "reduce" });
     const p2 = await small.newPage();
     await p2.goto(`${GUEST}/q/${venue.qr_token}`);
-    await p2.getByRole("button", { name: "View Menu" }).click();
+    await p2.getByRole("button", { name: "No, show the menu" }).click();
     const w2 = p2.getByTestId("welcome");
     await expect(w2).toBeVisible({ timeout: 10_000 });
     await w2.click();

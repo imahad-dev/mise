@@ -69,6 +69,9 @@ class GuestSessionStatusResponse(GuestSessionResponse):
     # ordered on a visit that has ended; ended: scanned before the table reset, scan again.
     table_state: Literal["open", "waiting", "closed", "ended"]
     code_required: bool
+    # This phone's latest order that was not cancelled, and whether its bill is still to pay.
+    latest_order_id: uuid.UUID | None = None
+    latest_order_to_pay: bool = False
 
 
 class GuestMenuOption(BaseModel):

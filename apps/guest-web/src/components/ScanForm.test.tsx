@@ -40,7 +40,7 @@ describe("ScanForm languages", () => {
     const { container } = render(<ScanForm token="t" />);
     fireEvent.click(screen.getByRole("button", { name: "اردو" }));
     expect(container.querySelector('[dir="rtl"][lang="ur"]')).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "مینو دیکھیں" }));
+    fireEvent.click(screen.getByRole("button", { name: "نہیں، مینو دکھائیں" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/ur/menu"));
     const body = JSON.parse((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
     expect(body.language).toBe("ur");
@@ -51,6 +51,28 @@ describe("ScanForm languages", () => {
     const { container } = render(<ScanForm token="t" />);
     expect(container.querySelector('[dir="rtl"]')).not.toBeNull();
     venue = { ...venue, defaultLanguage: "en" };
+  });
+
+  it("No opens the menu in one tap, with no allergies", async () => {
+    render(<ScanForm token="t" />);
+    expect(screen.queryByRole("button", { name: "Peanuts" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "No, show the menu" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/en/menu"));
+    const body = JSON.parse((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+    expect(body).toMatchObject({ allergens_to_avoid: [], dietary_preferences: [] });
+  });
+
+  it("Yes shows the list; once something is picked, No is gone and the choice is sent", async () => {
+    render(<ScanForm token="t" />);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, or a special diet" }));
+    expect(screen.queryByRole("button", { name: "View Menu" })).toBeNull(); // nothing picked yet
+    fireEvent.click(screen.getByRole("button", { name: "Peanuts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vegan" }));
+    expect(screen.queryByRole("button", { name: "No, show the menu" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View Menu" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    const body = JSON.parse((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+    expect(body).toMatchObject({ allergens_to_avoid: ["peanuts"], dietary_preferences: ["vegan"] });
   });
 
   it("the language buttons form a named group", () => {

@@ -5,8 +5,9 @@ import math
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,6 +52,7 @@ from src.schemas.guest import (
     WaiterDish,
 )
 from src.schemas.payments import (
+    CartTotalResponse,
     GuestBillDetail,
     GuestPaymentRequest,
     PaymentDetails,
@@ -245,11 +247,22 @@ async def get_guest_session(
             table_state = "waiting"
         else:
             code_required = sitting.code_required and session.sitting_id is None
+    latest = (
+        await db.execute(
+            select(Order.id, Bill.status)
+            .outerjoin(Bill, Bill.id == Order.bill_id)
+            .where(Order.guest_session_id == session.id, Order.status != "cancelled")
+            .order_by(Order.placed_at.desc(), Order.id.desc())
+            .limit(1)
+        )
+    ).one_or_none()
     return GuestSessionStatusResponse(
         **_session_fields(session),
         venue=await venue_of(db, session.restaurant_id),
         table_state=table_state,
         code_required=code_required,
+        latest_order_id=latest.id if latest else None,
+        latest_order_to_pay=latest is not None and latest.status == "open",
     )
 
 
@@ -681,6 +694,32 @@ async def get_guest_bill(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No bill")
     restaurant = await db.get(Restaurant, session.restaurant_id)
     return await _bill_detail(db, session, bill, restaurant)
+
+
+@router.get(
+    "/cart-total",
+    response_model=CartTotalResponse,
+    status_code=status.HTTP_200_OK,
+    responses={401: {"description": "Unauthenticated or expired session"}},
+)
+async def get_cart_total(
+    subtotal: Annotated[Decimal, Query(ge=0, max_digits=10, decimal_places=2, allow_inf_nan=False)],
+    session: GuestSession = Depends(get_current_guest_session),
+    db: AsyncSession = Depends(get_db),
+) -> CartTotalResponse:
+    """Tax per payment method and the optional service for a cart's food total. Display only:
+    the order and its bill are always priced from the menu."""
+    restaurant = await db.get(Restaurant, session.restaurant_id)
+    kind = await db.scalar(select(DiningTable.kind).where(DiningTable.id == session.table_id))
+    now = await db.scalar(select(func.clock_timestamp()))
+    sc_rate, sc_amount = service_charge_for(
+        restaurant.tax_jurisdiction, restaurant.service_charge_rate, subtotal, kind == "table"
+    )
+    return CartTotalResponse(
+        methods=method_previews(restaurant.tax_jurisdiction, subtotal, local_date(restaurant, now)),
+        service_charge_rate=sc_rate,
+        service_charge_amount=sc_amount,
+    )
 
 
 @router.post(

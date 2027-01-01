@@ -573,6 +573,60 @@
         }
       }
     },
+    "/api/guest/cart-total": {
+      "get": {
+        "tags": [
+          "guest"
+        ],
+        "summary": "Get Cart Total",
+        "description": "Tax per payment method and the optional service for a cart's food total. Display only:\nthe order and its bill are always priced from the menu.",
+        "operationId": "get_cart_total_api_guest_cart_total_get",
+        "parameters": [
+          {
+            "name": "subtotal",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.0
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Subtotal"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartTotalResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated or expired session"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/guest/bill/review": {
       "post": {
         "tags": [
@@ -4335,6 +4389,33 @@
         "type": "object",
         "title": "CancelBillRequest"
       },
+      "CartTotalResponse": {
+        "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodPreview"
+            },
+            "type": "array",
+            "title": "Methods"
+          },
+          "service_charge_rate": {
+            "type": "string",
+            "title": "Service Charge Rate"
+          },
+          "service_charge_amount": {
+            "type": "string",
+            "title": "Service Charge Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "methods",
+          "service_charge_rate",
+          "service_charge_amount"
+        ],
+        "title": "CartTotalResponse",
+        "description": "What a cart costs before it is ordered, by the same rules as its bill."
+      },
       "ChatMessageRequest": {
         "properties": {
           "message": {
@@ -5526,6 +5607,21 @@
       },
       "GuestBillDetail": {
         "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodPreview"
+            },
+            "type": "array",
+            "title": "Methods"
+          },
+          "service_charge_rate": {
+            "type": "string",
+            "title": "Service Charge Rate"
+          },
+          "service_charge_amount": {
+            "type": "string",
+            "title": "Service Charge Amount"
+          },
           "bill_no": {
             "anyOf": [
               {
@@ -5567,21 +5663,6 @@
           "currency": {
             "type": "string",
             "title": "Currency"
-          },
-          "methods": {
-            "items": {
-              "$ref": "#/components/schemas/MethodPreview"
-            },
-            "type": "array",
-            "title": "Methods"
-          },
-          "service_charge_rate": {
-            "type": "string",
-            "title": "Service Charge Rate"
-          },
-          "service_charge_amount": {
-            "type": "string",
-            "title": "Service Charge Amount"
           },
           "payment_details": {
             "$ref": "#/components/schemas/PaymentDetails"
@@ -5681,15 +5762,15 @@
         },
         "type": "object",
         "required": [
+          "methods",
+          "service_charge_rate",
+          "service_charge_amount",
           "bill_no",
           "status",
           "bill_requested_at",
           "lines",
           "subtotal",
           "currency",
-          "methods",
-          "service_charge_rate",
-          "service_charge_amount",
           "payment_details",
           "claim",
           "voided",
@@ -6358,6 +6439,23 @@
           "code_required": {
             "type": "boolean",
             "title": "Code Required"
+          },
+          "latest_order_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Order Id"
+          },
+          "latest_order_to_pay": {
+            "type": "boolean",
+            "title": "Latest Order To Pay",
+            "default": false
           }
         },
         "type": "object",

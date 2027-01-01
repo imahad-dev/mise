@@ -42,7 +42,7 @@ export async function skipWelcome(page: Page) {
 
 export type Lang = "en" | "ur" | "ar";
 // Exact guest strings per language, from apps/guest-web/src/i18n/{en,ur,ar}.ts.
-const VIEW_MENU: Record<Lang, string> = { en: "View Menu", ur: "مینو دیکھیں", ar: "عرض القائمة" };
+const NO_ALLERGIES: Record<Lang, string> = { en: "No, show the menu", ur: "نہیں، مینو دکھائیں", ar: "لا، اعرض القائمة" };
 const CONFIRM: Record<Lang, string> = { en: "Confirm Order", ur: "آرڈر کی تصدیق کریں", ar: "تأكيد الطلب" };
 const ACK: Record<Lang, string> = {
   en: "I have spoken with staff and understand the allergen risks",
@@ -52,10 +52,17 @@ const ACK: Record<Lang, string> = {
 // Each language button is named in its own language (LANGUAGE_NAMES in apps/guest-web/src/i18n/languages.ts).
 const LANGUAGE_NAME = { ur: "اردو", ar: "العربية" } as const;
 
-export async function openTableMenu(page: Page, qrToken: string, lang: Lang = "en") {
+/** Scan and answer the allergy question: "No", or "Yes" with these allergens (English names). */
+export async function openTableMenu(page: Page, qrToken: string, lang: Lang = "en", avoid: string[] = []) {
   await page.goto(`${GUEST}/q/${qrToken}`);
   if (lang !== "en") await page.getByRole("button", { name: LANGUAGE_NAME[lang], exact: true }).click();
-  await page.getByRole("button", { name: VIEW_MENU[lang] }).click();
+  if (avoid.length > 0) {
+    await page.getByRole("button", { name: "Yes, or a special diet" }).click();
+    for (const a of avoid) await page.getByRole("button", { name: a, exact: true }).click();
+    await page.getByRole("button", { name: "View Menu" }).click();
+  } else {
+    await page.getByRole("button", { name: NO_ALLERGIES[lang] }).click();
+  }
   await expect(page).toHaveURL(new RegExp(`/${lang}/menu$`));
   await skipWelcome(page);
 }

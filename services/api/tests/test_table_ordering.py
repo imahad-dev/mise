@@ -474,6 +474,7 @@ async def test_refused_orders_do_not_use_up_the_order_limit(client, db_session, 
     await open_table(db_session, tv.t1.id)
     risky = _item(tv.r.id, "House Curry", "500.00")
     risky.allergen_verified = False
+    tv.s1.allergens_to_avoid = ["peanuts"]
     db_session.add(risky)
     await db_session.flush()
     asked = await post_order(client, tv.s1, risky)

@@ -101,7 +101,7 @@ test.describe.serial("the two new venues", () => {
   test("Noor & Za'atar in Arabic: right to left from the first byte, Latin digits, English kitchen and bill", async ({ page, browser }) => {
     test.setTimeout(120_000);
     await openTable(NOOR, "T1");
-    await openTableMenu(page, noor.T1.qr_token, "ar"); // taps "العربية", then "عرض القائمة"; lands on /ar/menu
+    await openTableMenu(page, noor.T1.qr_token, "ar"); // taps "العربية", then answers No; lands on /ar/menu
     const html = await (await page.request.get(`${GUEST}/ar/menu`)).text();
     // The [lang] layout wraps every page in lang/dir in the server HTML, before any content renders.
     expect(html).toMatch(/<body[^>]*><div hidden="">.*?<\/div><div lang="ar" dir="rtl"/);
@@ -151,7 +151,7 @@ test.describe.serial("the two new venues", () => {
     const tikkaCtx = await browser.newContext();
     const t = await tikkaCtx.newPage();
     await t.goto(`${GUEST}/q/${tikka.T2.qr_token}`);
-    await expect(t.getByRole("button", { name: "View Menu" })).toBeVisible();
+    await expect(t.getByRole("button", { name: "No, show the menu" })).toBeVisible();
     // English only: no language choice.
     await expect(t.getByRole("group", { name: "Language" })).toHaveCount(0);
     await expect(t.getByRole("button", { name: "English", exact: true })).toHaveCount(0);
@@ -188,7 +188,7 @@ test("screenshots of every venue's welcome, menu and sample bill", async ({ brow
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
     const page = await context.newPage();
     await page.goto(`${GUEST}/q/${venue.qr_token}`);
-    await page.getByRole("button", { name: "View Menu" }).click();
+    await page.getByRole("button", { name: "No, show the menu" }).click();
     await expect(page.getByTestId("welcome")).toBeVisible({ timeout: 10_000 });
     await shot(page, `${venue.slug}-welcome`);
     await skipWelcome(page);

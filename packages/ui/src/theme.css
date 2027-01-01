@@ -113,10 +113,11 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
-  /* Round icon button (e.g. "+" add). Needs an aria-label. 40px meets the 24px minimum target. */
+  /* Round icon button (e.g. "+" add). Needs an aria-label. 44px is an easy thumb target. */
   .btn-icon {
-    min-height: 40px;
-    width: 40px;
+    min-height: 44px;
+    width: 44px;
+    flex-shrink: 0;
     padding: 0;
     font-size: 1.25rem;
     line-height: 1;

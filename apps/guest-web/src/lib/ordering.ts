@@ -20,6 +20,10 @@ export interface GuestStatus {
   table_state: TableMode;
   code_required: boolean;
   dietary_preferences?: string[];
+  allergens_to_avoid?: string[];
+  /** This phone's latest order that was not cancelled, and whether its bill is still to pay. */
+  latest_order_id?: string | null;
+  latest_order_to_pay?: boolean;
 }
 
 /**

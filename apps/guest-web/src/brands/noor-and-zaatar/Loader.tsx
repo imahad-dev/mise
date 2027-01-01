@@ -39,7 +39,7 @@ export function Loader({ label, size = "md" }: { label: string; size?: "sm" | "m
           <path className="nz-flame" d={FLAME} fill="var(--brand-spark)" />
         </svg>
       )}
-      <span className={size === "sm" ? "sr-only" : "text-xs"}>{label}</span>
+      <span className={size === "sm" ? "sr-only" : "text-sm"}>{label}</span>
     </span>
   );
 }

@@ -170,6 +170,17 @@ export const percent = (rate: string, lang: string) =>
 export const payTotal = (m: MethodPreview, serviceAmount: string, withService: boolean) =>
   Number(m.total) + (withService ? Number(serviceAmount) : 0);
 
+/** Mirrors CartTotalResponse in services/api/src/schemas/payments.py. */
+export interface CartCost {
+  methods: MethodPreview[];
+  service_charge_rate: string;
+  service_charge_amount: string;
+}
+
+/** The different totals a cart can come to: cash and card carry different tax in Pakistan, one total elsewhere. */
+export const cartTotals = (cost: CartCost) =>
+  cost.methods.filter((m, i, all) => all.findIndex((o) => o.total === m.total) === i);
+
 /** "Add optional service (12.5%)" from the template and the rate as a fraction. */
 export const serviceLine = (rate: string, template: string, lang: string) => template.replace("{rate}", percent(rate, lang));
 

@@ -181,7 +181,7 @@ test.describe.serial("3. Chai ordered while a payment is pending", () => {
     const dialog = await openTableBill(staff, "T3");
     await expect(dialog.getByRole("radio", { name: /^Raast QR/ })).toBeChecked();
 
-    await guest.getByRole("link", { name: /Back to Menu/ }).click();
+    await guest.getByRole("link", { name: "Order more" }).click();
     await orderOne(guest, "Doodh Patti Chai");
 
     await dialog.getByRole("button", { name: "Confirm received" }).click();
@@ -407,9 +407,9 @@ test.describe.serial("9. Guest screens at 360 px on slow 3G", () => {
 
     await openTable(ANGEETHI, "T6");
     await page.goto(`${GUEST}/q/${T.T6.qr_token}`, slow);
-    await expect(page.getByRole("button", { name: "View Menu" })).toBeVisible(slow);
+    await expect(page.getByRole("button", { name: "No, show the menu" })).toBeVisible(slow);
     await fits("welcome");
-    await page.getByRole("button", { name: "View Menu" }).click();
+    await page.getByRole("button", { name: "No, show the menu" }).click();
     await expect(page).toHaveURL(/\/en\/menu$/, slow);
     const add = page.getByRole("button", { name: "Add Naan", exact: true });
     await expect(add).toBeVisible(slow);
@@ -557,7 +557,7 @@ test.describe.serial("10. A table opens, its first order is approved, the visit 
     await expect(shown(guest, COOKING)).toBeVisible(LIVE);
 
     // The second round goes straight to the kitchen.
-    await guest.getByRole("link", { name: /Back to Menu/ }).click();
+    await guest.getByRole("link", { name: "Order more" }).click();
     await addAndView(guest, "Raita");
     const second = await placeOrder(guest);
     await expect(shown(guest, COOKING)).toBeVisible();
@@ -762,10 +762,10 @@ test.describe.serial("Sheets on a phone", () => {
       const bar = await waiting.boundingBox();
       expect(chat!.y + chat!.height, "assistant button sits above the order bar").toBeLessThanOrEqual(bar!.y);
 
-      // A tap in the stack's empty width, level with the assistant, reaches the page underneath.
+      // The assistant keeps to the start side: a tap level with it on the + side reaches the dish.
       const hit = await guest.evaluate(
         ({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest(".fixed")),
-        { x: 24, y: chat!.y + chat!.height / 2 },
+        { x: width - 24, y: chat!.y + chat!.height / 2 },
       );
       expect(hit, "the empty part of the bottom stack lets taps through").toBe(false);
 
@@ -774,6 +774,8 @@ test.describe.serial("Sheets on a phone", () => {
       const close = await guest.getByRole("button", { name: "Close", exact: true }).boundingBox();
       expect(close!.y, "chat close button is below the top of the screen").toBeGreaterThanOrEqual(0);
       const panel = await guest.getByRole("heading", { name: "Ask Angeethi House" }).locator("xpath=../../..").boundingBox();
+      const typing = await guest.getByRole("textbox", { name: /^Ask about dishes/ }).boundingBox();
+      expect(typing!.y + typing!.height, "the typing box is inside the chat panel").toBeLessThanOrEqual(panel!.y + panel!.height);
       expect(panel!.x, "chat panel starts inside the screen").toBeGreaterThanOrEqual(0);
       expect(panel!.x + panel!.width, "chat panel ends inside the screen").toBeLessThanOrEqual(width);
       expect(panel!.y, "chat panel top is on screen").toBeGreaterThanOrEqual(0);

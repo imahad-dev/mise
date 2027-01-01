@@ -134,7 +134,7 @@ export function PaySheet({ lang, bill, orderId, open, onClose, onUpdated, onConf
               {l.quantity} × {l.name}
               {l.option_label && <span className="text-ink-muted"> — {l.option_label}</span>}
               {(l.choices ?? []).length > 0 && (
-                <span className="block text-xs text-ink-muted">
+                <span className="block text-sm text-ink-muted">
                   {figureSentence(choicesParts(l.choices!, (n) => money(String(n)), dict.dish.leaveOut))}
                 </span>
               )}
@@ -179,7 +179,7 @@ export function PaySheet({ lang, bill, orderId, open, onClose, onUpdated, onConf
             <span>{dict.pay.total}</span>
             <span data-testid="pay-total" className="figure">{toPay(bill.methods[0])}</span>
           </p>
-          <p className="text-xs text-ink-muted">
+          <p className="text-sm text-ink-muted">
             {figureParts(dict.pay.vatIncluded.replace("{rate}", percent(bill.methods[0].tax_rate, lang)), { amount: money(bill.methods[0].tax_amount) })}
           </p>
         </div>
@@ -201,7 +201,7 @@ export function PaySheet({ lang, bill, orderId, open, onClose, onUpdated, onConf
             >
               <span>
                 <span className="block font-semibold text-ink">{dict.pay.methods[m.method] ?? m.label}</span>
-                {!included && <span className="block text-xs text-ink-muted">{dict.pay.taxRate.replace("{rate}", percent(m.tax_rate, lang))}</span>}
+                {!included && <span className="block text-sm text-ink-muted">{dict.pay.taxRate.replace("{rate}", percent(m.tax_rate, lang))}</span>}
               </span>
               {!included && <span className="figure font-semibold text-ink">{toPay(m)}</span>}
             </button>
@@ -221,12 +221,12 @@ export function PaySheet({ lang, bill, orderId, open, onClose, onUpdated, onConf
             {details.map((d) => (
               <div key={d.key} className="flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <span className="block text-xs text-ink-muted">{dict.pay.labels[d.key]}</span>
+                  <span className="block text-sm text-ink-muted">{dict.pay.labels[d.key]}</span>
                   <span className="block select-all font-mono text-ink">{d.value}</span>
                 </span>
                 <span className="flex items-center gap-2">
                   {copied?.key === d.key && (
-                    <span role="status" className="text-xs text-ink-muted">
+                    <span role="status" className="text-sm text-ink-muted">
                       {copied.ok ? dict.pay.copied : dict.pay.copyFailed}
                     </span>
                   )}

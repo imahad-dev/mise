@@ -31,8 +31,6 @@ export interface TranslationDict {
     scanAgain: string;
     /** One-line allergen notice for the scan page; the full notice stays in the order sheet. */
     noticeShort: string;
-    allergyToggle: string;
-    welcomeSubtitle: string;
     selectLanguage: string;
     selectDietary: string;
     selectAllergens: string;
@@ -92,7 +90,29 @@ export interface TranslationDict {
     table: string;
     placedAt: string;
     items: string;
-    backToMenu: string;
+    orderMore: string;
+  };
+  /** The one question before the menu, and the line that shows and changes its answer. */
+  allergy: {
+    question: string;
+    no: string;
+    yes: string;
+    notListed: string;
+    /** Contains {list}. */
+    avoiding: string;
+    none: string;
+    change: string;
+    save: string;
+    failed: string;
+  };
+  /** What the cart costs, before ordering. Rates are filled in as {rate}. */
+  cart: {
+    food: string;
+    service: string;
+    serviceNote: string;
+    tax: string;
+    cash: string;
+    digital: string;
   };
   menu: {
     taxNote: string;
@@ -101,6 +121,11 @@ export interface TranslationDict {
     serviceNotice: string;
     /** Heading of the featured-dish photo strip. */
     favourites: string;
+    /** The way back to this phone's latest order, and the same while its bill is to pay. */
+    yourOrder: string;
+    yourOrderPay: string;
+    /** After the food total on the menu's order button, where prices leave sales tax out. */
+    plusTax: string;
   };
   dish: {
     /** Contains {n}. */

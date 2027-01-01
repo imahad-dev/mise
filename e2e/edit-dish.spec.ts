@@ -76,7 +76,8 @@ test("a guest's yes to one dish's warning doesn't cover a warning that came late
     check(dish, "t");
     check(other, "f");
     const guest = await phone.newPage();
-    await openTableMenu(guest, (await venueTables(TIKKA)).T1.qr_token);
+    // Only a guest who named an allergy is warned; neither dish declares lupin.
+    await openTableMenu(guest, (await venueTables(TIKKA)).T1.qr_token, "en", ["Lupin"]);
     for (const name of [DISH, OTHER]) await guest.getByRole("button", { name: `Add ${name}`, exact: true }).click();
     await guest.getByRole("button", { name: /View order/ }).click();
     const cart = guest.getByRole("dialog", { name: "Your Order" });

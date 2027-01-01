@@ -127,7 +127,7 @@ export function ReviewCard({ lang, orderId, review }: { lang: string; orderId: s
                   className="w-full rounded-lg border border-line bg-paper px-3 py-2 text-base"
                 />
               </label>
-              <p className="text-xs text-ink-muted">{dict.private}</p>
+              <p className="text-sm text-ink-muted">{dict.private}</p>
               {failed && (
                 <p role="alert" className="text-sm text-danger-fg">
                   {dict.failed}

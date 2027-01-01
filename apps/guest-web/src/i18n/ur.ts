@@ -2,7 +2,7 @@ import type { TranslationDict } from "./types";
 
 // DRAFT TRANSLATION: hand-written, awaiting review by a native Urdu speaker. Until then the allergen
 // and safety text below (staffNotice, ui.noticeShort, allergens, allergenStatus,
-// ui.allergenWarning*, ui.allergenAckCheckbox, dish.leaveOutNotice) must not be relied on alone;
+// ui.allergenWarning*, ui.allergenAckCheckbox, allergy, dish.leaveOutNotice) must not be relied on alone;
 // the allergen status itself is always decided by server code.
 export const ur: TranslationDict = {
   staffNotice:
@@ -37,8 +37,6 @@ export const ur: TranslationDict = {
     welcomeTitle: "{venue} میں خوش آمدید",
     scanAgain: "براہِ کرم اپنی ٹیبل کا QR کوڈ دوبارہ اسکین کریں۔",
     noticeShort: "الرجی کی معلومات صرف رہنمائی کے لیے ہیں۔ آرڈر سے پہلے براہِ کرم عملے سے پوچھ لیں۔",
-    allergyToggle: "کوئی الرجی یا خاص غذا؟ ہمیں بتائیں",
-    welcomeSubtitle: "مینو دیکھنے سے پہلے اپنے کھانے کا تجربہ اپنی پسند کے مطابق بنائیں۔",
     selectLanguage: "زبان",
     selectDietary: "غذائی ترجیحات",
     selectAllergens: "جن الرجنز سے پرہیز کرنا ہے",
@@ -63,7 +61,7 @@ export const ur: TranslationDict = {
     orderId: "آرڈر نمبر",
     orderStatus: "آرڈر کی صورتحال",
     statusPlaced: "تصدیق ہو گئی — کھانا پک رہا ہے",
-    statusBumped: "تیار / جاری",
+    statusBumped: "آپ کا کھانا تیار ہے",
     statusCancelled: "منسوخ",
     reconnecting: "لائیو اپ ڈیٹس سے دوبارہ جڑ رہے ہیں...",
     unavailable: "ختم ہو گیا",
@@ -98,7 +96,26 @@ export const ur: TranslationDict = {
     table: "ٹیبل",
     placedAt: "آرڈر کا وقت",
     items: "اشیاء",
-    backToMenu: "مینو پر واپس",
+    orderMore: "مزید آرڈر کریں",
+  },
+  allergy: {
+    question: "کیا آپ کو کسی کھانے سے الرجی ہے؟",
+    no: "نہیں، مینو دکھائیں",
+    yes: "جی ہاں، یا خاص غذا",
+    notListed: "فہرست میں نہیں ہے؟ براہِ کرم آرڈر سے پہلے اپنے ویٹر کو بتائیں۔",
+    avoiding: "پرہیز: {list}",
+    none: "کوئی الرجی نہیں",
+    change: "تبدیل کریں",
+    save: "محفوظ کریں",
+    failed: "محفوظ نہیں ہو سکا۔ براہِ کرم دوبارہ کوشش کریں۔",
+  },
+  cart: {
+    food: "کھانا",
+    service: "سروس، اختیاری ({rate}%)",
+    serviceNote: "ادائیگی کے وقت آپ سروس ہٹا سکتے ہیں۔",
+    tax: "سیلز ٹیکس ({rate}%)",
+    cash: "نقد ادائیگی پر کل ({rate}% ٹیکس)",
+    digital: "کارڈ یا ایپ سے کل ({rate}% ٹیکس)",
   },
   menu: {
     taxNote: "قیمتوں میں سیلز ٹیکس شامل نہیں، یہ آپ کے بل میں شامل کیا جاتا ہے۔",
@@ -106,6 +123,9 @@ export const ur: TranslationDict = {
     from: "کم از کم",
     serviceNotice: "ٹیبل کے بلوں میں {rate}% کا اختیاری سروس چارج شامل کیا جاتا ہے۔",
     favourites: "ہماری خاص ڈشیں",
+    yourOrder: "آپ کا آرڈر",
+    yourOrderPay: "آپ کا آرڈر · ادائیگی",
+    plusTax: "+ ٹیکس",
   },
   dish: {
     spice: ["تیکھا نہیں", "ہلکا تیکھا", "درمیانہ تیکھا", "کافی تیکھا"],

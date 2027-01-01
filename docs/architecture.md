@@ -352,7 +352,7 @@ To guarantee zero hallucinations in dietary safety, allergen checks are complete
    - **`contains`** (Priority 1): If declared allergens intersect with allergens to avoid, status is `contains`.
    - **`unverified`** (Priority 2): If there is no declared intersection, but `allergen_verified` is false, status is `unverified`.
    - **`no_declared_match`** (Priority 3): If there is no intersection and the item is verified. Note: UI explicitly clarifies this is not a clinical guarantee against trace contamination.
-3. Order Placement Guard: If any order item evaluates to `contains` or `unverified`, the request must carry `acknowledge_allergen_risk`. The guest app has one tick for the whole cart, so each line also carries the warning it showed (`allergen_status`, `matched_allergens`): if a dish now has a worse warning or another matching allergen, the order is refused with 409 `allergen_ack_required`, and the phone shows today's warnings and asks again. A client that leaves the line's warning out is not compared.
+3. Order Placement Guard: If the session has any `allergens_to_avoid` and any order item evaluates to `contains` or `unverified`, the request must carry `acknowledge_allergen_risk`. A session that names no allergen is not asked (only `unverified` could apply); its order items still snapshot the status. The guest app has one tick for the whole cart, so each line also carries the warning it showed (`allergen_status`, `matched_allergens`): if a dish now has a worse warning or another matching allergen, the order is refused with 409 `allergen_ack_required`, and the phone shows today's warnings and asks again. A client that leaves the line's warning out is not compared.
 
 ### Order Idempotency
 - The client passes an `idempotency_key` (UUID generated in client local state).
@@ -464,6 +464,7 @@ unreachable the limits fail open and log a warning.
 ### Guest Ordering (`guest-web`)
 - `POST /api/guest/sessions` — Initializes guest session from table QR token and dietary preferences. 60 per 10 minutes per client address (429).
 - `GET /api/guest/session` — Returns the active session, its `table_state` (`open`, `waiting` for a waiter to open the table, `closed` for a phone that ordered on a visit that has ended, `ended` for a phone scanned before the last reset) and whether the table number is still needed (`code_required`).
+  `latest_order_id` is this phone's latest order that was not cancelled, and `latest_order_to_pay` whether its bill is still open.
 - `PATCH /api/guest/session` — Updates active session preferences and language.
 - `GET /api/guest/menu` — Localized menu with dynamic allergen status flags. Excludes `unit_cost`.
 - `POST /api/orders` — Idempotent order placement with mandatory allergen acknowledgment checks. At a table it needs an open sitting (and its `code` when the venue asks for one); the visit's orders before the first approval come back `pending_approval`. The same key with different items answers 409 `already_sent` with the order id. `expected_total` is the total the guest was shown; if the menu's prices now give another, the order is refused with 409 `prices_changed` and the phone reloads the prices.
@@ -471,6 +472,7 @@ unreachable the limits fail open and log a warning.
 - `GET /api/orders/{id}/stream` — Real-time order progress via SSE.
 - `POST /api/guest/chat` — The voice waiter's text answer: `{reply, dishes: [{id, name, price, serves, signature}], source: model|code}`. The model sees server-built menu facts only (never the guest's allergens, preferences, session or table); allergy questions get fixed text with no model call; a reply with an unsupplied number, a model failure or a limit gives the code-built answer (HTTP 200, `source: code`). Card fields come from the facts. Speech is the browser's Web Speech API; audio never reaches the server.
 
+- `GET /api/guest/cart-total?subtotal=` — For a cart's food total: the per-method previews and optional service its bill would carry. Display only; orders and bills are always priced from the menu.
 - `POST /api/guest/bill-request` — Asks for the table's open bill (idempotent; 404 when there is none).
 - `GET /api/guest/bill?order_id=` — The order's bill (else the table's open bill or the session's latest): lines, per-method previews, payment details with the `sample` flag, the current claim, voided lines, pickup label and order status, pay-it-forward count once settled.
 - `POST /api/guest/bill/payment?order_id=` — `{method, reference?, service_included?}`: records the guest's payment claim (§4); only the venue's methods.
