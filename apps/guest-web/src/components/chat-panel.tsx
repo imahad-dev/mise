@@ -19,8 +19,6 @@ import {
 
 export interface ChatPanelProps {
   locale?: string;
-  /** Placed by the parent (e.g. in the menu's bottom stack) instead of floating over the page. */
-  docked?: boolean;
   /** Opens a dish's normal sheet. Without it the dish cards carry no "See" button. */
   onSeeDish?: (id: string) => void;
   /** Does what the menu's "+" does for the dish. Without it the dish cards carry no "Add" button. */
@@ -42,7 +40,7 @@ interface ChatMessage {
   noVoice?: boolean;
 }
 
-export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish }: ChatPanelProps) {
+export function ChatPanel({ locale = "en", onSeeDish, onAddDish }: ChatPanelProps) {
   const dict = getDictionary(locale);
   const venue = useVenue();
   const name = venue.name;
@@ -291,7 +289,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
   };
 
   return (
-    <div className={docked ? "relative" : "fixed start-4 bottom-4 z-40"}>
+    <div className="relative z-40">
       {!isOpen ? (
         <button
           onClick={() => setIsOpen(true)}
@@ -306,7 +304,7 @@ export function ChatPanel({ locale = "en", docked = false, onSeeDish, onAddDish 
       ) : (
         // Fits a 320 px phone: never wider than the screen minus its gutters, never taller than the space above the order bar. On a short
         // phone the middle scrolls: the title with its close button and the typing box always stay in view.
-        <div className={`${docked ? "absolute bottom-0 start-0 " : ""}w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(560px,calc(100dvh-18rem))] overflow-y-auto`}>
+        <div className="absolute bottom-0 start-0 w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-card border border-line shadow-2xl flex flex-col max-h-[min(560px,calc(100dvh-18rem))] overflow-y-auto">
           <div className="sticky top-0 z-10 ps-4 pe-2 py-1 bg-paper-2 border-b border-line flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-olive shrink-0" />

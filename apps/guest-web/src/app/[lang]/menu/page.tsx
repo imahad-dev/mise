@@ -635,7 +635,6 @@ export default function GuestMenuPage({
           <div className="pointer-events-auto">
             <ChatPanel
               locale={lang}
-              docked
               onSeeDish={(id) => {
                 const dish = menu?.items.find((i) => i.id === id);
                 if (dish) setDishOpen(dish);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CallWaiter } from "../../../../components/CallWaiter";
 import { useVenue } from "../../../../components/BrandShell";
+import { CookingPot, OrderStatusCard } from "../../../../components/OrderStatusCard";
 import { PaySheet } from "../../../../components/PaySheet";
 import { ReviewCard } from "../../../../components/ReviewCard";
 import { ChatPanel } from "../../../../components/chat-panel";
@@ -69,7 +70,6 @@ function useGuestBill(orderId: string) {
 
 interface OrderDetails {
   id: string;
-  table_label?: string | null;
   status: "pending_approval" | "placed" | "bumped" | "cancelled" | string;
   cancel_reason?: "declined" | "table_closed" | "voided" | null;
   total: string | number;
@@ -144,34 +144,14 @@ export default function OrderStatusPage({
     if (stage === "declined") router.replace(`/${lang}/menu?restore=${encodeURIComponent(id)}`);
   }, [stage, router, lang, id]);
 
-  const getStatusBadge = (status?: string) => {
-    switch (status) {
-      case "placed":
-        return (
-          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-safe-bg text-safe-fg border border-safe-fg/40">
-            {dict.ui.statusPlaced}
-          </span>
-        );
-      case "bumped":
-        return (
-          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-paper-2 text-ink border border-terracotta/60">
-            {dict.ui.statusBumped}
-          </span>
-        );
-      case "cancelled":
-        return (
-          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-danger-bg text-danger-fg border border-danger-fg/40">
-            {dict.ui.statusCancelled}
-          </span>
-        );
-      default:
-        return (
-          <span className="px-3 py-1 rounded-full text-sm font-semibold bg-paper-2 text-ink-muted">
-            {status || "..."}
-          </span>
-        );
-    }
-  };
+  const placed = order && (
+    <p className="text-sm text-ink-muted">
+      {dict.ui.placedAt}{" "}
+      <bdi className="tabular-nums">
+        {new Date(order.placed_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+      </bdi>
+    </p>
+  );
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col justify-between">
@@ -187,22 +167,17 @@ export default function OrderStatusPage({
       )}
 
       {/* Main Content */}
-      <main className="max-w-xl w-full mx-auto p-4 pb-28 sm:p-6 sm:pb-28 space-y-6">
+      <main className="max-w-xl w-full mx-auto p-4 sm:p-6 space-y-6">
         {/* Always mounted, so a screen reader hears each change of the order's status. */}
         <p aria-live="polite" className="sr-only">
           {stageText}
         </p>
-        <header className="border-b border-line pb-4 space-y-2">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold text-ink">{dict.ui.orderStatus}</h1>
-              <p className="text-sm text-ink-muted font-mono mt-0.5">{orderRef(id)}</p>
-            </div>
-            <CallWaiter lang={lang} />
+        <header className="flex items-start justify-between gap-3 border-b border-line pb-4">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-ink">{dict.ui.orderStatus}</h1>
+            <p className="text-sm text-ink-muted font-mono mt-0.5">{orderRef(id)}</p>
           </div>
-          {order && !counter && stage !== "confirming" && stage !== "declined" && stage !== "closed" && (
-            <div>{getStatusBadge(order.status)}</div>
-          )}
+          <CallWaiter lang={lang} />
         </header>
 
         {error && !order && (
@@ -225,32 +200,18 @@ export default function OrderStatusPage({
           </div>
         ) : order ? (
           <div className="space-y-6">
-            {stage === "confirming" && (
-              <div className="p-5 rounded-2xl bg-card border border-terracotta/60 space-y-2">
-                <p className="text-lg font-semibold text-ink">{dict.order.confirming}</p>
-                {big && <p className="text-base text-ink">{dict.order.bigFirst}</p>}
-              </div>
+            {stage && stageText && (
+              <OrderStatusCard stage={stage} text={stageText}>
+                {stage === "confirming" && big && <p className="text-base text-ink">{dict.order.bigFirst}</p>}
+                {placed}
+              </OrderStatusCard>
             )}
-            {/* Status Summary Card */}
-            <div className="p-5 rounded-2xl bg-card border border-line space-y-4">
-              {order.table_label && !counter && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-ink-muted">{dict.ui.table}</span>
-                  <span className="font-medium text-terracotta">{order.table_label}</span>
-                </div>
-              )}
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-ink-muted">{dict.ui.placedAt}</span>
-                <span className="text-sm text-ink-muted font-mono">
-                  {new Date(order.placed_at).toLocaleTimeString()}
-                </span>
-              </div>
-            </div>
 
             {stage === "confirming" ? null : bill && counter ? (
               <div className="p-5 rounded-2xl bg-card border border-line text-center text-ink space-y-3">
                 <p className="text-sm font-bold uppercase tracking-wider text-ink-muted">{dict.counter.pickupNumber}</p>
                 <p className="font-serif text-6xl font-bold tabular-nums text-ink">{bill.pickup_label}</p>
+                {counter === "preparing" && <CookingPot />}
                 {/* One polite region: announced once per state change. */}
                 <p
                   aria-live="polite"
@@ -258,8 +219,8 @@ export default function OrderStatusPage({
                     counter === "ready"
                       ? "text-2xl font-bold text-terracotta"
                       : counter === "cancelled"
-                        ? "text-sm font-semibold text-danger-fg"
-                        : "text-sm font-semibold"
+                        ? "text-base font-semibold text-danger-fg"
+                        : "text-xl font-semibold"
                   }
                 >
                   {counter === "awaiting" &&
@@ -276,11 +237,12 @@ export default function OrderStatusPage({
                     {dict.pay.button}
                   </Button>
                 )}
+                {placed}
               </div>
             ) : (
             <div className="p-5 rounded-2xl bg-card border border-line text-sm text-ink space-y-3">
-              {/* One polite region: the text changes only when the bill's state does. */}
-              <p aria-live="polite" className={state === "cancelled" || state === "ended" ? "font-semibold text-danger-fg" : ""}>
+              {/* One polite region: the text changes only when the bill's state does. Empty, it takes no room. */}
+              <p aria-live="polite" className={`empty:mb-0 ${state === "cancelled" || state === "ended" ? "font-semibold text-danger-fg" : ""}`}>
                 {state === "none" && dict.pay.noBill}
                 {state === "paid" && dict.bill.paid.replace("{billNo}", String(bill?.bill_no ?? "").padStart(4, "0"))}
                 {state === "paid" && paid && <span className="block mt-1 font-semibold">{paid}</span>}
@@ -366,20 +328,16 @@ export default function OrderStatusPage({
           </div>
         )}
 
-        {stage !== "closed" && stage !== "declined" && (
-        <div className="pt-4 text-center">
-          <Link
-            href={`/${lang}/menu`}
-            className="btn-ghost min-h-12 w-full text-base"
-          >
-            {dict.ui.orderMore}
-          </Link>
+        {/* The assistant sits beside the button, not over the page, so it never covers a price. */}
+        <div className="flex items-end gap-3 pt-4">
+          <ChatPanel locale={lang} />
+          {stage !== "closed" && stage !== "declined" && (
+            <Link href={`/${lang}/menu`} className="btn-ghost min-h-12 flex-1 text-base">
+              {dict.ui.orderMore}
+            </Link>
+          )}
         </div>
-        )}
       </main>
-
-      {/* Floating Chat Assistant */}
-      <ChatPanel locale={lang} />
     </div>
   );
 }

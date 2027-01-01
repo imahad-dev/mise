@@ -35,6 +35,13 @@ test("No allergies: no tick, both totals before ordering, and the way back to pa
   await expect(guest).toHaveURL(new RegExp(`/orders/${first}$`));
   await expect(guest.getByRole("button", { name: "Pay bill" })).toBeVisible();
 
+  // The status is the big line in the middle, and the assistant covers nothing.
+  const status = guest.getByRole("heading", { name: "Confirmed — it's being cooked" });
+  expect(await status.evaluate((h) => [getComputedStyle(h).fontSize, getComputedStyle(h).textAlign])).toEqual(["24px", "center"]);
+  const ask = (await guest.getByRole("button", { name: "Ask Angeethi House" }).boundingBox())!;
+  const more = (await guest.getByRole("link", { name: "Order more" }).boundingBox())!;
+  expect(ask.x + ask.width).toBeLessThanOrEqual(more.x);
+
   // A second phone at the table is a second ticket: each says so.
   const other = await (await browser.newContext(PHONE)).newPage();
   await openTableMenu(other, qr);
@@ -45,6 +52,21 @@ test("No allergies: no tick, both totals before ordering, and the way back to pa
   await staffPage(staff, ANGEETHI);
   await staff.goto(`${OWNER}/kitchen`);
   await expect(staff.getByText("Table T1: 2 orders")).toHaveCount(2);
+});
+
+test("a missed choice is ringed, and the ring does not cut through its heading", async ({ browser }) => {
+  await openTable(ANGEETHI, "T3");
+  const guest = await (await browser.newContext(PHONE)).newPage();
+  await openTableMenu(guest, (await venueTables(ANGEETHI)).T3.qr_token);
+  await guest.getByRole("button", { name: "Chicken Karahi", exact: true }).click();
+  const sheet = guest.getByRole("dialog", { name: "Chicken Karahi" });
+  await sheet.getByRole("button", { name: "Choose Size" }).click();
+  const group = sheet.getByRole("group", { name: /^Size/ });
+  await expect(group).toBeFocused();
+  const gap = await group.evaluate(
+    (g) => g.querySelector("legend")!.getBoundingClientRect().top - g.getBoundingClientRect().top,
+  );
+  expect(gap).toBeGreaterThanOrEqual(4);
 });
 
 test("an allergy named on the menu warns at once, and can be taken back", async ({ browser }) => {

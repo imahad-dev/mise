@@ -94,7 +94,7 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, noAlle
   const unit = unitPrice(Number(size?.price ?? item.price), groups, picked);
   const total = formatPrice(unit * quantity);
   const action: React.ReactNode = missingSize
-    ? dict.dish.chooseGroup.replace("{group}", dict.dish.size.toLowerCase())
+    ? dict.dish.chooseGroup.replace("{group}", dict.dish.size)
     : missing
       ? dict.dish.chooseGroup.replace("{group}", missing.label)
       : figureParts(dict.dish.addToOrder, { total });
@@ -105,7 +105,7 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, noAlle
       setFlagged(target);
       const el = document.getElementById(`group-${target}`);
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      el?.focus();
+      el?.focus({ preventScroll: true }); // a plain focus() cuts the smooth scroll short
       return;
     }
     onAdd(
@@ -122,10 +122,11 @@ export function DishSheet({ item, note, lang, dict, formatPrice, dietary, noAlle
     const r = requirement(g);
     return dict.dish[r.key].replace("{n}", String(r.n));
   };
-  const legend = "flex w-full items-baseline justify-between gap-3 text-base font-semibold text-ink";
+  // Floated, or the browser sets a legend on the fieldset's top edge and the red ring cuts through it.
+  const legend = "float-start flex w-full items-baseline justify-between gap-3 text-base font-semibold text-ink";
   const row = "flex min-h-11 cursor-pointer items-center gap-3 py-1 text-base text-ink";
   const box = (id: string) =>
-    `space-y-1 rounded-xl p-2 outline-none ${flagged === id ? "ring-2 ring-danger-fg" : ""}`;
+    `space-y-1 rounded-xl p-2 outline-none [&>legend+*]:clear-both ${flagged === id ? "ring-2 ring-danger-fg" : ""}`;
 
   return (
     <Sheet
