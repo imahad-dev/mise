@@ -55,7 +55,8 @@ async def today_sales(db: AsyncSession, restaurant: Restaurant, now: datetime) -
             .where(
                 Bill.restaurant_id == restaurant.id,
                 Bill.status == "settled",
-                Bill.settled_at <= now,
+                # A clock that steps back must not hide a live bill just paid.
+                or_(Bill.source == "live", Bill.settled_at <= now),
                 or_(
                     *(
                         and_(

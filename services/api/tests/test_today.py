@@ -2,7 +2,7 @@
 
 import itertools
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -64,6 +64,15 @@ async def test_todays_bricks_are_settled_bills_in_payment_order(db_session, fv):
     assert (got.day, got.weekday) == (THU, "Thursday")
     assert len(got.hourly) == 22  # hours 0 to 21, the current one included
     assert [got.hourly[h] for h in (12, 13, 19, 20, 21)] == [0, 200, 200, 500, 500]
+
+
+async def test_a_bill_just_paid_counts_when_the_clock_steps_back(db_session, fv):  # noqa: F811
+    just_paid = await paid(db_session, fv, NOW + timedelta(seconds=2), "60")
+    # A simulated party can pay after midnight, later than now: that one waits for its time.
+    await paid(db_session, fv, NOW + timedelta(seconds=2), "999", source="simulated", bill_no=None)
+    got = await today_sales(db_session, fv.r, NOW)
+    assert [b.id for b in got.bills] == [just_paid.id]
+    assert got.paid_total == Decimal("60.00")
 
 
 async def test_amounts_leave_out_the_service_charge(db_session, fv):  # noqa: F811
